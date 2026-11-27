@@ -1,0 +1,129 @@
+'use strict';
+// Servidor HTTP + WebSocket (RFC 6455) sem dependências externas.
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { Room } = require('./engine');
+const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
+const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+
+const rooms = new Map();
+rooms.set('GERAL', new Room('GERAL', { isDefault: true, bots: process.env.DEFAULT_BOTS === undefined ? 10 : +process.env.DEFAULT_BOTS }));
+const genCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 5; i++) c += A[(Math.random() * A.length) | 0]; } while (rooms.has(c)); return c; };
+
+const server = http.createServer((req, res) => {
+  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  if (url === '/') url = '/index.html';
+  const file = path.normalize(path.join(PUB, url));
+  if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+});
+
+function frame(str, op = 0x81) {
+  const pl = Buffer.from(str), len = pl.length; let h;
+  if (len < 126) { h = Buffer.alloc(2); h[1] = len; }
+  else if (len < 65536) { h = Buffer.alloc(4); h[1] = 126; h.writeUInt16BE(len, 2); }
+  else { h = Buffer.alloc(10); h[1] = 127; h.writeBigUInt64BE(BigInt(len), 2); }
+  h[0] = op; return Buffer.concat([h, pl]);
+}
+
+class Client {
+  constructor(sock) {
+    this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.closed = false; this.alive = true;
+    this.room = null; this.p = null; this.msgs = 0;
+    sock.setNoDelay(true);
+    sock.on('data', d => this.onData(d)); sock.on('close', () => this.close()); sock.on('error', () => this.close());
+  }
+  send(s, force) {
+    if (this.closed) return false;
+    if (!force && this.sock.writableLength > 262144) return false; // cliente lento: salta o snapshot
+    this.sock.write(frame(s)); return true;
+  }
+  close() {
+    if (this.closed) return; this.closed = true; clients.delete(this);
+    if (this.room && this.p) this.room.removePlayer(this.p.id);
+    this.sock.destroy();
+  }
+  onData(chunk) {
+    this.buf = Buffer.concat([this.buf, chunk]);
+    for (;;) {
+      const b = this.buf; if (b.length < 2) return;
+      const fin = b[0] & 0x80, op = b[0] & 0x0f, masked = b[1] & 0x80; let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+      if (len > 16384 || !masked) return this.close();
+      if (b.length < off + 4 + len) return;
+      const mask = b.subarray(off, off + 4), pl = Buffer.allocUnsafe(len);
+      for (let i = 0; i < len; i++) pl[i] = b[off + 4 + i] ^ mask[i & 3];
+      this.buf = b.subarray(off + 4 + len);
+      if (op === 8) { try { this.sock.write(frame('', 0x88)); } catch (e) {} return this.close(); }
+      if (op === 9) { this.sock.write(frame(pl.toString(), 0x8a)); continue; }
+      if (op === 10) { this.alive = true; continue; }
+      if (op === 1 || op === 0) {
+        this.frag.push(pl); if (!fin) continue;
+        const text = Buffer.concat(this.frag).toString(); this.frag = [];
+        if (++this.msgs > 150) return this.close();
+        let m; try { m = JSON.parse(text); } catch (e) { continue; }
+        try { this.handle(m); } catch (e) { console.error('handle', e); }
+      }
+    }
+  }
+  err(m) { this.send(JSON.stringify({ t: 'err', m }), true); }
+  handle(m) {
+    const p = this.p, room = this.room, now = Date.now(), num = v => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, +v)) : 0);
+    switch (m.t) {
+      case 'join': {
+        if (p) return;
+        let r;
+        if (m.create) {
+          if (rooms.size >= MAX_ROOMS) return this.err('Servidor cheio de salas. Tenta mais tarde.');
+          r = new Room(genCode(), { bots: m.bots }); rooms.set(r.code, r);
+        } else {
+          r = rooms.get(String(m.room || 'GERAL').toUpperCase().trim().slice(0, 12));
+          if (!r) return this.err('Essa sala não existe.');
+        }
+        if (r.humans() >= MAX_HUMANS) return this.err('Sala cheia.');
+        this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name); break;
+      }
+      case 'm': if (p) { p.tx = num(m.x); p.ty = num(m.y); } break;
+      case 'sp': if (p) room.split(p, now); break;
+      case 'w': if (p) room.eject(p, now); break;
+      case 'v': if (p) { p.w = Math.max(320, Math.min(4096, +m.w || 1920)); p.h = Math.max(240, Math.min(4096, +m.h || 1080)); } break;
+      case 'respawn': if (p && !p.alive) { const { clean } = require('./engine'); const n = clean(m.name); if (n && n !== p.name) { p.name = n; room.bc({ t: 'pl', p: [p.id, p.name, p.hue] }); } room.spawn(p, now); } break;
+      case 'cfg': if (p && room.hostId === p.id) room.setBots(m.bots); break;
+      case 'restart': if (p && room.hostId === p.id) room.restart(); break;
+      case 'leave': if (p) { room.removePlayer(p.id); this.p = null; this.room = null; } break;
+    }
+  }
+}
+const clients = new Set();
+
+server.on('upgrade', (req, sock) => {
+  const key = req.headers['sec-websocket-key'];
+  if ((req.url || '').split('?')[0] !== '/ws' || !key) return sock.destroy();
+  const acc = crypto.createHash('sha1').update(key + GUID).digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
+  clients.add(new Client(sock));
+});
+
+// Ciclo de jogo: 25 ticks/s. Salas sem jogadores humanos ficam em pausa.
+let last = Date.now();
+setInterval(() => {
+  const n = Date.now(), dt = Math.min(0.1, (n - last) / 1000); last = n;
+  for (const r of rooms.values()) {
+    if (r.humans() === 0) continue;
+    try { r.step(dt); r.snapshot(); } catch (e) { console.error('tick', e); }
+  }
+}, 40);
+setInterval(() => { for (const c of clients) c.msgs = 0; }, 1000);
+setInterval(() => { // limpeza de salas vazias + keep-alive
+  for (const [c, r] of rooms) if (!r.isDefault && r.humans() === 0 && Date.now() - r.emptySince > 120000) rooms.delete(c);
+  for (const c of clients) { if (!c.alive) { c.close(); continue; } c.alive = false; try { c.sock.write(frame('', 0x89)); } catch (e) {} }
+}, 25000);
+
+if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log('Agar privado a correr na porta ' + PORT));
+module.exports = { server, rooms };

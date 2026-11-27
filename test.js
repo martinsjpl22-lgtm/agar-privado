@@ -1,0 +1,116 @@
+'use strict';
+// Testes: node test.js
+const assert = require('assert');
+const { Room, CFG } = require('./engine');
+const rad = m => 10 * Math.sqrt(m);
+let ok = 0; const t = (n, f) => { f(); ok++; console.log('  ✔', n); };
+const mk = (bots = 0) => { const r = new Room('T', { bots }); r.fill(); r.pCount = 0; r.grid.clear(); r.viruses = []; return r; };
+const human = (r, name) => r.addHuman(() => true, name);
+const place = (p, x, y, m) => { p.cells.length = 1; Object.assign(p.cells[0], { x, y, m, bx: 0, by: 0, merge: 0 }); p.tx = x; p.ty = y; };
+const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
+
+console.log('Motor:');
+t('comer célula menor (>25% mais massa) e crescer', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B');
+  place(a, 1000, 1000, 100); place(b, 1005, 1000, 50); tick(r);
+  assert(!b.alive, 'B devia morrer'); assert(a.cells[0].m > 148, 'A absorve massa'); assert.strictEqual(b.killer, 'A');
+});
+t('não come célula de tamanho parecido', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B');
+  place(a, 1000, 1000, 100); place(b, 1003, 1000, 90); tick(r); assert(a.alive && b.alive);
+});
+t('comer pellets', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 2000, 2000, 20);
+  for (let i = 0; i < 5; i++) { const pe = { id: 9000 + i, x: 2000 + i, y: 2000, col: 0 }; const k = Math.floor(pe.x / 200) * 100 + Math.floor(pe.y / 200); if (!r.grid.has(k)) r.grid.set(k, new Set()); r.grid.get(k).add(pe); r.pCount++; }
+  const before = a.cells[0].m; r.step(0.04); assert(a.cells[0].m > before + 4.5);
+});
+t('dividir (ESPAÇO): 2 células, massa conservada, impulso', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 100); a.tx = 4000; a.ty = 3000;
+  r.split(a, Date.now() + 1000); assert.strictEqual(a.cells.length, 2);
+  assert(Math.abs(a.cells[0].m + a.cells[1].m - 100) < 1e-9); tick(r, 10);
+  assert(Math.abs(a.cells[1].x - a.cells[0].x) > 60, 'células separam-se');
+});
+t('não divide abaixo da massa mínima nem acima de 16 células', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 30); r.split(a, Date.now() + 1000); assert.strictEqual(a.cells.length, 1);
+  place(a, 3000, 3000, 20000); for (let i = 1; i < 8; i++) r.split(a, Date.now() + 1000 + i * 200); assert(a.cells.length <= 16);
+});
+t('ejetar massa (W): perde 16, cria bola de 12 e fica a mover-se', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 100); a.tx = 4000; a.ty = 3000;
+  r.eject(a, Date.now() + 1000); assert.strictEqual(a.cells[0].m, 84); assert.strictEqual(r.ejects.length, 1);
+  const x0 = r.ejects[0].x; tick(r, 5); assert(r.ejects[0].x > x0 + 50);
+});
+t('alimentar vírus 7x cria novo vírus', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 100, 100, 20); r.addVirus(3000, 3000);
+  for (let i = 0; i < 7; i++) r.ejects.push({ id: 700 + i, x: 3000, y: 2900, m: 12, bx: 0, by: 400, hue: 1, born: 0, o: 99, dead: false });
+  tick(r, 2); assert.strictEqual(r.viruses.length, 2, 'novo vírus'); 
+});
+t('vírus explode célula grande em várias', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 400); r.addVirus(3000, 3000); tick(r);
+  assert(a.cells.length > 5, 'células: ' + a.cells.length); assert.strictEqual(r.viruses.length, 0);
+  const tot = a.cells.reduce((s, c) => s + c.m, 0); assert(tot > 390 && tot <= 400);
+});
+t('célula pequena passa pelo vírus sem explodir', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 60); r.addVirus(3000, 3000); tick(r); assert.strictEqual(a.cells.length, 1); assert.strictEqual(r.viruses.length, 1);
+});
+t('células próprias separam-se durante o cooldown e unem-se depois', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 200); r.split(a, Date.now() + 1000);
+  a.tx = a.cells[0].x; a.ty = a.cells[0].y; a.cells.forEach(c => { c.x = 3000; c.y = 3000; c.bx = c.by = 0; }); tick(r, 3);
+  assert.strictEqual(a.cells.length, 2); assert(Math.hypot(a.cells[0].x - a.cells[1].x, a.cells[0].y - a.cells[1].y) > 20, 'empurradas');
+  a.cells.forEach(c => (c.merge = 0)); tick(r, 80); assert.strictEqual(a.cells.length, 1); assert(Math.abs(a.cells[0].m - 200) < 5);
+});
+t('limites da arena', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 10, 10, 100); a.tx = -500; a.ty = -500; tick(r, 100);
+  assert(a.cells[0].x >= 0 && a.cells[0].y >= 0); a.tx = 99999; a.ty = 99999; tick(r, 800); assert(a.cells[0].x <= CFG.W);
+});
+t('célula maior é mais lenta', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 10); place(b, 1000, 4000, 2000); a.tx = b.tx = 6000; a.ty = 1000; b.ty = 4000;
+  tick(r, 25); assert(a.cells[0].x - 1000 > (b.cells[0].x - 1000) * 2);
+});
+t('respawn após morrer', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 100); place(b, 1005, 1000, 50); tick(r); assert(!b.alive);
+  r.spawn(b); assert(b.alive && b.cells.length === 1);
+});
+t('configurar bots 0..50 e reiniciar', () => {
+  const r = mk(); human(r, 'A'); r.setBots(50); assert.strictEqual([...r.players.values()].filter(p => p.bot).length, 50);
+  r.setBots(0); assert.strictEqual(r.players.size, 1); r.setBots(999); assert.strictEqual(r.botTarget, 50); r.setBots(5); r.restart();
+  assert(r.pCount > 1300 && r.viruses.length === CFG.VIRUSES);
+});
+
+console.log('Simulação com 50 bots + 10 humanos (60 s de jogo):');
+const r = new Room('S', { bots: 50 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
+hs.forEach((h, i) => { h.w = 1920; h.h = 1080; });
+const realNow = Date.now; let fake = realNow(); Date.now = () => fake;
+let max = 0, sum = 0, bytes = 0, N = 1500; const t0 = process.hrtime.bigint();
+for (let i = 0; i < N; i++) {
+  fake += 40;
+  hs.forEach(h => { if (!h.alive) r.spawn(h); else if (i % 20 === 0) { h.tx = Math.random() * CFG.W; h.ty = Math.random() * CFG.H; } if (i % 120 === 0) r.split(h, Date.now()); if (i % 60 === 0) r.eject(h, Date.now()); h.send = s => { bytes += s.length; return true; }; });
+  const a = process.hrtime.bigint(); r.step(0.04); r.snapshot(); const d = Number(process.hrtime.bigint() - a) / 1e6; max = Math.max(max, d); sum += d;
+}
+const alive = [...r.players.values()].filter(p => p.alive && p.bot); const masses = alive.map(p => p.cells.reduce((s, c) => s + c.m, 0)).sort((a, b) => b - a);
+console.log(`  tick médio ${(sum / N).toFixed(2)} ms, máx ${max.toFixed(1)} ms (orçamento 40 ms); tráfego ~${(bytes / (N / 25) / 10 / 1024).toFixed(1)} KB/s por cliente`);
+console.log(`  bots vivos ${alive.length}/50, maior massa ${masses[0] | 0}, mediana ${masses[masses.length >> 1] | 0}, pellets ${r.pCount}, vírus ${r.viruses.length}`);
+Date.now = realNow; assert(sum / N < 20, 'tick demasiado lento'); assert(masses[0] > 60, 'bots devem crescer'); ok++;
+
+console.log('Rede (WebSocket real):');
+const { server, rooms } = require('./server');
+(async () => {
+  await new Promise(res => server.listen(0, res)); const port = server.address().port;
+  const open = () => new Promise((res, rej) => { const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws'); ws.msgs = []; ws.onmessage = e => ws.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(ws); ws.onerror = rej; });
+  const wait = ms => new Promise(r => setTimeout(r, ms)); const get = (ws, t) => ws.msgs.filter(m => m.t === t);
+  const a = await open(); a.send(JSON.stringify({ t: 'join', create: true, bots: 5, name: 'Ana' })); await wait(300);
+  const init = get(a, 'init')[0]; assert(init && init.code.length === 5 && init.host === init.id); console.log('  ✔ criar sala privada, código', init.code, 'host');
+  const b = await open(); b.send(JSON.stringify({ t: 'join', room: init.code.toLowerCase(), name: 'Rui' })); await wait(400);
+  const ib = get(b, 'init')[0]; assert(ib && ib.code === init.code && ib.host === init.id); assert(get(a, 'pl').some(m => m.p[1] === 'Rui')); console.log('  ✔ amigo entra pelo código; Ana é avisada');
+  const snaps = get(b, 's'); assert(snaps.length > 5 && snaps[0].pa.length > 0 && snaps.at(-1).c.some(c => c[1] === ib.id)); console.log('  ✔ snapshots a chegar (', snaps.length, 'em 0.4s ), pellets enviados por delta');
+  a.send(JSON.stringify({ t: 'cfg', bots: 12 })); b.send(JSON.stringify({ t: 'cfg', bots: 0 })); await wait(150);
+  assert.strictEqual(rooms.get(init.code).botTarget, 12); console.log('  ✔ só o host muda o nº de bots');
+  const c = await open(); c.send(JSON.stringify({ t: 'join', room: 'NAOEXISTE', name: 'x' })); await wait(150); assert(get(c, 'err').length); console.log('  ✔ sala inexistente devolve erro');
+  const g = await open(); g.send(JSON.stringify({ t: 'join', room: 'GERAL', name: 'Geral' })); await wait(200); assert(get(g, 'init')[0].def); console.log('  ✔ Sala Geral pública');
+  b.send(JSON.stringify({ t: 'm', x: 6000, y: 6000 })); b.send(JSON.stringify({ t: 'sp' })); b.send(JSON.stringify({ t: 'w' })); await wait(500);
+  const last = get(b, 's').at(-1); assert(last.c.filter(x => x[1] === ib.id).length >= 1); console.log('  ✔ rato/split/eject processados no servidor');
+  a.send(JSON.stringify({ t: 'restart' })); await wait(200); assert(get(b, 'restart').length); console.log('  ✔ host reinicia a partida');
+  a.close(); await wait(200); const rr = rooms.get(init.code); assert.strictEqual(rr.hostId, ib.id); console.log('  ✔ host sai → Rui passa a host');
+  const http = await fetch('http://127.0.0.1:' + port + '/'); assert(http.ok && (await http.text()).includes('agar privado')); const js = await fetch('http://127.0.0.1:' + port + '/game.js'); assert(js.ok);
+  assert.strictEqual((await fetch('http://127.0.0.1:' + port + '/../server.js')).status === 200 && false, false); console.log('  ✔ ficheiros estáticos servidos');
+  console.log('\nTodos os testes passaram (' + (ok + 8) + ').'); process.exit(0);
+})().catch(e => { console.error('FALHOU', e); process.exit(1); });

@@ -1,0 +1,296 @@
+'use strict';
+// Motor de jogo autoritativo (servidor). Uma instância de Room = uma arena.
+const CFG = { W: 7000, H: 7000, PELLETS: 1400, VIRUSES: 18, START: 10, MAX_CELLS: 16,
+  MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150 };
+const GS = 200;
+const rad = m => 10 * Math.sqrt(m);
+const speedOf = r => 1135 * Math.pow(r, -0.439);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const mergeDelay = m => 12000 + m * 20;
+const NAMES = ['Blob','Gota','Nebulosa','Pixel','Tubarão','Mini','Cometa','Zé','Amoeba','Bolinha','Kiko','Lumi','Rex','Nuvem','Tigre','Pipoca','Orbe','Lince','Bacalhau','Sardinha','Fado','Pastel','Ginja','Tuga','Atum','Polvo','Nemo','Maré','Faísca','Ciclone'];
+const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 15);
+
+class Room {
+  constructor(code, o = {}) {
+    this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
+    this.players = new Map(); this.grid = new Map(); this.pCount = 0;
+    this.viruses = []; this.ejects = []; this.all = [];
+    this.nid = 1; this.tickN = 0; this.lbMsg = null; this.emptySince = Date.now();
+    this.fill(); this.setBots(this.botTarget, true);
+  }
+  humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
+  bc(obj, except) { const s = JSON.stringify(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
+  ctl(p, obj) { if (!p.bot) p.send(JSON.stringify(obj), true); }
+  // ---------- mundo ----------
+  fill() {
+    this.grid.clear(); this.pCount = 0; this.viruses = []; this.ejects = [];
+    for (let i = 0; i < CFG.PELLETS; i++) this.addPellet();
+    for (let i = 0; i < CFG.VIRUSES; i++) this.addVirus();
+  }
+  addPellet() {
+    const pe = { id: this.nid++, x: 20 + Math.random() * (CFG.W - 40), y: 20 + Math.random() * (CFG.H - 40), col: (Math.random() * 12) | 0 };
+    const k = Math.floor(pe.x / GS) * 100 + Math.floor(pe.y / GS);
+    let s = this.grid.get(k); if (!s) this.grid.set(k, (s = new Set())); s.add(pe); this.pCount++;
+  }
+  eachPellet(x0, y0, x1, y1, fn) {
+    const gx0 = Math.max(0, Math.floor(x0 / GS)), gx1 = Math.min(Math.floor(CFG.W / GS), Math.floor(x1 / GS));
+    const gy0 = Math.max(0, Math.floor(y0 / GS)), gy1 = Math.min(Math.floor(CFG.H / GS), Math.floor(y1 / GS));
+    for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) {
+      const s = this.grid.get(gx * 100 + gy); if (s) for (const pe of s) fn(pe, s);
+    }
+  }
+  addVirus(x, y, bx = 0, by = 0) {
+    if (x === undefined) { x = 300 + Math.random() * (CFG.W - 600); y = 300 + Math.random() * (CFG.H - 600); }
+    this.viruses.push({ id: this.nid++, x, y, m: CFG.V_MASS, bx, by });
+  }
+  newCell(p, x, y, m) { const c = { id: this.nid++, p, x, y, m, bx: 0, by: 0, merge: 0, dead: false }; p.cells.push(c); return c; }
+  // ---------- jogadores ----------
+  makePlayer(name, bot, send) {
+    const p = { id: this.nid++, name, hue: (Math.random() * 360) | 0, bot, send, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
+      cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '' };
+    this.players.set(p.id, p); return p;
+  }
+  addHuman(send, name) {
+    const p = this.makePlayer(clean(name) || 'Célula', false, send);
+    if (this.hostId === null && !this.isDefault) this.hostId = p.id;
+    this.ctl(p, { t: 'init', id: p.id, code: this.code, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
+      players: [...this.players.values()].map(q => [q.id, q.name, q.hue]) });
+    this.bc({ t: 'pl', p: [p.id, p.name, p.hue] }, p);
+    this.spawn(p); return p;
+  }
+  removePlayer(id) {
+    const p = this.players.get(id); if (!p) return;
+    this.players.delete(id); this.bc({ t: 'rm', id });
+    if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ t: 'room', host: this.hostId, bots: this.botTarget }); }
+    if (this.humans() === 0) this.emptySince = Date.now();
+  }
+  setBots(n, silent) {
+    this.botTarget = clamp(Math.floor(+n || 0), 0, 50);
+    let bots = [...this.players.values()].filter(p => p.bot);
+    while (bots.length < this.botTarget) {
+      const p = this.makePlayer(NAMES[(Math.random() * NAMES.length) | 0], true, null);
+      bots.push(p); this.spawn(p); if (!silent) this.bc({ t: 'pl', p: [p.id, p.name, p.hue] });
+    }
+    while (bots.length > this.botTarget) { const p = bots.pop(); this.players.delete(p.id); if (!silent) this.bc({ t: 'rm', id: p.id }); }
+    if (!silent) this.bc({ t: 'room', host: this.hostId, bots: this.botTarget });
+  }
+  restart() {
+    this.fill();
+    for (const p of this.players.values()) { p.cells = []; p.alive = false; this.spawn(p); }
+    this.bc({ t: 'restart' });
+  }
+  spawn(p, now = Date.now()) {
+    let best = null, bd = -1;
+    for (let i = 0; i < 8; i++) {
+      const x = 200 + Math.random() * (CFG.W - 400), y = 200 + Math.random() * (CFG.H - 400);
+      let md = 1e9; for (const c of this.all) { if (c.dead) continue; const d = Math.hypot(c.x - x, c.y - y) - rad(c.m); if (d < md) md = d; }
+      if (md > bd) { bd = md; best = [x, y]; }
+    }
+    p.cells = []; const c = this.newCell(p, best[0], best[1], CFG.START);
+    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.lastSplit = now; this.all.push(c);
+  }
+  die(p, now) {
+    p.alive = false;
+    if (p.bot) p.respawnAt = now + 3000 + Math.random() * 4000;
+    else this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak) });
+  }
+  split(p, now) {
+    if (!p.alive || now - p.lastSplit < 150) return; p.lastSplit = now;
+    for (const c of [...p.cells].sort((a, b) => b.m - a.m)) {
+      if (p.cells.length >= CFG.MAX_CELLS) break; if (c.m < CFG.MIN_SPLIT) continue;
+      c.m /= 2; let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      const n = this.newCell(p, c.x, c.y, c.m), v = 600 + 4 * rad(c.m);
+      n.bx = dx * v; n.by = dy * v; n.merge = c.merge = now + mergeDelay(c.m);
+    }
+  }
+  eject(p, now) {
+    if (!p.alive || now - p.lastEject < 90) return; p.lastEject = now;
+    for (const c of p.cells) {
+      if (c.m < CFG.MIN_EJECT) continue; c.m -= CFG.EJ_LOSS; const r = rad(c.m);
+      let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      this.ejects.push({ id: this.nid++, x: c.x + dx * r, y: c.y + dy * r, m: CFG.EJ_MASS, bx: dx * 800, by: dy * 800, hue: p.hue, born: now, o: p.id, dead: false });
+    }
+    if (this.ejects.length > 1500) this.ejects.splice(0, this.ejects.length - 1500);
+  }
+  pop(c, v, now) {
+    const p = c.p, slots = CFG.MAX_CELLS - p.cells.length;
+    if (slots <= 0) { c.m = Math.min(CFG.MAX_MASS, c.m + v.m); return; }
+    const k = Math.min(slots, 14, Math.max(1, Math.floor(c.m * 0.5 / 18))), pm = c.m * 0.5 / k;
+    c.m -= pm * k; c.merge = now + mergeDelay(c.m);
+    for (let i = 0; i < k; i++) {
+      const a = Math.random() * 6.2832, n = this.newCell(p, c.x, c.y, pm);
+      n.bx = Math.cos(a) * 700; n.by = Math.sin(a) * 700; n.merge = now + mergeDelay(pm);
+    }
+  }
+  // ---------- simulação ----------
+  step(dt) {
+    const now = Date.now(), W = CFG.W, H = CFG.H; this.tickN++;
+    for (const p of this.players.values()) {
+      if (!p.bot) continue;
+      if (!p.alive) { if (now >= p.respawnAt) this.spawn(p, now); }
+      else if (now >= p.nextThink) { p.nextThink = now + 120 + Math.random() * 100; this.think(p, now); }
+    }
+    const all = this.all; all.length = 0; const f = Math.exp(-4.5 * dt);
+    for (const p of this.players.values()) {
+      if (!p.alive) continue; const cs = p.cells;
+      for (const c of cs) {
+        const r = rad(c.m), dx = p.tx - c.x, dy = p.ty - c.y, d = Math.hypot(dx, dy);
+        if (d > 1) { const sp = speedOf(r) * Math.min(1, d / 40) * dt; c.x += dx / d * sp; c.y += dy / d * sp; }
+        if (c.bx || c.by) { c.x += c.bx * dt; c.y += c.by * dt; c.bx *= f; c.by *= f; if (Math.abs(c.bx) + Math.abs(c.by) < 8) c.bx = c.by = 0; }
+        if (c.m > 22) c.m -= c.m * 0.002 * dt;
+        const rr = rad(c.m); c.x = clamp(c.x, rr * 0.6, W - rr * 0.6); c.y = clamp(c.y, rr * 0.6, H - rr * 0.6);
+        all.push(c);
+      }
+      // separação / união das células do mesmo jogador
+      for (let i = 0; i < cs.length; i++) {
+        const a = cs[i]; if (a.dead) continue;
+        for (let j = i + 1; j < cs.length; j++) {
+          const b = cs[j]; if (b.dead) continue;
+          let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 0.01, ra = rad(a.m), rb = rad(b.m);
+          if (now < a.merge || now < b.merge) {
+            const ov = ra + rb - d;
+            if (ov > 0) { let nx = dx / d, ny = dy / d; if (d < 0.5) { const an = Math.random() * 6.2832; nx = Math.cos(an); ny = Math.sin(an); }
+              const ta = b.m / (a.m + b.m), tb = a.m / (a.m + b.m);
+              a.x -= nx * ov * ta * 0.5; a.y -= ny * ov * ta * 0.5; b.x += nx * ov * tb * 0.5; b.y += ny * ov * tb * 0.5; }
+          } else if (d < Math.max(ra, rb) * 0.75) {
+            const big = a.m >= b.m ? a : b, sm = big === a ? b : a;
+            big.m = Math.min(CFG.MAX_MASS, big.m + sm.m); sm.dead = true; if (sm === a) break;
+          }
+        }
+      }
+    }
+    // pellets
+    for (const c of all) {
+      if (c.dead) continue; const r = rad(c.m) - 4, r2 = r * r;
+      this.eachPellet(c.x - r, c.y - r, c.x + r, c.y + r, (pe, s) => {
+        const dx = pe.x - c.x, dy = pe.y - c.y;
+        if (dx * dx + dy * dy < r2) { s.delete(pe); this.pCount--; c.m = Math.min(CFG.MAX_MASS, c.m + 1); }
+      });
+    }
+    // massa ejetada: movimento, ser comida, alimentar vírus
+    for (const e of this.ejects) {
+      if (e.bx || e.by) { e.x += e.bx * dt; e.y += e.by * dt; e.bx *= f; e.by *= f; if (Math.abs(e.bx) + Math.abs(e.by) < 8) e.bx = e.by = 0; }
+      e.x = clamp(e.x, 10, W - 10); e.y = clamp(e.y, 10, H - 10);
+      for (const v of this.viruses) {
+        const dx = e.x - v.x, dy = e.y - v.y, vr = rad(v.m);
+        if (dx * dx + dy * dy < vr * vr) {
+          e.dead = true; v.m += e.m;
+          if (v.m >= CFG.V_MAX) {
+            v.m = CFG.V_MASS; let d = Math.hypot(e.bx, e.by) || 1; let ux = e.bx / d, uy = e.by / d;
+            if (!e.bx && !e.by) { const a = Math.random() * 6.28; ux = Math.cos(a); uy = Math.sin(a); }
+            this.addVirus(v.x, v.y, ux * 700, uy * 700);
+          }
+          break;
+        }
+      }
+      if (e.dead) continue;
+      for (const c of all) {
+        if (c.dead || c.m < e.m * 1.25 || (c.p.id === e.o && now - e.born < 250)) continue;
+        const r = rad(c.m) - 10, dx = e.x - c.x, dy = e.y - c.y;
+        if (r > 0 && dx * dx + dy * dy < r * r) { c.m = Math.min(CFG.MAX_MASS, c.m + e.m); e.dead = true; break; }
+      }
+    }
+    this.ejects = this.ejects.filter(e => !e.dead);
+    // vírus: movimento e explosão de células
+    for (const v of this.viruses) {
+      if (v.bx || v.by) { v.x = clamp(v.x + v.bx * dt, 100, W - 100); v.y = clamp(v.y + v.by * dt, 100, H - 100); v.bx *= f; v.by *= f; if (Math.abs(v.bx) + Math.abs(v.by) < 8) v.bx = v.by = 0; }
+      const vr = rad(v.m);
+      for (const c of all) {
+        if (c.dead || c.m <= v.m * 1.33) continue;
+        const lim = rad(c.m) - vr * 0.4, dx = c.x - v.x, dy = c.y - v.y;
+        if (lim > 0 && dx * dx + dy * dy < lim * lim) { this.pop(c, v, now); v.dead = true; break; }
+      }
+    }
+    this.viruses = this.viruses.filter(v => !v.dead);
+    // células de jogadores diferentes: quem come quem
+    const n = all.length;
+    for (let i = 0; i < n; i++) {
+      const a = all[i]; if (a.dead) continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = all[j]; if (b.dead || a.p === b.p) continue;
+        const big = b.m > a.m ? b : a, sm = big === a ? b : a;
+        if (big.m <= sm.m * 1.25) continue;
+        const dx = a.x - b.x, dy = a.y - b.y, lim = rad(big.m) - rad(sm.m) * 0.4;
+        if (lim > 0 && dx * dx + dy * dy < lim * lim) {
+          big.m = Math.min(CFG.MAX_MASS, big.m + sm.m); sm.dead = true; sm.p.killer = big.p.name; if (sm === a) break;
+        }
+      }
+    }
+    // limpeza, morte, pontuação
+    all.length = 0; const needLb = this.tickN % 25 === 0, rows = [];
+    for (const p of this.players.values()) {
+      if (!p.alive) continue;
+      p.cells = p.cells.filter(c => !c.dead);
+      if (!p.cells.length) { this.die(p, now); continue; }
+      let tot = 0; for (const c of p.cells) { all.push(c); tot += c.m; }
+      if (tot > p.peak) p.peak = tot; if (needLb) rows.push([p.id, p.name, Math.floor(tot)]);
+    }
+    if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
+    // reposição
+    for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
+    if (this.viruses.length < CFG.VIRUSES && this.tickN % 50 === 0) this.addVirus();
+  }
+  // ---------- IA dos bots ----------
+  think(p, now) {
+    const cs = p.cells; if (!cs.length) return;
+    let L = cs[0]; for (const c of cs) if (c.m > L.m) L = c;
+    const r = rad(L.m), range = 500 + r * 3, r2 = range * range;
+    let fx = 0, fy = 0, threat = 0, prey = null, ps = 1e9;
+    for (const o of this.all) {
+      if (o.p === p || o.dead) continue;
+      const dx = o.x - L.x, dy = o.y - L.y, d2 = dx * dx + dy * dy; if (d2 > r2) continue;
+      const d = Math.sqrt(d2) || 1, or = rad(o.m);
+      if (o.m > L.m * 1.15) {
+        if (d < or + r + 450) { const w = Math.min(3, (or + r + 150) / d); threat += w; fx -= dx / d * w; fy -= dy / d * w; }
+      } else if (L.m > o.m * 1.25) { const sc = d / Math.sqrt(o.m); if (sc < ps) { ps = sc; prey = o; } }
+    }
+    let nv = null, nvd = 1e9;
+    for (const v of this.viruses) {
+      const dx = v.x - L.x, dy = v.y - L.y, d = Math.hypot(dx, dy) || 1;
+      if (d < nvd) { nvd = d; nv = v; }
+      if (L.m > v.m * 1.33 && d < r + rad(v.m) + 130) { fx -= dx / d * 2; fy -= dy / d * 2; threat += 1; }
+    }
+    const aim = (x, y) => { p.tx = clamp(x, 0, CFG.W); p.ty = clamp(y, 0, CFG.H); };
+    if (threat > 0.3) {
+      const d = Math.hypot(fx, fy) || 1; let ux = fx / d, uy = fy / d;
+      const nx = L.x + ux * 700, ny = L.y + uy * 700;
+      if (nx < 0 || nx > CFG.W || ny < 0 || ny > CFG.H) { const t = ux; ux = -uy; uy = t; } // desliza ao longo da parede
+      aim(L.x + ux * 700, L.y + uy * 700); return;
+    }
+    if (prey) {
+      aim(prey.x, prey.y); const d = Math.hypot(prey.x - L.x, prey.y - L.y);
+      if (L.m >= 80 && cs.length <= 3 && L.m / 2 > prey.m * 1.25 && d < r * 2.4 && d > r * 0.8 && now - p.lastSplit > 2500) this.split(p, now);
+      return;
+    }
+    if (nv && L.m > 160 && L.m > nv.m * 1.33 && nvd < 420 && Math.random() < 0.12) { // alimenta vírus (ejeta massa)
+      aim(nv.x, nv.y); this.eject(p, now); aim(L.x - (nv.y - L.y), L.y + (nv.x - L.x)); return;
+    }
+    let bp = null, bd = 1e9;
+    this.eachPellet(L.x - 700, L.y - 700, L.x + 700, L.y + 700, pe => { const d = (pe.x - L.x) ** 2 + (pe.y - L.y) ** 2; if (d < bd) { bd = d; bp = pe; } });
+    if (bp) { aim(bp.x, bp.y); return; }
+    if (!p.wander || now > p.wanderAt || Math.hypot(p.wander[0] - L.x, p.wander[1] - L.y) < 100) { p.wander = [Math.random() * CFG.W, Math.random() * CFG.H]; p.wanderAt = now + 6000; }
+    aim(p.wander[0], p.wander[1]);
+  }
+  // ---------- rede: estado por cliente ----------
+  snapshot() {
+    const all = this.all, lbm = this.tickN % 25 === 0 ? this.lbMsg : null;
+    for (const p of this.players.values()) {
+      if (p.bot) continue;
+      let sumR = 0;
+      if (p.alive && p.cells.length) { let sx = 0, sy = 0; for (const c of p.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } p.cx = sx / p.cells.length; p.cy = sy / p.cells.length; }
+      const scale = Math.pow(Math.min(64 / Math.max(sumR, 1), 1), 0.4) * Math.max(p.w / 1920, p.h / 1080);
+      const hw = p.w / 2 / scale * 1.25 + 250, hh = p.h / 2 / scale * 1.25 + 250;
+      const x0 = p.cx - hw, x1 = p.cx + hw, y0 = p.cy - hh, y1 = p.cy + hh;
+      const c = [], v = [], e = [], pa = [], vis = new Set();
+      for (const o of all) if (o.x > x0 - 300 && o.x < x1 + 300 && o.y > y0 - 300 && o.y < y1 + 300) c.push([o.id, o.p.id, Math.round(o.x), Math.round(o.y), Math.round(o.m * 10) / 10]);
+      for (const o of this.viruses) if (o.x > x0 - 150 && o.x < x1 + 150 && o.y > y0 - 150 && o.y < y1 + 150) v.push([o.id, Math.round(o.x), Math.round(o.y), Math.round(o.m)]);
+      for (const o of this.ejects) if (o.x > x0 && o.x < x1 && o.y > y0 && o.y < y1) e.push([o.id, Math.round(o.x), Math.round(o.y), o.hue]);
+      this.eachPellet(x0, y0, x1, y1, pe => { vis.add(pe.id); if (!p.known.has(pe.id)) pa.push([pe.id, Math.round(pe.x), Math.round(pe.y), pe.col]); });
+      const pr = []; for (const id of p.known) if (!vis.has(id)) pr.push(id);
+      const msg = { t: 's', c, v, e, pa, pr }; if (lbm) { msg.lb = lbm.lb; msg.n = lbm.n; msg.h = lbm.h; }
+      if (p.send(JSON.stringify(msg))) { for (const q of pa) p.known.add(q[0]); for (const id of pr) p.known.delete(id); }
+    }
+  }
+}
+module.exports = { Room, CFG, clean };

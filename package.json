@@ -1,0 +1,9 @@
+{
+  "name": "agar-privado",
+  "version": "1.0.0",
+  "description": "Servidor privado multiplayer inspirado no Agar.io (Node.js + WebSocket, sem dependências)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
