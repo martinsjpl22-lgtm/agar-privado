@@ -1,1 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Agar Privado</title>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
 
+<div id="hud" class="hidden">
+  <div id="info">
+    <div>Sala <b id="rcode"></b> <button id="copy">Copiar convite</button></div>
+    <div id="count"></div>
+    <div id="host" class="hidden">
+      <label>Bots: <span id="hbv"></span><input type="range" id="hbots" min="0" max="50" value="8"></label>
+      <button id="restart">Reiniciar partida</button>
+    </div>
+  </div>
+  <div id="lb"><h3>Classificação</h3><ol id="lbl"></ol></div>
+  <div id="score">Massa: <b id="mass">0</b></div>
+  <div id="touch"><button id="bSplit">Dividir</button><button id="bEject">Ejetar</button></div>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <h1>agar privado</h1>
+    <p id="msg"></p>
+    <input id="nick" maxlength="15" placeholder="Nickname" autocomplete="off">
+    <input id="icode" maxlength="8" placeholder="Código da sala (vazio = Sala Geral)" autocomplete="off">
+    <button id="play" class="green">Jogar</button>
+    <div class="sep"></div>
+    <label class="row">Bots na nova sala: <b id="nb">10</b><input type="range" id="cbots" min="0" max="50" value="10"></label>
+    <button id="create" class="blue">Criar sala privada</button>
+    <button id="leave" class="gray hidden">Sair da sala</button>
+    <label class="chk"><input type="checkbox" id="showmass"> Mostrar massa</label>
+    <small>Rato: mover &middot; Espaço: dividir &middot; W: ejetar massa &middot; Esc: menu</small>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
