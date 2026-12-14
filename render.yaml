@@ -3,6 +3,11 @@ services:
     name: agar-privado
     runtime: node
     plan: free
-    buildCommand: "echo ok"
+    buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /health
+    envVars:
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

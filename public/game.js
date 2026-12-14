@@ -1,41 +1,98 @@
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d');
-const S = { ws: null, me: 0, inRoom: false, alive: false, W: 7000, H: 7000, host: 0, bots: 0, def: false, code: '' };
+const cv = $('cv'), ctx = cv.getContext('2d'), TAU = Math.PI * 2;
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+const S = { ws: null, me: 0, inRoom: false, alive: false, W: 7000, H: 7000, host: 0, bots: 0, def: false, code: '', rk: 0 };
+const A = { token: store.get('agar_token'), user: null, skins: null, fr: null, modal: '' };
 const players = new Map(), cells = new Map(), viruses = new Map(), ejects = new Map(), pellets = new Map();
-let gen = 0, lb = [], vw = 0, vh = 0, dpr = 1, lastMass = -1, ejTimer = null;
+let gen = 0, lbTimer = null, lb = [], vw = 0, vh = 0, dpr = 1, lastMass = -1, ejTimer = null, retry = 0, wsQueue = null, toastT = null;
 const cam = { x: 3500, y: 3500, s: 1 }, mouse = { x: 0, y: 0 };
 const params = new URLSearchParams(location.search);
 const rad = m => 10 * Math.sqrt(m);
 const menuOpen = () => !$('menu').classList.contains('hidden');
-const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+// ---------- skins (desenhos originais, feitos em canvas 160x160) ----------
+const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const fill = (g, c) => { g.fillStyle = c; g.fillRect(0, 0, 160, 160); };
+const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+const SK = {
+  sorriso(g) { fill(g, '#ffd93b'); g.fillStyle = '#3b2a00'; g.beginPath(); g.ellipse(55, 62, 9, 14, 0, 0, TAU); g.ellipse(105, 62, 9, 14, 0, 0, TAU); g.fill(); g.lineWidth = 9; g.lineCap = 'round'; g.strokeStyle = '#3b2a00'; g.beginPath(); g.arc(80, 82, 40, 0.18 * Math.PI, 0.82 * Math.PI); g.stroke(); },
+  listras(g) { fill(g, '#fff'); g.save(); g.translate(80, 80); g.rotate(-0.7); g.fillStyle = '#2f7bff'; for (let x = -240; x < 240; x += 44) g.fillRect(x, -240, 22, 480); g.restore(); },
+  xadrez(g) { fill(g, '#f4f4f4'); g.fillStyle = '#22262b'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) g.fillRect(i * 20, j * 20, 20, 20); },
+  alvo(g) { for (let i = 0; i < 5; i++) disc(g, 80, 80, 82 - i * 17, i % 2 ? '#fff' : '#e5303a'); disc(g, 80, 80, 8, '#e5303a'); },
+  sol(g) { fill(g, '#ffcf33'); g.fillStyle = '#ff9a1f'; for (let i = 0; i < 18; i++) { const a = i * TAU / 18; g.beginPath(); g.moveTo(80 + Math.cos(a - 0.12) * 40, 80 + Math.sin(a - 0.12) * 40); g.lineTo(80 + Math.cos(a) * 110, 80 + Math.sin(a) * 110); g.lineTo(80 + Math.cos(a + 0.12) * 40, 80 + Math.sin(a + 0.12) * 40); g.fill(); } disc(g, 80, 80, 40, '#fff0a6'); disc(g, 80, 80, 28, '#ffd24a'); },
+  melancia(g) { fill(g, '#e8344a'); g.lineWidth = 24; g.strokeStyle = '#2e9b3a'; g.beginPath(); g.arc(80, 80, 74, 0, TAU); g.stroke(); g.lineWidth = 7; g.strokeStyle = '#d5f3b0'; g.beginPath(); g.arc(80, 80, 58, 0, TAU); g.stroke(); g.fillStyle = '#1b1b1b'; for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + 0.2, r = i % 2 ? 32 : 18; g.save(); g.translate(80 + Math.cos(a) * r, 80 + Math.sin(a) * r); g.rotate(a); g.beginPath(); g.ellipse(0, 0, 8, 4.5, 0, 0, TAU); g.fill(); g.restore(); } },
+  pizza(g) { fill(g, '#f6b73c'); g.lineWidth = 18; g.strokeStyle = '#c77a2d'; g.beginPath(); g.arc(80, 80, 72, 0, TAU); g.stroke(); const r = rnd(7); for (let i = 0; i < 7; i++) { const a = i * TAU / 7, d = i ? 40 : 0; disc(g, 80 + Math.cos(a) * d, 80 + Math.sin(a) * d, 14, '#c0392b'); disc(g, 80 + Math.cos(a) * d - 3, 80 + Math.sin(a) * d - 3, 4, '#e0584a'); } for (let i = 0; i < 10; i++) disc(g, 30 + r() * 100, 30 + r() * 100, 3, '#3a9d3a'); },
+  gato(g) { fill(g, '#ff9f43'); g.strokeStyle = '#c96a12'; g.lineWidth = 7; g.lineCap = 'round'; for (const x of [60, 80, 100]) { g.beginPath(); g.moveTo(x, 14); g.lineTo(x, 38); g.stroke(); } disc(g, 52, 70, 16, '#f6ffd0'); disc(g, 108, 70, 16, '#f6ffd0'); g.fillStyle = '#1a1a1a'; g.beginPath(); g.ellipse(52, 70, 5, 13, 0, 0, TAU); g.ellipse(108, 70, 5, 13, 0, 0, TAU); g.fill(); g.fillStyle = '#ff7b9c'; g.beginPath(); g.moveTo(70, 98); g.lineTo(90, 98); g.lineTo(80, 110); g.fill(); g.strokeStyle = '#6b3a0a'; g.lineWidth = 4; g.beginPath(); g.moveTo(80, 110); g.lineTo(80, 118); g.moveTo(66, 122); g.quadraticCurveTo(80, 130, 80, 118); g.quadraticCurveTo(80, 130, 94, 122); for (const s of [-1, 1]) for (const dy of [-6, 4]) { g.moveTo(80 + s * 22, 108 + dy / 2); g.lineTo(80 + s * 62, 104 + dy * 2); } g.stroke(); },
+  panda(g) { fill(g, '#f7f7f7'); g.fillStyle = '#1c1c1c'; for (const s of [-1, 1]) { g.save(); g.translate(80 + s * 29, 68); g.rotate(s * 0.45); g.beginPath(); g.ellipse(0, 0, 19, 27, 0, 0, TAU); g.fill(); g.restore(); disc(g, 80 + s * 29, 66, 6, '#fff'); disc(g, 80 + s * 28, 67, 3, '#111'); } g.beginPath(); g.ellipse(80, 100, 12, 8, 0, 0, TAU); g.fill(); g.lineWidth = 4; g.strokeStyle = '#1c1c1c'; g.lineCap = 'round'; g.beginPath(); g.moveTo(80, 106); g.lineTo(80, 114); g.moveTo(66, 118); g.quadraticCurveTo(80, 126, 80, 114); g.quadraticCurveTo(80, 126, 94, 118); g.stroke(); },
+  coracao(g) { fill(g, '#ff9db8'); g.fillStyle = '#e0245e'; g.beginPath(); g.moveTo(80, 132); g.bezierCurveTo(8, 86, 26, 26, 80, 58); g.bezierCurveTo(134, 26, 152, 86, 80, 132); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(52, 56, 11, 7, -0.7, 0, TAU); g.fill(); },
+  olho(g) { fill(g, '#fdfdfd'); g.strokeStyle = 'rgba(220,60,60,.35)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { const a = i * TAU / 9; g.beginPath(); g.moveTo(80 + Math.cos(a) * 80, 80 + Math.sin(a) * 80); g.lineTo(80 + Math.cos(a + 0.2) * 52, 80 + Math.sin(a + 0.2) * 52); g.stroke(); } const gr = g.createRadialGradient(80, 80, 6, 80, 80, 44); gr.addColorStop(0, '#9be8ff'); gr.addColorStop(0.6, '#2a8fe0'); gr.addColorStop(1, '#0f4c91'); disc(g, 80, 80, 44, gr); disc(g, 80, 80, 20, '#0a0a14'); disc(g, 68, 66, 8, '#fff'); },
+  arcoiris(g) { const c = ['#e5303a', '#ff8a1f', '#ffd93b', '#3fbf4a', '#2f9bff', '#4a3fd6', '#9a3fd6']; for (let i = 0; i < 7; i++) disc(g, 80, 80, 84 - i * 11.5, c[i]); disc(g, 80, 80, 5, '#fff'); },
+  lava(g) { fill(g, '#2a0707'); const r = rnd(11); for (let i = 0; i < 9; i++) { const x = r() * 160, y = r() * 160, rr = 22 + r() * 30, gr = g.createRadialGradient(x, y, 2, x, y, rr); gr.addColorStop(0, '#fff19a'); gr.addColorStop(0.4, '#ff8a1f'); gr.addColorStop(1, 'rgba(229,48,20,0)'); disc(g, x, y, rr, gr); } },
+  gelo(g) { const gr = g.createLinearGradient(0, 0, 160, 160); gr.addColorStop(0, '#e7f9ff'); gr.addColorStop(1, '#63b8f2'); g.fillStyle = gr; g.fillRect(0, 0, 160, 160); g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.save(); g.translate(80, 80); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -58); g.moveTo(0, -30); g.lineTo(-14, -44); g.moveTo(0, -30); g.lineTo(14, -44); g.stroke(); g.restore(); } },
+  raio(g) { const gr = g.createLinearGradient(0, 0, 0, 160); gr.addColorStop(0, '#1b2a6b'); gr.addColorStop(1, '#3a86ff'); g.fillStyle = gr; g.fillRect(0, 0, 160, 160); g.fillStyle = '#ffe14a'; g.strokeStyle = '#ff9a1f'; g.lineWidth = 4; g.lineJoin = 'round'; g.beginPath(); g.moveTo(94, 12); g.lineTo(42, 92); g.lineTo(76, 92); g.lineTo(62, 148); g.lineTo(118, 64); g.lineTo(84, 64); g.closePath(); g.fill(); g.stroke(); },
+  galaxia(g) { const gr = g.createRadialGradient(80, 80, 4, 80, 80, 90); gr.addColorStop(0, '#7a3cff'); gr.addColorStop(0.5, '#2b1055'); gr.addColorStop(1, '#05030f'); g.fillStyle = gr; g.fillRect(0, 0, 160, 160); g.lineWidth = 10; g.lineCap = 'round'; for (let k = 0; k < 2; k++) { g.strokeStyle = k ? 'rgba(120,200,255,.25)' : 'rgba(255,120,220,.28)'; g.beginPath(); for (let t = 0; t < 14; t += 0.2) { const a = t + k * Math.PI, r = 4 + t * 5; g.lineTo(80 + Math.cos(a) * r, 80 + Math.sin(a) * r); } g.stroke(); } const r = rnd(3); for (let i = 0; i < 40; i++) disc(g, r() * 160, r() * 160, r() * 1.8 + 0.4, '#fff'); disc(g, 80, 80, 6, '#fff7c2'); },
+};
+const skinCache = new Map();
+function skinImg(id) {
+  let c = skinCache.get(id); if (c !== undefined) return c;
+  const f = SK[id]; if (!f) { skinCache.set(id, null); return null; }
+  c = document.createElement('canvas'); c.width = c.height = 160; f(c.getContext('2d')); skinCache.set(id, c); return c;
+}
+function paintSkin(canvas, id, fallback) {
+  const g = canvas.getContext('2d'), w = canvas.width; g.clearRect(0, 0, w, w); g.save(); g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, TAU); g.clip();
+  const im = id && skinImg(id); if (im) g.drawImage(im, 0, 0, w, w); else { g.fillStyle = fallback || '#cfe3f2'; g.fillRect(0, 0, w, w); }
+  g.restore();
+}
+
+// ---------- utilitários de interface ----------
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) { const v = props[k]; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
+  return e;
+}
+const icon = cur => h('span', { class: 'ic ic-' + cur });
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600); }
+function showMsg(msg, good) { $('msg').textContent = msg || ''; $('msg').classList.toggle('good', !!good); }
+async function api(path, method = 'GET', body) {
+  try {
+    const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(A.token ? { Authorization: 'Bearer ' + A.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let d = {}; try { d = await r.json(); } catch (e) {} return { ok: r.ok, status: r.status, d };
+  } catch (e) { return { ok: false, status: 0, d: { error: 'Sem ligação ao servidor.' } }; }
+}
 
 // ---------- rede ----------
 function send(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
-function connect(then) {
-  if (S.ws && S.ws.readyState === 1) return then();
-  if (S.ws && S.ws.readyState === 0) return;
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  S.ws = ws;
-  ws.onopen = then;
+function openWs() {
+  if (S.ws && S.ws.readyState <= 1) return;
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); S.ws = ws;
+  ws.onopen = () => { retry = 0; if (A.token) send({ t: 'auth', token: A.token }); if (wsQueue) { const f = wsQueue; wsQueue = null; showMsg(''); f(); } };
   ws.onmessage = e => onMsg(JSON.parse(e.data));
-  ws.onclose = () => { if (S.ws !== ws) return; S.ws = null; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); showMenu('Ligação perdida. Tenta novamente.'); };
+  ws.onclose = () => {
+    if (S.ws !== ws) return; S.ws = null; const was = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');
+    if (was) { cells.clear(); pellets.clear(); showMenu('Ligação perdida. Tenta novamente.'); }
+    setTimeout(openWs, Math.min(8000, 1000 * ++retry));
+  };
 }
+function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = f; showMsg('A ligar ao servidor...'); openWs(); } }
 function onMsg(m) {
   switch (m.t) {
     case 'init':
-      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.code = m.code; S.inRoom = true; S.alive = true;
+      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
-      m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2] }));
-      $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud();
+      m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
+      $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
       history.replaceState(null, '', '?sala=' + S.code); sendView(); break;
-    case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2] }); break;
+    case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2], s: m.p[3] || '' }); break;
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
     case 'restart': S.alive = true; break;
-    case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '. Massa máxima: ' + m.peak); break;
+    case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '. Pontos máximos: ' + m.peak); break;
     case 'err': showMenu(m.m); break;
+    case 'autherr': if (A.token) logout(true); break;
+    case 'fchg': refreshFriends(); break;
     case 's': snapshot(m); break;
   }
 }
@@ -53,67 +110,196 @@ function snapshot(m) {
   for (const [id, e] of ejects) if (e.g !== gen) ejects.delete(id);
   for (const p of m.pa) pellets.set(p[0], p);
   for (const id of m.pr) pellets.delete(id);
-  if (m.lb) { lb = m.lb; renderLb(); $('count').textContent = 'Jogadores: ' + m.n + ' (' + m.h + ' humanos)'; }
+  if (m.lb) { lb = m.lb; S.rk = m.rk || 0; if ($('lb').classList.contains('open')) renderLb(); $('count').textContent = m.n + ' jogadores'; }
 }
 
-// ---------- UI ----------
+// ---------- classificação retrátil (abre ao clicar, fecha em 5 s) ----------
+function renderLb() {
+  const ol = $('lbl'); ol.textContent = '';
+  const add = (txt, cls) => ol.append(h('li', cls ? { class: cls } : null, txt));
+  let inTop = false;
+  lb.forEach((r, i) => { const me = r[0] === S.me; if (me) inTop = true; add((i + 1) + '. ' + (r[1] || 'Uma célula'), me ? 'me' : ''); });
+  if (!inTop && S.alive && S.rk > 0) { add('', 'gap'); const p = players.get(S.me); add(S.rk + '. ' + ((p && p.n) || 'Tu'), 'me'); }
+}
+function setLb(open) {
+  clearTimeout(lbTimer); $('lb').classList.toggle('open', open); $('lbBtn').setAttribute('aria-expanded', open);
+  if (open) { renderLb(); lbTimer = setTimeout(() => setLb(false), 5000); }
+}
+$('lbBtn').onclick = () => setLb(!$('lb').classList.contains('open'));
+$('pauseBtn').onclick = () => { if (S.inRoom) showMenu(''); };
+
+// ---------- menu ----------
 function showMenu(msg) {
-  $('msg').textContent = msg || '';
+  setLb(false); closeModal(); showMsg(msg);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Jogar';
+  for (const id of ['create', 'icode', 'botsRow']) $(id).classList.toggle('hidden', S.inRoom);
   $('leave').classList.toggle('hidden', !S.inRoom);
-  $('create').classList.toggle('hidden', S.inRoom); $('icode').classList.toggle('hidden', S.inRoom);
-  document.querySelector('.row').classList.toggle('hidden', S.inRoom);
 }
 function updateHud() {
   $('rcode').textContent = S.code;
-  const isHost = S.host === S.me && !S.def;
-  $('host').classList.toggle('hidden', !isHost);
-  $('hbots').value = S.bots; $('hbv').textContent = S.bots;
-  $('count').textContent = 'Jogadores: ...';
+  $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
+  $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = '';
 }
-function renderLb() {
-  const ol = $('lbl'); ol.textContent = '';
-  lb.forEach((r, i) => {
-    const li = document.createElement('li'); li.textContent = (i + 1) + '. ' + (r[1] || 'Uma célula');
-    if (r[0] === S.me) li.className = 'me'; ol.appendChild(li);
-  });
+function updateFriendsHud() {
+  const el = $('fhud'); if (!A.user || !A.fr) { el.textContent = ''; return; }
+  const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = n + (n === 1 ? ' amigo' : ' amigos');
 }
-function nick() { const n = $('nick').value.trim(); store.set('agar_nick', n); return n; }
-function join(create) {
+const nick = () => { const n = $('nick').value.trim(); store.set('agar_nick', n); return n; };
+function joinRoom(create, code) {
   const name = nick();
-  const room = $('icode').value.trim().toUpperCase();
-  connect(() => send(create ? { t: 'join', create: true, bots: +$('cbots').value, name } : { t: 'join', room: room || 'GERAL', name }));
+  whenOpen(() => {
+    if (S.inRoom) { send({ t: 'leave' }); S.inRoom = false; }
+    send(create ? { t: 'join', create: true, bots: +$('cbots').value, name } : { t: 'join', room: code || 'GERAL', name });
+  });
 }
 $('play').onclick = () => {
   if (S.inRoom) { if (!S.alive) { send({ t: 'respawn', name: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
-  else join(false);
+  else joinRoom(false, $('icode').value.trim().toUpperCase());
 };
-$('create').onclick = () => join(true);
+$('create').onclick = () => joinRoom(true);
 $('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); cells.clear(); pellets.clear(); showMenu(''); };
 $('cbots').oninput = e => ($('nb').textContent = e.target.value);
 $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
 $('hbots').onchange = e => send({ t: 'cfg', bots: +e.target.value });
 $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) send({ t: 'restart' }); };
-$('showmass').onchange = e => store.set('agar_mass', e.target.checked ? '1' : '');
 $('copy').onclick = () => {
   const link = location.origin + '/?sala=' + S.code;
   (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => ($('copy').textContent = 'Copiado!'), () => prompt('Link de convite:', link));
   setTimeout(() => ($('copy').textContent = 'Copiar convite'), 1500);
 };
-$('nick').value = store.get('agar_nick'); $('showmass').checked = !!store.get('agar_mass');
-if (params.get('sala')) { $('icode').value = params.get('sala').toUpperCase(); $('msg').style.color = '#2c7a00'; $('msg').textContent = 'Convite para a sala ' + $('icode').value; }
-$('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
-$('icode').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
+$('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
+for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => toast('Saldo infinito por agora. 😉');
+$('nick').value = store.get('agar_nick');
+if (params.get('sala')) { $('icode').value = params.get('sala').toUpperCase(); showMsg('Convite para a sala ' + $('icode').value, true); }
+for (const id of ['nick', 'icode']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
-// ---------- entrada ----------
-function onPointer(x, y) { mouse.x = x; mouse.y = y; }
-addEventListener('mousemove', e => onPointer(e.clientX, e.clientY));
-cv.addEventListener('touchstart', e => { const t = e.touches[0]; onPointer(t.clientX, t.clientY); }, { passive: true });
-cv.addEventListener('touchmove', e => { const t = e.touches[0]; onPointer(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+// ---------- conta ----------
+function renderProfile() {
+  const b = $('profile'); b.textContent = '';
+  if (A.user) { b.className = 'profile'; const c = h('canvas', { width: 88, height: 88 }); paintSkin(c, A.user.skin); b.append(c, h('span', null, A.user.username)); b.onclick = () => openModal('account'); }
+  else { b.className = 'profile guest'; b.append(h('span', null, 'Entrar / Criar conta')); b.onclick = () => openModal('auth'); }
+  paintSkin($('avc'), A.user && A.user.skin);
+}
+function setUser(u) { A.user = u; renderProfile(); if (S.inRoom) updateFriendsHud(); }
+async function loadMe() {
+  if (!A.token) { renderProfile(); return; }
+  const r = await api('/api/me');
+  if (r.ok) { setUser(r.d.user); refreshFriends(); if (!$('nick').value) $('nick').value = r.d.user.username; }
+  else if (r.status === 401) logout(true); else renderProfile();
+}
+function onAuthed(d) {
+  A.token = d.token; store.set('agar_token', d.token); setUser(d.user); send({ t: 'auth', token: d.token });
+  if (!$('nick').value) $('nick').value = d.user.username; refreshFriends(); closeModal(); toast('Bem-vindo, ' + d.user.username + '!');
+}
+function logout(silent) {
+  A.token = ''; store.set('agar_token', ''); A.fr = null; setUser(null); send({ t: 'logout' }); renderBadge(); updateFriendsHud();
+  if (!silent) toast('Sessão terminada.'); else showMsg('A tua sessão expirou. Entra outra vez.');
+  if (A.modal) openModal('auth');
+}
+
+// ---------- amigos ----------
+async function refreshFriends() {
+  if (!A.token) { A.fr = null; renderBadge(); return; }
+  const r = await api('/api/friends');
+  if (r.ok) { A.fr = r.d; renderBadge(); updateFriendsHud(); if (A.modal === 'friends') renderFriends(); } else if (r.status === 401) logout(true);
+}
+function renderBadge() {
+  const b = $('fbadge'); const inc = A.fr ? A.fr.incoming.length : 0, on = A.fr ? A.fr.friends.filter(f => f.online).length : 0;
+  b.classList.toggle('hidden', !(inc || on)); b.classList.toggle('green', !inc); b.textContent = inc || on;
+}
+setInterval(() => { if (A.token) refreshFriends(); }, 45000);
+
+// ---------- janelas ----------
+function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
+function openModal(kind, arg) {
+  A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
+  ({ auth: renderAuth, account: renderAccount, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
+  const f = body.querySelector('input,button'); (f || $('mclose')).focus();
+}
+$('mclose').onclick = closeModal; $('mback').onclick = closeModal;
+$('bFriends').onclick = () => { openModal('friends'); refreshFriends(); };
+$('bShop').onclick = $('bSkins').onclick = $('avatar').onclick = () => openModal('shop');
+$('bSet').onclick = () => openModal('settings');
+
+function renderSettings() {
+  const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' });
+  c.checked = !!store.get('agar_mass'); c.onchange = () => store.set('agar_mass', c.checked ? '1' : '');
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
+    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para ejetar massa · Esc para o menu.'));
+}
+function renderAccount() {
+  const u = A.user, body = $('mbody'); if (!u) return renderAuth();
+  body.append(h('h2', { id: 'mtitle' }, 'A minha conta'), h('p', null, 'Utilizador: ', h('b', null, u.username)), h('p', null, 'Email: ', h('b', null, u.email)),
+    h('div', { class: 'addrow' }, h('button', { class: 'btn blue', onclick: () => openModal('shop') }, 'Minhas skins'), h('button', { class: 'btn red', onclick: () => { logout(); } }, 'Terminar sessão')));
+}
+function renderAuth(mode = 'login') {
+  const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
+  const inp = (label, type, name, extra) => h('label', { class: 'field' }, h('span', null, label), h('input', { type, name, required: true, autocomplete: type === 'password' ? (reg ? 'new-password' : 'current-password') : (name === 'email' ? 'email' : 'username'), ...extra }));
+  const form = h('form', { novalidate: true, onsubmit: async e => {
+    e.preventDefault(); err.textContent = ''; const v = n => form.elements[n].value.trim(); const sub = form.querySelector('button[type=submit]'); sub.disabled = true;
+    const r = reg ? await api('/api/register', 'POST', { email: v('email'), username: v('username'), password: form.elements.password.value })
+                  : await api('/api/login', 'POST', { login: v('login'), password: form.elements.password.value });
+    sub.disabled = false; if (r.ok) onAuthed(r.d); else err.textContent = r.d.error || 'Algo correu mal.';
+  } },
+    reg ? inp('Email', 'email', 'email') : inp('Email ou nome de utilizador', 'text', 'login'),
+    reg ? inp('Nome de utilizador (3 a 15 letras, números ou _)', 'text', 'username', { maxlength: 15 }) : null,
+    inp(reg ? 'Senha (mínimo 8 caracteres)' : 'Senha', 'password', 'password', { maxlength: 128 }), err,
+    h('button', { class: 'btn green full', type: 'submit' }, reg ? 'Criar conta' : 'Entrar'));
+  body.append(h('h2', { id: 'mtitle' }, reg ? 'Criar conta' : 'Entrar'),
+    h('div', { class: 'tabs' }, h('button', { class: 'tab' + (reg ? '' : ' on'), type: 'button', onclick: () => { body.textContent = ''; renderAuth('login'); } }, 'Entrar'), h('button', { class: 'tab' + (reg ? ' on' : ''), type: 'button', onclick: () => { body.textContent = ''; renderAuth('register'); } }, 'Criar conta')),
+    form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
+}
+function friendRow(skin, name, sub, dotOn, actions) {
+  const c = h('canvas', { width: 84, height: 84 }); paintSkin(c, skin);
+  return h('li', { class: 'frow' }, dotOn === undefined ? null : h('span', { class: 'dot' + (dotOn ? ' on' : ''), title: dotOn ? 'Online' : 'Offline' }), c, h('div', { class: 'nm' }, name, sub ? h('small', null, sub) : null), actions);
+}
+function renderFriends() {
+  const body = $('mbody'), old = body.querySelector('form.addrow input'), keep = old ? { v: old.value, f: document.activeElement === old } : null; body.textContent = '';
+  body.append(h('h2', { id: 'mtitle' }, 'Amigos'));
+  if (!A.user) { body.append(h('p', null, 'Entra na tua conta para adicionar amigos e ver quem está online.'), h('button', { class: 'btn green full', onclick: () => openModal('auth') }, 'Entrar / Criar conta')); return; }
+  const msg = h('p', { role: 'status' }), inp = h('input', { type: 'text', maxlength: 15, placeholder: 'Nome de utilizador do amigo', 'aria-label': 'Nome de utilizador do amigo', autocomplete: 'off' });
+  const act = async (path, name, ok) => { const r = await api(path, 'POST', { username: name }); if (r.ok) { if (ok) toast(ok(r.d)); refreshFriends(); } else { msg.className = 'err'; msg.textContent = r.d.error || 'Erro.'; } return r.ok; };
+  body.append(h('form', { class: 'addrow', onsubmit: async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return; msg.className = ''; msg.textContent = ''; if (await act('/api/friends/add', n, d => d.status === 'accepted' ? 'Agora são amigos!' : 'Pedido enviado a ' + n + '.')) inp.value = ''; } }, inp, h('button', { class: 'btn green', type: 'submit' }, 'Adicionar')), msg);
+  if (keep) { inp.value = keep.v; if (keep.f) inp.focus(); }
+  const fr = A.fr; if (!fr) { body.append(h('p', null, 'A carregar...')); return; }
+  if (fr.incoming.length) body.append(h('h3', null, 'Pedidos recebidos'), h('ul', { class: 'flist' }, fr.incoming.map(f => friendRow(f.skin, f.username, 'quer ser teu amigo', undefined,
+    h('div', { class: 'addrow' }, h('button', { class: 'btn sm green', onclick: () => act('/api/friends/accept', f.username, () => f.username + ' é agora teu amigo!') }, 'Aceitar'), h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username) }, 'Recusar'))))));
+  body.append(h('h3', null, 'Amigos (' + fr.friends.length + ')'));
+  if (!fr.friends.length) body.append(h('p', null, 'Ainda não tens amigos. Escreve acima o nome de utilizador de alguém.'));
+  else body.append(h('ul', { class: 'flist' }, fr.friends.map(f => friendRow(f.skin, f.username, f.online ? (f.room ? 'Na sala ' + f.room : 'Online no menu') : 'Offline', f.online,
+    h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', onclick: () => { closeModal(); $('icode').value = f.room; joinRoom(false, f.room); } }, 'Entrar') : null,
+      h('button', { class: 'btn sm gray', 'aria-label': 'Remover ' + f.username, onclick: () => { if (confirm('Remover ' + f.username + ' dos amigos?')) act('/api/friends/remove', f.username, () => 'Amigo removido.'); } }, '✕'))))));
+  if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));
+}
+async function renderShop() {
+  const body = $('mbody'); body.textContent = '';
+  body.append(h('h2', { id: 'mtitle' }, 'Loja de skins'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('dna'), h('b', null, '∞')), h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
+  if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; }
+  const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
+  const upd = async (path, id, ok) => { const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } msg.textContent = r.d.error || 'Erro.'; return false; };
+  const card = (s) => {
+    const have = u && u.owned.includes(s.id), eq = u && u.skin === s.id, c = h('canvas', { width: 168, height: 168 }); paintSkin(c, s.id);
+    let btn;
+    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar');
+    else if (eq) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓');
+    else if (have) btn = h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', s.id, s.name + ' equipada!') }, 'Equipar');
+    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: async () => { if (await upd('/api/skin/buy', s.id)) upd('/api/skin/equip', s.id, s.name + ' comprada e equipada!'); } }, 'Comprar');
+    return h('div', { class: 'scard' + (eq ? ' eq' : '') }, c, h('div', { class: 'sname' }, s.name), h('div', { class: 'sprice' }, s.price ? [icon(s.cur), s.price] : 'Grátis'), btn);
+  };
+  const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'), h('div', { class: 'sprice' }, 'Grátis'),
+    !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
+  body.append(msg, h('div', { class: 'sgrid' }, none, A.skins.map(card)));
+  if (!u) body.append(h('p', null, 'Podes ver todas as skins, mas precisas de uma conta para as usar.'));
+}
+
+// ---------- entrada (rato, teclado, toque) ----------
+addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+cv.addEventListener('touchstart', e => { const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: true });
+cv.addEventListener('touchmove', e => { const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; e.preventDefault(); }, { passive: false });
 const split = () => send({ t: 'sp' }), eject = () => send({ t: 'w' });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
+  if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
   if (menuOpen() || !S.inRoom) return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) split(); }
   else if (e.key === 'w' || e.key === 'W') { if (!ejTimer) { eject(); ejTimer = setInterval(eject, 100); } }
@@ -123,14 +309,14 @@ addEventListener('blur', () => { if (ejTimer) { clearInterval(ejTimer); ejTimer 
 $('bSplit').addEventListener('touchstart', e => { e.preventDefault(); split(); });
 $('bEject').addEventListener('touchstart', e => { e.preventDefault(); eject(); });
 setInterval(() => { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'm', x: cam.x + (mouse.x - vw / 2) / cam.s, y: cam.y + (mouse.y - vh / 2) / cam.s }); }, 40);
-
 function sendView() { send({ t: 'v', w: vw, h: vh }); }
 function resize() { dpr = Math.min(devicePixelRatio || 1, 2); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sendView(); }
 addEventListener('resize', resize); resize();
 
 // ---------- desenho ----------
-const col = (h, l) => 'hsl(' + h + ',90%,' + l + '%)';
+const col = (hue, l) => 'hsl(' + hue + ',90%,' + l + '%)';
 const PEL = Array.from({ length: 12 }, (_, i) => col(i * 30, 58));
+const deco = (() => { const r = rnd(42); return Array.from({ length: 46 }, () => [r(), r(), (r() * 360) | 0, 5 + r() * 7]); })();
 function drawVirus(x, y, r) {
   ctx.beginPath(); const n = 22;
   for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, rr = i % 2 ? r * 0.93 : r * 1.04; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -149,7 +335,6 @@ function frame(now) {
   for (const c of cells.values()) { c.x += (c.tx - c.x) * k; c.y += (c.ty - c.y) * k; c.r += (c.tr - c.r) * k; }
   for (const v of viruses.values()) { v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; v.r += (v.tr - v.r) * k; }
   for (const v of ejects.values()) { v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; }
-  // câmara
   let sx = 0, sy = 0, n = 0, sr = 0, mass = 0;
   for (const c of cells.values()) if (c.o === S.me) { sx += c.x; sy += c.y; n++; sr += c.r; mass += c.m; }
   if (n) {
@@ -159,34 +344,31 @@ function frame(now) {
   } else if (!S.inRoom) { cam.x += (S.W / 2 - cam.x) * 0.02; cam.y += (S.H / 2 - cam.y) * 0.02; cam.s += (0.35 * Math.max(vw / 1920, vh / 1080) - cam.s) * 0.02; }
   const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; }
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, vw, vh);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#f2fbff'; ctx.fillRect(0, 0, vw, vh);
   ctx.save(); ctx.translate(vw / 2, vh / 2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.x, -cam.y);
   const x0 = cam.x - vw / 2 / cam.s, x1 = cam.x + vw / 2 / cam.s, y0 = cam.y - vh / 2 / cam.s, y1 = cam.y + vh / 2 / cam.s;
-  // fora da arena
   ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.beginPath(); ctx.rect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100); ctx.rect(0, 0, S.W, S.H); ctx.fill('evenodd');
-  // grelha
-  ctx.beginPath(); const step = 50, gx0 = Math.max(0, Math.floor(x0 / step) * step), gx1 = Math.min(S.W, x1), gy0 = Math.max(0, Math.floor(y0 / step) * step), gy1 = Math.min(S.H, y1);
+  ctx.beginPath(); const step = 40, gx0 = Math.max(0, Math.floor(x0 / step) * step), gx1 = Math.min(S.W, x1), gy0 = Math.max(0, Math.floor(y0 / step) * step), gy1 = Math.min(S.H, y1);
   for (let x = gx0; x <= gx1; x += step) { ctx.moveTo(x, Math.max(0, y0)); ctx.lineTo(x, gy1); }
   for (let y = gy0; y <= gy1; y += step) { ctx.moveTo(Math.max(0, x0), y); ctx.lineTo(gx1, y); }
-  ctx.lineWidth = 1 / cam.s; ctx.strokeStyle = 'rgba(0,0,0,.09)'; ctx.stroke();
+  ctx.lineWidth = 1 / cam.s; ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.stroke();
   ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.strokeRect(0, 0, S.W, S.H);
-  // pellets
-  for (const p of pellets.values()) { ctx.fillStyle = PEL[p[3]]; ctx.beginPath(); ctx.arc(p[1], p[2], 10, 0, 6.2832); ctx.fill(); }
-  // entidades por tamanho
+  for (const p of pellets.values()) { ctx.fillStyle = PEL[p[3]]; ctx.beginPath(); ctx.arc(p[1], p[2], 10, 0, TAU); ctx.fill(); }
   list.length = 0;
   for (const e of ejects.values()) list.push({ k: 0, e, r: 34 });
   for (const e of cells.values()) list.push({ k: 1, e, r: e.r });
   for (const e of viruses.values()) list.push({ k: 2, e, r: e.r });
   list.sort((a, b) => a.r - b.r);
-  const showMass = $('showmass').checked; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const showMass = !!store.get('agar_mass'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const it of list) {
     const e = it.e;
-    if (it.k === 0) { const lw = 4; ctx.fillStyle = col(e.h, 45); ctx.beginPath(); ctx.arc(e.x, e.y, 34, 0, 6.2832); ctx.fill(); ctx.fillStyle = col(e.h, 58); ctx.beginPath(); ctx.arc(e.x, e.y, 34 - lw, 0, 6.2832); ctx.fill(); }
+    if (it.k === 0) { ctx.fillStyle = col(e.h, 45); ctx.beginPath(); ctx.arc(e.x, e.y, 34, 0, TAU); ctx.fill(); ctx.fillStyle = col(e.h, 58); ctx.beginPath(); ctx.arc(e.x, e.y, 30, 0, TAU); ctx.fill(); }
     else if (it.k === 2) drawVirus(e.x, e.y, e.r);
     else {
-      const pl = players.get(e.o), h = pl ? pl.h : 0, lw = Math.max(3, e.r * 0.045);
-      ctx.fillStyle = col(h, 44); ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = col(h, 58); ctx.beginPath(); ctx.arc(e.x, e.y, e.r - lw, 0, 6.2832); ctx.fill();
+      const pl = players.get(e.o), hue = pl ? pl.h : 0, lw = Math.max(3, e.r * 0.045), im = pl && pl.s ? skinImg(pl.s) : null;
+      ctx.fillStyle = col(hue, 44); ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, TAU); ctx.fill();
+      if (im) { ctx.save(); ctx.beginPath(); ctx.arc(e.x, e.y, e.r - lw * 0.6, 0, TAU); ctx.clip(); ctx.drawImage(im, e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); ctx.restore(); }
+      else { ctx.fillStyle = col(hue, 58); ctx.beginPath(); ctx.arc(e.x, e.y, e.r - lw, 0, TAU); ctx.fill(); }
       if (e.r * cam.s > 14) {
         const fs = Math.max(e.r * 0.3, 14);
         if (pl && pl.n) label(pl.n, e.x, e.y, fs);
@@ -195,7 +377,9 @@ function frame(now) {
     }
   }
   ctx.restore();
+  if (!S.inRoom) for (const d of deco) { ctx.fillStyle = col(d[2], 58); ctx.beginPath(); ctx.arc(d[0] * vw, d[1] * vh, d[3], 0, TAU); ctx.fill(); }
 }
 requestAnimationFrame(frame);
-showMenu($('msg').textContent);
+showMenu($('msg').textContent); if (params.get('sala')) showMsg('Convite para a sala ' + $('icode').value, true);
+renderProfile(); openWs(); loadMe();
 })();

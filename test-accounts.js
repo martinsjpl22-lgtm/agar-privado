@@ -1,0 +1,80 @@
+'use strict';
+// Testes de contas, skins, amigos e presença: node test-accounts.js
+const assert = require('assert'), os = require('os'), path = require('path'), fs = require('fs');
+const tmp = path.join(os.tmpdir(), 'agar-test-' + process.pid + '.json');
+process.env.DATA_FILE = tmp; process.env.SESSION_SECRET = 'teste-secreto'; delete process.env.DATABASE_URL;
+const { FileDb, PgDb } = require('./db');
+let n = 0; const ok = m => { n++; console.log('  ✔', m); };
+
+async function dbContract(name, db) {
+  console.log('Base de dados (' + name + '):');
+  await db.init();
+  const a = await db.createUser({ email: 'a@x.pt', username: 'Ana', pass: 'h' });
+  const b = await db.createUser({ email: 'b@x.pt', username: 'Rui', pass: 'h' });
+  assert(a.id !== b.id && Array.isArray(a.owned)); ok('criar utilizadores');
+  await assert.rejects(db.createUser({ email: 'a@x.pt', username: 'Outro', pass: 'h' }), e => e.code === 'email_taken'); ok('email duplicado rejeitado');
+  await assert.rejects(db.createUser({ email: 'c@x.pt', username: 'ANA', pass: 'h' }), e => e.code === 'name_taken'); ok('nome duplicado (sem distinguir maiúsculas) rejeitado');
+  assert.strictEqual((await db.findByName('rui')).id, b.id); assert.strictEqual((await db.findByEmail('a@x.pt')).id, a.id); assert.strictEqual((await db.findByIds([a.id, b.id])).length, 2); ok('pesquisas');
+  const u = await db.updateUser(a.id, { skin: 'sol', owned: ['sol', 'gato'] }); assert.strictEqual(u.skin, 'sol'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['sol', 'gato']); ok('atualizar skin e skins compradas');
+  await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
+  assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
+  await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
+  await db.deleteFriendship(a.id, b.id); assert.strictEqual((await db.listFriendships(a.id)).length, 0); ok('remover amizade');
+}
+
+(async () => {
+  await dbContract('ficheiro', new FileDb(path.join(os.tmpdir(), 'agar-db-' + process.pid + '.json')));
+  try { const { newDb } = require('pg-mem'); const m = newDb(); const { Pool } = m.adapters.createPg(); await dbContract('PostgreSQL simulado', new PgDb(new Pool())); }
+  catch (e) { if (e.code === 'MODULE_NOT_FOUND') console.log('  (pg-mem não instalado: teste do Postgres ignorado)'); else throw e; }
+
+  console.log('API + WebSocket:');
+  const { server, rooms, ready } = require('./server'); await ready;
+  await new Promise(r => server.listen(0, r)); const base = 'http://127.0.0.1:' + server.address().port;
+  const call = async (p, method = 'GET', body, tok) => { const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, d: await r.json() }; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const wsOpen = () => new Promise((res, rej) => { const ws = new WebSocket(base.replace('http', 'ws') + '/ws'); ws.msgs = []; ws.onmessage = e => ws.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(ws); ws.onerror = rej; });
+  const get = (ws, t) => ws.msgs.filter(m => m.t === t);
+
+  let r = await call('/api/register', 'POST', { email: 'ana@ex.pt', username: 'Ana', password: 'senha-forte-1' });
+  assert(r.s === 200 && r.d.token && r.d.user.username === 'Ana' && !('pass' in r.d.user) && r.d.user.owned.includes('sorriso')); const ta = r.d.token; ok('registar com email e senha (senha nunca devolvida)');
+  r = await call('/api/register', 'POST', { email: 'ana@ex.pt', username: 'Outra', password: 'senha-forte-1' }); assert.strictEqual(r.s, 409); ok('email repetido → 409');
+  r = await call('/api/register', 'POST', { email: 'x@ex.pt', username: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 409); ok('nome repetido → 409');
+  r = await call('/api/register', 'POST', { email: 'mau', username: 'Zé', password: '123' }); assert.strictEqual(r.s, 400); ok('dados inválidos → 400');
+  r = await call('/api/register', 'POST', { email: 'rui@ex.pt', username: 'Rui', password: 'outra-senha-2' }); const tr = r.d.token;
+  r = await call('/api/login', 'POST', { login: 'ANA@ex.pt', password: 'senha-forte-1' }); assert(r.s === 200 && r.d.user.username === 'Ana'); ok('login por email');
+  r = await call('/api/login', 'POST', { login: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('login por nome de utilizador');
+  r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
+  r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.email, 'ana@ex.pt'); r = await call('/api/me', 'GET', null, ta + 'x'); assert.strictEqual(r.s, 401); r = await call('/api/me'); assert.strictEqual(r.s, 401); ok('sessão válida / adulterada / ausente');
+  r = await call('/api/skins'); assert(r.d.skins.length === 16); ok('catálogo com 16 skins');
+  r = await call('/api/skin/equip', 'POST', { id: 'gato' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
+  r = await call('/api/skin/buy', 'POST', { id: 'gato' }, ta); assert(r.d.user.owned.includes('gato')); r = await call('/api/skin/equip', 'POST', { id: 'gato' }, ta); assert.strictEqual(r.d.user.skin, 'gato');
+  r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin (saldo infinito)');
+
+  r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.d.status, 'sent');
+  r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.s, 409);
+  r = await call('/api/friends/add', 'POST', { username: 'Ana' }, ta); assert.strictEqual(r.s, 400);
+  r = await call('/api/friends/add', 'POST', { username: 'Fantasma' }, ta); assert.strictEqual(r.s, 404);
+  r = await call('/api/friends', 'GET', null, tr); assert.deepStrictEqual(r.d.incoming.map(x => x.username), ['Ana']);
+  r = await call('/api/friends/accept', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.s, 404); // quem pediu não pode aceitar
+  ok('pedido de amizade (duplicado, a si próprio, inexistente, aceitação indevida)');
+
+  const wa = await wsOpen(), wr = await wsOpen();
+  wa.send(JSON.stringify({ t: 'auth', token: ta })); wr.send(JSON.stringify({ t: 'auth', token: tr })); await wait(300);
+  assert(get(wa, 'authok').length && get(wr, 'authok').length); const w2 = await wsOpen(); w2.send(JSON.stringify({ t: 'auth', token: 'lixo' })); await wait(150); assert(get(w2, 'autherr').length); ok('autenticação no WebSocket (token válido e inválido)');
+  wr.msgs.length = 0; r = await call('/api/friends/accept', 'POST', { username: 'Ana' }, tr); assert.strictEqual(r.d.status, 'accepted'); await wait(200);
+  assert(get(wa, 'fchg').length && get(wr, 'fchg').length); ok('aceitar → ambos recebem aviso em tempo real');
+  r = await call('/api/friends', 'GET', null, ta); assert(r.d.friends[0].username === 'Rui' && r.d.friends[0].online === true && r.d.friends[0].room === ''); ok('amigo aparece online');
+  wa.msgs.length = 0; wr.send(JSON.stringify({ t: 'join', create: true, bots: 0, name: '' })); await wait(300);
+  const initR = get(wr, 'init')[0]; assert(initR.code.length === 5); assert(get(wa, 'fchg').length); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].room, initR.code); ok('amigo entra numa sala → Ana vê o código da sala');
+  assert(rooms.get(initR.code).players.get(initR.id).name === 'Rui'); ok('sem nickname usa o nome da conta');
+  wa.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Ana' })); await wait(300);
+  const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'gato'); ok('skin equipada aparece para os outros jogadores');
+  wr.msgs.length = 0; await call('/api/skin/buy', 'POST', { id: 'sol' }, ta); await call('/api/skin/equip', 'POST', { id: 'sol' }, ta); await wait(200);
+  assert(get(wr, 'pl').some(m => m.p[1] === 'Ana' && m.p[3] === 'sol')); ok('trocar de skin durante o jogo atualiza para todos');
+  const guest = await wsOpen(); guest.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Visitante' })); await wait(200); assert.strictEqual(get(wr, 'pl').find(m => m.p[1] === 'Visitante').p[3], ''); ok('visitante sem conta joga sem skin');
+  wa.msgs.length = 0; wr.close(); await wait(300); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].online, false); assert(get(wa, 'fchg').length); ok('amigo sai → fica offline e Ana é avisada');
+  r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');
+  await wait(500); const raw = fs.readFileSync(tmp, 'utf8'); assert(!raw.includes('senha-forte-1') && raw.includes('s1$')); ok('senhas guardadas só em hash (scrypt)');
+  r = await call('/api/register', 'POST', 'x'); assert(r.s === 400 || r.s === 200 || r.s === 429); const big = await fetch(base + '/api/login', { method: 'POST', body: 'x'.repeat(10000) }); assert.strictEqual(big.status, 400); ok('corpo gigante recusado');
+  console.log('\nTodos os testes de contas passaram (' + n + ').'); process.exit(0);
+})().catch(e => { console.error('FALHOU', e); process.exit(1); });

@@ -1,19 +1,20 @@
 # Agar Privado
 
-Servidor multiplayer privado inspirado no Agar.io. Node.js >= 18, **zero dependências** (HTTP + WebSocket próprios).
+Servidor multiplayer privado inspirado no Agar.io. Node.js >= 18. Contas com email e senha, amigos com presença online, skins e loja (saldos de dinheiro e ADN infinitos por agora).
 
-## Executar
-    npm start            # abre http://localhost:3000  (PORT=8080 npm start para mudar a porta)
-    npm test             # testes do motor + rede
+## Executar localmente
+    npm install
+    npm start            # http://localhost:3000  (sem DATABASE_URL guarda as contas em data.json)
+    npm test
 
-## Jogar com amigos
-- **Sala Geral**: quem abrir o endereço público entra na mesma arena.
-- **Sala privada**: "Criar sala privada" gera um código de 5 letras; "Copiar convite" dá o link `https://O-TEU-SITE/?sala=CODIGO`. O criador é o host: define os bots (0-50) e reinicia a partida.
-- Controlos: rato (mover), Espaço (dividir), W (ejetar, pode segurar), Esc (menu).
+## Variáveis de ambiente
+- `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
+- `SESSION_SECRET`: texto aleatório longo que assina as sessões. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
+- `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 10).
 
-## Alojamento (Node + WebSockets)
-- **Render**: Git -> New Web Service (usa o render.yaml; start: `node server.js`).
-- **Railway/Fly/Heroku**: deteta `npm start`; a porta vem de `PORT`.
-- **VPS**: `PORT=80 node server.js` (ou pm2). Para HTTPS, proxy Nginx/Caddy com Upgrade em `/ws`.
+## Render
+Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
-Variáveis: `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 10).
+## Jogar
+- Sala Geral pública ou sala privada com código e link de convite (`/?sala=CODIGO`).
+- Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.

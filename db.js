@@ -1,0 +1,112 @@
+'use strict';
+// Camada de dados. Com DATABASE_URL usa PostgreSQL (ex.: Neon); sem ela usa um ficheiro JSON local.
+const fs = require('fs'), path = require('path');
+class DbError extends Error { constructor(code) { super(code); this.code = code; } }
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
+
+class FileDb {
+  constructor(file) {
+    this.file = file; this.timer = null; this.d = { users: [], fr: [], next: 1 };
+    try { this.d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}
+  }
+  async init() {}
+  save() {
+    if (this.timer) return;
+    this.timer = setTimeout(() => { this.timer = null; this.flush(); }, 200); this.timer.unref();
+  }
+  flush() {
+    try { const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.d)); fs.renameSync(tmp, this.file); } catch (e) { console.error('db save:', e.message); }
+  }
+  async createUser({ email, username, pass }) {
+    if (this.d.users.some(u => u.email === email)) throw new DbError('email_taken');
+    const lc = username.toLowerCase(); if (this.d.users.some(u => u.lc === lc)) throw new DbError('name_taken');
+    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], created: Date.now() };
+    this.d.users.push(u); this.save(); return clone(u);
+  }
+  async findByEmail(e) { return clone(this.d.users.find(u => u.email === e)); }
+  async findByName(n) { const l = String(n).toLowerCase(); return clone(this.d.users.find(u => u.lc === l)); }
+  async findById(id) { return clone(this.d.users.find(u => u.id === id)); }
+  async findByIds(ids) { const s = new Set(ids); return this.d.users.filter(u => s.has(u.id)).map(clone); }
+  async updateUser(id, f) {
+    const u = this.d.users.find(x => x.id === id); if (!u) return null;
+    if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice();
+    this.save(); return clone(u);
+  }
+  async listFriendships(id) { return this.d.fr.filter(r => r.a === id || r.b === id).map(r => ({ other: r.a === id ? r.b : r.a, requester: r.requester, status: r.status })); }
+  async getFriendship(x, y) { const [a, b] = pair(x, y); const r = this.d.fr.find(r => r.a === a && r.b === b); return r ? { requester: r.requester, status: r.status } : null; }
+  async createFriendship(x, y, requester) {
+    const [a, b] = pair(x, y); if (this.d.fr.some(r => r.a === a && r.b === b)) throw new DbError('exists');
+    this.d.fr.push({ a, b, requester, status: 'pending' }); this.save();
+  }
+  async acceptFriendship(x, y) { const [a, b] = pair(x, y); const r = this.d.fr.find(r => r.a === a && r.b === b); if (r) { r.status = 'accepted'; this.save(); } }
+  async deleteFriendship(x, y) { const [a, b] = pair(x, y); this.d.fr = this.d.fr.filter(r => !(r.a === a && r.b === b)); this.save(); }
+}
+
+class PgDb {
+  constructor(pool) { this.pool = pool; }
+  async init() {
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS users(
+      id SERIAL PRIMARY KEY, email TEXT NOT NULL, username TEXT NOT NULL, lc TEXT NOT NULL,
+      pass TEXT NOT NULL, skin TEXT NOT NULL DEFAULT '', owned TEXT NOT NULL DEFAULT '', created BIGINT NOT NULL,
+      CONSTRAINT users_email_key UNIQUE(email), CONSTRAINT users_lc_key UNIQUE(lc))`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS friendships(
+      a INT NOT NULL, b INT NOT NULL, requester INT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(a,b))`);
+    await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
+  }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [] } : null; }
+  async createUser({ email, username, pass }) {
+    try {
+      const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created) VALUES($1,$2,$3,$4,$5) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now()]);
+      return this.row(r.rows[0]);
+    } catch (e) {
+      if (e.code === '23505') {
+        const k = /Key \((\w+)\)/.exec(String(e.detail || e.message)); // "Key (email)=(...) already exists"
+        const col = e.constraint ? (/email/.test(e.constraint) ? 'email' : 'lc') : (k && k[1]);
+        throw new DbError(col === 'email' ? 'email_taken' : 'name_taken');
+      }
+      throw e;
+    }
+  }
+  async one(sql, p) { return this.row((await this.pool.query(sql, p)).rows[0]); }
+  findByEmail(e) { return this.one('SELECT * FROM users WHERE email=$1', [e]); }
+  findByName(n) { return this.one('SELECT * FROM users WHERE lc=$1', [String(n).toLowerCase()]); }
+  findById(id) { return this.one('SELECT * FROM users WHERE id=$1', [id]); }
+  async findByIds(ids) {
+    if (!ids.length) return [];
+    const r = await this.pool.query('SELECT * FROM users WHERE id IN (' + ids.map((_, i) => '$' + (i + 1)).join(',') + ')', ids);
+    return r.rows.map(x => this.row(x));
+  }
+  async updateUser(id, f) {
+    if ('skin' in f) await this.pool.query('UPDATE users SET skin=$1 WHERE id=$2', [f.skin, id]);
+    if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
+    return this.findById(id);
+  }
+  async listFriendships(id) {
+    const r = await this.pool.query('SELECT * FROM friendships WHERE a=$1 OR b=$1', [id]);
+    return r.rows.map(x => ({ other: x.a === id ? x.b : x.a, requester: x.requester, status: x.status }));
+  }
+  async getFriendship(x, y) {
+    const [a, b] = pair(x, y); const r = (await this.pool.query('SELECT * FROM friendships WHERE a=$1 AND b=$2', [a, b])).rows[0];
+    return r ? { requester: r.requester, status: r.status } : null;
+  }
+  async createFriendship(x, y, requester) {
+    const [a, b] = pair(x, y);
+    try { await this.pool.query("INSERT INTO friendships(a,b,requester,status) VALUES($1,$2,$3,'pending')", [a, b, requester]); }
+    catch (e) { if (e.code === '23505') throw new DbError('exists'); throw e; }
+  }
+  async acceptFriendship(x, y) { const [a, b] = pair(x, y); await this.pool.query("UPDATE friendships SET status='accepted' WHERE a=$1 AND b=$2", [a, b]); }
+  async deleteFriendship(x, y) { const [a, b] = pair(x, y); await this.pool.query('DELETE FROM friendships WHERE a=$1 AND b=$2', [a, b]); }
+}
+
+async function openDb() {
+  let db, kind;
+  if (process.env.DATABASE_URL) {
+    const { Pool } = require('pg');
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 20000, connectionTimeoutMillis: 15000 });
+    pool.on('error', e => console.error('pg pool:', e.message)); // ligações inativas fechadas pelo Neon não podem derrubar o servidor
+    db = new PgDb(pool); kind = 'PostgreSQL';
+  } else { db = new FileDb(process.env.DATA_FILE || path.join(__dirname, 'data.json')); kind = 'ficheiro local (os dados perdem-se no Render gratuito!)'; }
+  await db.init(); db.kind = kind; return db;
+}
+module.exports = { openDb, FileDb, PgDb, DbError };

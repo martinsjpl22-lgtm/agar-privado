@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f2fbff">
 <title>Agar Privado</title>
 <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -11,34 +12,65 @@
 <canvas id="cv"></canvas>
 
 <div id="hud" class="hidden">
+  <button id="pauseBtn" class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+  <div id="pts">Pontos: <b id="mass">0</b></div>
   <div id="info">
     <div>Sala <b id="rcode"></b> <button id="copy">Copiar convite</button></div>
-    <div id="count"></div>
     <div id="host" class="hidden">
       <label>Bots: <span id="hbv"></span><input type="range" id="hbots" min="0" max="50" value="8"></label>
       <button id="restart">Reiniciar partida</button>
     </div>
   </div>
-  <div id="lb"><h3>Classificação</h3><ol id="lbl"></ol></div>
-  <div id="score">Massa: <b id="mass">0</b></div>
+  <div id="topr">
+    <span id="fhud"></span>
+    <span id="count"></span>
+    <button id="lbBtn" class="sq" aria-label="Classificação" aria-expanded="false" aria-controls="lb"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg></button>
+  </div>
+  <div id="lb" aria-live="polite"><h3><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg>Classificação</h3><ol id="lbl"></ol></div>
   <div id="touch"><button id="bSplit">Dividir</button><button id="bEject">Ejetar</button></div>
 </div>
 
 <div id="menu">
-  <div class="card">
+  <div class="mtl">
+    <button id="bSkins" class="sqb cyan" aria-label="Skins"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.6" class="cut"/><circle cx="15" cy="10" r="1.6" class="cut"/><path d="M8 14.5c1.2 2 6.8 2 8 0" class="cutl"/></svg></button>
+  </div>
+  <div class="mtr">
+    <div class="pill" title="ADN (infinito por agora)"><span class="ic ic-dna"></span><b>&infin;</b><button class="plus" data-plus="1" aria-label="Mais ADN">+</button></div>
+    <div class="pill" title="Dinheiro (infinito por agora)"><span class="ic ic-coin"></span><b>&infin;</b><button class="plus" data-plus="1" aria-label="Mais dinheiro">+</button></div>
+  </div>
+
+  <div class="center">
     <h1>agar privado</h1>
-    <p id="msg"></p>
-    <input id="nick" maxlength="15" placeholder="Nickname" autocomplete="off">
-    <input id="icode" maxlength="8" placeholder="Código da sala (vazio = Sala Geral)" autocomplete="off">
-    <button id="play" class="green">Jogar</button>
-    <div class="sep"></div>
-    <label class="row">Bots na nova sala: <b id="nb">10</b><input type="range" id="cbots" min="0" max="50" value="10"></label>
-    <button id="create" class="blue">Criar sala privada</button>
-    <button id="leave" class="gray hidden">Sair da sala</button>
-    <label class="chk"><input type="checkbox" id="showmass"> Mostrar massa</label>
+    <p id="msg" role="status"></p>
+    <div class="nickrow">
+      <button id="avatar" class="avatar" aria-label="Escolher skin"><canvas id="avc" width="96" height="96"></canvas><span class="plusb">+</span></button>
+      <div class="inwrap"><input id="nick" maxlength="15" placeholder="Nickname" autocomplete="off" aria-label="Nickname"><button id="clearNick" aria-label="Limpar nickname">&times;</button></div>
+    </div>
+    <input id="icode" class="codein" maxlength="8" placeholder="Código da sala (vazio = Sala Geral)" autocomplete="off" aria-label="Código da sala">
+    <div class="bigrow">
+      <button id="play" class="big orange">Jogar</button>
+      <button id="create" class="big blue">Criar sala</button>
+    </div>
+    <label class="row" id="botsRow">Bots na nova sala: <b id="nb">10</b><input type="range" id="cbots" min="0" max="50" value="10"></label>
+    <button id="leave" class="big gray hidden">Sair da sala</button>
     <small>Rato: mover &middot; Espaço: dividir &middot; W: ejetar massa &middot; Esc: menu</small>
   </div>
+
+  <div class="mbl">
+    <button id="bSet" class="sqb cyan" aria-label="Opções"><svg viewBox="0 0 24 24"><path d="M21 7.5a5 5 0 0 1-6.7 4.7L7.6 18.9a2 2 0 0 1-2.8-2.8l6.7-6.7A5 5 0 0 1 16.5 3l-3 3 .7 3 3 .7 3-3c.2.6.3 1.2.3 1.8z"/></svg></button>
+    <button id="bFriends" class="sqb blue" aria-label="Amigos"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2.5 19c0-3.6 3-5.6 6.5-5.6s6.5 2 6.5 5.6zM15.8 14c3 0 5.7 1.6 5.7 4.8h-4.2c0-1.8-.6-3.3-1.5-4.8z"/></svg><span id="fbadge" class="badge hidden"></span></button>
+  </div>
+  <div class="mbr">
+    <button id="bShop" class="shopb">Loja <svg viewBox="0 0 24 24"><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L21.5 7H6.2"/><circle cx="10" cy="20" r="1.8"/><circle cx="17" cy="20" r="1.8"/></svg></button>
+    <button id="profile" class="profile"></button>
+  </div>
 </div>
+
+<div id="modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <div class="mback" id="mback"></div>
+  <div class="mpanel"><button id="mclose" aria-label="Fechar">&times;</button><div id="mbody"></div></div>
+</div>
+<div id="toast" class="hidden" role="status"></div>
 <script src="game.js"></script>
 </body>
 </html>

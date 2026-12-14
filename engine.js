@@ -12,7 +12,7 @@ const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slic
 
 class Room {
   constructor(code, o = {}) {
-    this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.skins = o.skins || []; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = [];
@@ -46,17 +46,17 @@ class Room {
   }
   newCell(p, x, y, m) { const c = { id: this.nid++, p, x, y, m, bx: 0, by: 0, merge: 0, dead: false }; p.cells.push(c); return c; }
   // ---------- jogadores ----------
-  makePlayer(name, bot, send) {
-    const p = { id: this.nid++, name, hue: (Math.random() * 360) | 0, bot, send, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
+  makePlayer(name, bot, send, skin) {
+    const p = { id: this.nid++, name, skin: skin || '', hue: (Math.random() * 360) | 0, bot, send, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
       cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '' };
     this.players.set(p.id, p); return p;
   }
-  addHuman(send, name) {
-    const p = this.makePlayer(clean(name) || 'Célula', false, send);
+  addHuman(send, name, skin) {
+    const p = this.makePlayer(clean(name) || 'Célula', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
     this.ctl(p, { t: 'init', id: p.id, code: this.code, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
-      players: [...this.players.values()].map(q => [q.id, q.name, q.hue]) });
-    this.bc({ t: 'pl', p: [p.id, p.name, p.hue] }, p);
+      players: [...this.players.values()].map(q => [q.id, q.name, q.hue, q.skin]) });
+    this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }, p);
     this.spawn(p); return p;
   }
   removePlayer(id) {
@@ -69,8 +69,9 @@ class Room {
     this.botTarget = clamp(Math.floor(+n || 0), 0, 50);
     let bots = [...this.players.values()].filter(p => p.bot);
     while (bots.length < this.botTarget) {
-      const p = this.makePlayer(NAMES[(Math.random() * NAMES.length) | 0], true, null);
-      bots.push(p); this.spawn(p); if (!silent) this.bc({ t: 'pl', p: [p.id, p.name, p.hue] });
+      const sk = this.skins.length && Math.random() < 0.6 ? this.skins[(Math.random() * this.skins.length) | 0] : '';
+      const p = this.makePlayer(NAMES[(Math.random() * NAMES.length) | 0], true, null, sk);
+      bots.push(p); this.spawn(p); if (!silent) this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] });
     }
     while (bots.length > this.botTarget) { const p = bots.pop(); this.players.delete(p.id); if (!silent) this.bc({ t: 'rm', id: p.id }); }
     if (!silent) this.bc({ t: 'room', host: this.hostId, bots: this.botTarget });
@@ -226,7 +227,7 @@ class Room {
       let tot = 0; for (const c of p.cells) { all.push(c); tot += c.m; }
       if (tot > p.peak) p.peak = tot; if (needLb) rows.push([p.id, p.name, Math.floor(tot)]);
     }
-    if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
+    if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
     // reposição
     for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
     if (this.viruses.length < CFG.VIRUSES && this.tickN % 50 === 0) this.addVirus();
@@ -288,7 +289,7 @@ class Room {
       for (const o of this.ejects) if (o.x > x0 && o.x < x1 && o.y > y0 && o.y < y1) e.push([o.id, Math.round(o.x), Math.round(o.y), o.hue]);
       this.eachPellet(x0, y0, x1, y1, pe => { vis.add(pe.id); if (!p.known.has(pe.id)) pa.push([pe.id, Math.round(pe.x), Math.round(pe.y), pe.col]); });
       const pr = []; for (const id of p.known) if (!vis.has(id)) pr.push(id);
-      const msg = { t: 's', c, v, e, pa, pr }; if (lbm) { msg.lb = lbm.lb; msg.n = lbm.n; msg.h = lbm.h; }
+      const msg = { t: 's', c, v, e, pa, pr }; if (lbm) { msg.lb = lbm.lb; msg.n = lbm.n; msg.h = lbm.h; msg.rk = (this.ranks && this.ranks.get(p.id)) || 0; }
       if (p.send(JSON.stringify(msg))) { for (const q of pa) p.known.add(q[0]); for (const id of pr) p.known.delete(id); }
     }
   }

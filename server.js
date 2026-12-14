@@ -1,24 +1,55 @@
 'use strict';
-// Servidor HTTP + WebSocket (RFC 6455) sem dependências externas.
+// Servidor HTTP + WebSocket (RFC 6455). Única dependência: "pg" (só usada com DATABASE_URL).
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Room } = require('./engine');
+const { openDb } = require('./db');
+const { createApi } = require('./accounts');
+const { SKINS } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+const SKIN_IDS = SKINS.map(s => s.id);
 
 const rooms = new Map();
-rooms.set('GERAL', new Room('GERAL', { isDefault: true, bots: process.env.DEFAULT_BOTS === undefined ? 10 : +process.env.DEFAULT_BOTS }));
+rooms.set('GERAL', new Room('GERAL', { isDefault: true, skins: SKIN_IDS, bots: process.env.DEFAULT_BOTS === undefined ? 10 : +process.env.DEFAULT_BOTS }));
 const genCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 5; i++) c += A[(Math.random() * A.length) | 0]; } while (rooms.has(c)); return c; };
 
+// ---------- contas e presença (quem está online) ----------
+let db = null, api = null;
+const presence = new Map(); // userId -> Set<Client>
+const info = id => { const s = presence.get(id); if (!s || !s.size) return { online: false, room: '' }; let room = ''; for (const c of s) if (c.room) room = c.room.code; return { online: true, room }; };
+const notify = ids => { for (const id of ids) { const s = presence.get(id); if (s) for (const c of s) c.send('{"t":"fchg"}', true); } };
+async function presenceChanged(id) {
+  if (!db) return;
+  try { notify((await db.listFriendships(id)).filter(r => r.status === 'accepted').map(r => r.other)); } catch (e) { console.error('presence', e.message); }
+}
+const userChanged = (id, f) => {
+  const s = presence.get(id); if (!s) return;
+  for (const c of s) { if (c.user) Object.assign(c.user, f); if (c.p && c.room) { c.p.skin = c.user.skin; c.room.bc({ t: 'pl', p: [c.p.id, c.p.name, c.p.hue, c.p.skin] }); } }
+};
+const ready = (async function init() {
+  for (;;) {
+    try {
+      db = await openDb(); api = createApi(db, { info, notify, userChanged });
+      console.log('Contas: ' + db.kind); return;
+    } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
+  }
+})();
+
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' };
 const server = http.createServer((req, res) => {
-  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
-  if (url === '/') url = '/index.html';
-  const file = path.normalize(path.join(PUB, url));
+  if (url.startsWith('/api/')) {
+    if (!api) { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":"Contas indisponíveis neste momento. Tenta daqui a pouco."}'); }
+    const xf = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+    return api.handle(req, res, url, xf || req.socket.remoteAddress);
+  }
+  const file = path.normalize(path.join(PUB, url === '/' ? '/index.html' : url));
   if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { ...SEC, 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 });
@@ -34,7 +65,7 @@ function frame(str, op = 0x81) {
 class Client {
   constructor(sock) {
     this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.closed = false; this.alive = true;
-    this.room = null; this.p = null; this.msgs = 0;
+    this.room = null; this.p = null; this.msgs = 0; this.user = null;
     sock.setNoDelay(true);
     sock.on('data', d => this.onData(d)); sock.on('close', () => this.close()); sock.on('error', () => this.close());
   }
@@ -43,9 +74,15 @@ class Client {
     if (!force && this.sock.writableLength > 262144) return false; // cliente lento: salta o snapshot
     this.sock.write(frame(s)); return true;
   }
+  setUser(u) {
+    if (this.user) { const s = presence.get(this.user.id); if (s) { s.delete(this); if (!s.size) presence.delete(this.user.id); } }
+    this.user = u;
+    if (u) { if (!presence.has(u.id)) presence.set(u.id, new Set()); presence.get(u.id).add(this); }
+  }
   close() {
     if (this.closed) return; this.closed = true; clients.delete(this);
     if (this.room && this.p) this.room.removePlayer(this.p.id);
+    const u = this.user; this.setUser(null); if (u) presenceChanged(u.id);
     this.sock.destroy();
   }
   onData(chunk) {
@@ -73,30 +110,42 @@ class Client {
     }
   }
   err(m) { this.send(JSON.stringify({ t: 'err', m }), true); }
+  pres() { if (this.user) presenceChanged(this.user.id); }
   handle(m) {
     const p = this.p, room = this.room, now = Date.now(), num = v => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, +v)) : 0);
     switch (m.t) {
+      case 'auth': {
+        const id = api && api.verify(m.token);
+        if (!id) return this.send('{"t":"autherr"}', true);
+        db.findById(id).then(u => {
+          if (!u || this.closed) return;
+          this.setUser({ id: u.id, username: u.username, skin: u.skin }); this.send('{"t":"authok"}', true); this.pres();
+        }).catch(e => console.error('auth', e.message));
+        break;
+      }
+      case 'logout': { const u = this.user; this.setUser(null); if (u) presenceChanged(u.id); break; }
       case 'join': {
         if (p) return;
         let r;
         if (m.create) {
           if (rooms.size >= MAX_ROOMS) return this.err('Servidor cheio de salas. Tenta mais tarde.');
-          r = new Room(genCode(), { bots: m.bots }); rooms.set(r.code, r);
+          r = new Room(genCode(), { bots: m.bots, skins: SKIN_IDS }); rooms.set(r.code, r);
         } else {
           r = rooms.get(String(m.room || 'GERAL').toUpperCase().trim().slice(0, 12));
           if (!r) return this.err('Essa sala não existe.');
         }
         if (r.humans() >= MAX_HUMANS) return this.err('Sala cheia.');
-        this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name); break;
+        this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name || (this.user && this.user.username), this.user ? this.user.skin : '');
+        this.pres(); break;
       }
       case 'm': if (p) { p.tx = num(m.x); p.ty = num(m.y); } break;
       case 'sp': if (p) room.split(p, now); break;
       case 'w': if (p) room.eject(p, now); break;
       case 'v': if (p) { p.w = Math.max(320, Math.min(4096, +m.w || 1920)); p.h = Math.max(240, Math.min(4096, +m.h || 1080)); } break;
-      case 'respawn': if (p && !p.alive) { const { clean } = require('./engine'); const n = clean(m.name); if (n && n !== p.name) { p.name = n; room.bc({ t: 'pl', p: [p.id, p.name, p.hue] }); } room.spawn(p, now); } break;
+      case 'respawn': if (p && !p.alive) { const { clean } = require('./engine'); const n = clean(m.name); if (n && n !== p.name) { p.name = n; room.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); } room.spawn(p, now); } break;
       case 'cfg': if (p && room.hostId === p.id) room.setBots(m.bots); break;
       case 'restart': if (p && room.hostId === p.id) room.restart(); break;
-      case 'leave': if (p) { room.removePlayer(p.id); this.p = null; this.room = null; } break;
+      case 'leave': if (p) { room.removePlayer(p.id); this.p = null; this.room = null; this.pres(); } break;
     }
   }
 }
@@ -125,5 +174,6 @@ setInterval(() => { // limpeza de salas vazias + keep-alive
   for (const c of clients) { if (!c.alive) { c.close(); continue; } c.alive = false; try { c.sock.write(frame('', 0x89)); } catch (e) {} }
 }, 25000);
 
+process.on('SIGTERM', () => { if (db && db.flush) db.flush(); process.exit(0); });
 if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log('Agar privado a correr na porta ' + PORT));
-module.exports = { server, rooms };
+module.exports = { server, rooms, ready };
