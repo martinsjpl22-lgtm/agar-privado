@@ -97,8 +97,12 @@ function onMsg(m) {
   }
 }
 let lastSnap = 0, snapT = 0;
+const DBG = new URLSearchParams(location.search).has('debug'); const dbg = { iv: [], fr: [], el: null };
+if (DBG) { dbg.el = document.createElement('div'); dbg.el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:12px monospace;background:#000a;color:#0f0;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre'; document.body.append(dbg.el);
+  setInterval(() => { const a = dbg.iv.splice(0), f = dbg.fr.splice(0); if (!a.length) return; a.sort((x, y) => x - y); f.sort((x, y) => x - y); const q = (v, p) => v[Math.floor(v.length * p)] | 0;
+    dbg.el.textContent = 'snap/s ' + a.length + '  intervalo ms p50 ' + q(a, .5) + ' p90 ' + q(a, .9) + ' max ' + a[a.length - 1] + '\nfps ' + f.length + '  frame ms p50 ' + q(f, .5) + ' max ' + f[f.length - 1] + '  células ' + cells.size + ' bolinhas ' + pellets.size; }, 2000); }
 function snapshot(m) {
-  gen++; const tn = performance.now(), dtS = lastSnap ? Math.min(0.25, (tn - lastSnap) / 1000) : 0; lastSnap = tn; snapT = tn;
+  gen++; const tn = performance.now(), dtS = lastSnap ? Math.min(0.25, (tn - lastSnap) / 1000) : 0; if (DBG && lastSnap) dbg.iv.push(tn - lastSnap); lastSnap = tn; snapT = tn;
   for (const c of m.c) {
     const tr = rad(c[4]); let e = cells.get(c[0]);
     if (!e) { e = { x: c[2], y: c[3], r: tr, vx: 0, vy: 0 }; cells.set(c[0], e); }
@@ -332,6 +336,7 @@ const list = [];
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (DBG) dbg.fr.push(now - last);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const k = 1 - Math.exp(-dt * 14);
   const ex = Math.min(0.12, (now - snapT) / 1000);
