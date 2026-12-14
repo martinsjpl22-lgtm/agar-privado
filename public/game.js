@@ -96,11 +96,13 @@ function onMsg(m) {
     case 's': snapshot(m); break;
   }
 }
+let lastSnap = 0, snapT = 0;
 function snapshot(m) {
-  gen++;
+  gen++; const tn = performance.now(), dtS = lastSnap ? Math.min(0.25, (tn - lastSnap) / 1000) : 0; lastSnap = tn; snapT = tn;
   for (const c of m.c) {
     const tr = rad(c[4]); let e = cells.get(c[0]);
-    if (!e) { e = { x: c[2], y: c[3], r: tr }; cells.set(c[0], e); }
+    if (!e) { e = { x: c[2], y: c[3], r: tr, vx: 0, vy: 0 }; cells.set(c[0], e); }
+    else if (dtS > 0.005) { const a = Math.min(1, dtS * 8); e.vx += ((c[2] - e.tx) / dtS - e.vx) * a; e.vy += ((c[3] - e.ty) / dtS - e.vy) * a; }
     e.o = c[1]; e.tx = c[2]; e.ty = c[3]; e.tr = tr; e.m = c[4]; e.g = gen;
   }
   for (const v of m.v) { let e = viruses.get(v[0]); if (!e) { e = { x: v[1], y: v[2], r: rad(v[3]) }; viruses.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.tr = rad(v[3]); e.g = gen; }
@@ -332,7 +334,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const k = 1 - Math.exp(-dt * 14);
-  for (const c of cells.values()) { c.x += (c.tx - c.x) * k; c.y += (c.ty - c.y) * k; c.r += (c.tr - c.r) * k; }
+  const ex = Math.min(0.12, (now - snapT) / 1000);
+  for (const c of cells.values()) { c.x += (c.tx + c.vx * ex - c.x) * k; c.y += (c.ty + c.vy * ex - c.y) * k; c.r += (c.tr - c.r) * k; }
   for (const v of viruses.values()) { v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; v.r += (v.tr - v.r) * k; }
   for (const v of ejects.values()) { v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; }
   let sx = 0, sy = 0, n = 0, sr = 0, mass = 0;
