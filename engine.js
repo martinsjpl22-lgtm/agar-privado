@@ -8,6 +8,8 @@ const GS = 200;
 const rad = m => 10 * Math.sqrt(m);
 const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
+const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
 const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
 const mergeDelay = m => 12000 + m * 20;
 const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];
@@ -15,13 +17,14 @@ const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slic
 
 class Room {
   constructor(code, o = {}) {
-    this.skins = o.skins || []; this.pub = !!o.pub; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = [];
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
     this.fill(); this.setBots(this.botTarget, true);
   }
+  setLevel(l) { if (LEVELS[l]) { this.level = l; this.bc({ t: 'lvl', level: l }); } }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bc(obj, except) { const s = JSON.stringify(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
   ctl(p, obj) { if (!p.bot) p.send(JSON.stringify(obj), true); }
@@ -57,7 +60,7 @@ class Room {
   addHuman(send, name, skin) {
     const p = this.makePlayer(clean(name) || 'Célula', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
-    this.ctl(p, { t: 'init', id: p.id, code: this.code, pub: this.pub, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
+    this.ctl(p, { t: 'init', id: p.id, code: this.code, pub: this.pub, level: this.level, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
       players: [...this.players.values()].map(q => [q.id, q.name, q.hue, q.skin]) });
     this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }, p);
     this.spawn(p); return p;
@@ -92,12 +95,12 @@ class Room {
       if (md > bd) { bd = md; best = [x, y]; }
     }
     p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], CFG.START);
-    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.lastSplit = now; this.all.push(c);
+    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; this.all.push(c);
   }
   die(p, now) {
     p.alive = false;
     if (p.bot) p.respawnAt = now + 3000 + Math.random() * 4000;
-    else this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak) });
+    else this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0 });
   }
   split(p, now) {
     if (!p.alive || now < p.fx.net || now - p.lastSplit < 150) return; p.lastSplit = now;
@@ -155,7 +158,7 @@ class Room {
     for (const p of this.players.values()) {
       if (!p.bot) continue;
       if (!p.alive) { if (now >= p.respawnAt) this.spawn(p, now); }
-      else if (now >= p.nextThink) { p.nextThink = now + 120 + Math.random() * 100; this.think(p, now); }
+      else if (now >= p.nextThink) { const lv = LEVELS[this.level]; p.nextThink = now + lv.ev[0] + Math.random() * lv.ev[1]; this.think(p, now); }
     }
     const all = this.all; all.length = 0; const f = Math.exp(-4.5 * dt);
     for (const p of this.players.values()) {
@@ -240,7 +243,7 @@ class Room {
         if (big.m <= sm.m * 1.25 || now < sm.p.fx.shield) continue;
         const dx = a.x - b.x, dy = a.y - b.y, lim = rad(big.m) - rad(sm.m) * 0.4;
         if (lim > 0 && dx * dx + dy * dy < lim * lim) {
-          big.m = Math.min(CFG.MAX_MASS, big.m + sm.m); sm.dead = true; sm.p.killer = big.p.name; if (sm === a) break;
+          big.m = Math.min(CFG.MAX_MASS, big.m + sm.m); sm.dead = true; sm.p.killer = big.p.name; big.p.eaten = (big.p.eaten || 0) + 1; if (sm === a) break;
         }
       }
     }
@@ -317,7 +320,7 @@ class Room {
   think(p, now) {
     const cs = p.cells; if (!cs.length) return;
     let L = cs[0]; for (const c of cs) if (c.m > L.m) L = c;
-    const r = rad(L.m), range = 500 + r * 3, r2 = range * range;
+    const lv = LEVELS[this.level], r = rad(L.m), range = (500 + r * 3) * lv.rg, r2 = range * range;
     let fx = 0, fy = 0, threat = 0, prey = null, ps = 1e9;
     for (const o of this.all) {
       if (o.p === p || o.dead) continue;
@@ -334,15 +337,15 @@ class Room {
       if (L.m > v.m * 1.33 && d < r + rad(v.m) + 130) { fx -= dx / d * 2; fy -= dy / d * 2; threat += 1; }
     }
     const aim = (x, y) => { p.tx = clamp(x, 0, CFG.W); p.ty = clamp(y, 0, CFG.H); };
-    if (threat > 0.3) {
+    if (threat > lv.thr) {
       const d = Math.hypot(fx, fy) || 1; let ux = fx / d, uy = fy / d;
       const nx = L.x + ux * 700, ny = L.y + uy * 700;
       if (nx < 0 || nx > CFG.W || ny < 0 || ny > CFG.H) { const t = ux; ux = -uy; uy = t; } // desliza ao longo da parede
       aim(L.x + ux * 700, L.y + uy * 700); return;
     }
-    if (prey) {
+    if (prey && Math.random() < lv.chase) {
       aim(prey.x, prey.y); const d = Math.hypot(prey.x - L.x, prey.y - L.y);
-      if (L.m >= 80 && cs.length <= 3 && L.m / 2 > prey.m * 1.25 && d < r * 2.4 && d > r * 0.8 && now - p.lastSplit > 2500) this.split(p, now);
+      if (lv.split && L.m >= 80 && cs.length <= 3 && L.m / 2 > prey.m * 1.25 && d < r * 2.4 && d > r * 0.8 && now - p.lastSplit > 2500) this.split(p, now);
       return;
     }
     if (nv && L.m > 160 && L.m > nv.m * 1.33 && nvd < 420 && Math.random() < 0.12) { // alimenta vírus (ejeta massa)

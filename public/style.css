@@ -243,3 +243,7 @@ small{color:rgba(11,90,115,.7)}
 #pbar .pcd{position:absolute;inset:0;border-radius:12px;display:none;align-items:center;justify-content:center;background:rgba(20,60,90,.6);color:#fff;font:700 22px Ubuntu,sans-serif}
 #pbar .pw.cd .pcd{display:flex}
 @media (pointer:coarse){#pwBtn{bottom:24px;right:190px;width:52px;height:52px}#pbar{right:190px;bottom:84px}}
+#stats{display:flex;gap:8px;justify-content:center;margin:8px 0}
+#stats .st{flex:1;background:rgba(255,255,255,.6);border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;color:#0b5a73}
+#stats .st b{font:800 24px var(--f)}#stats .st .sl{font-size:12px;opacity:.8;text-align:center}
+.sel,#hlvl{font:600 14px var(--f);border-radius:8px;border:1px solid rgba(0,90,130,.3);padding:4px 6px;background:rgba(255,255,255,.85);color:#0b5a73}

@@ -215,7 +215,7 @@ function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = 
 function onMsg(m) {
   switch (m.t) {
     case 'init':
-      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
+      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.level = m.level || 'normal'; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
       closeModal(); renderPowerBar(); invite = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
@@ -224,7 +224,8 @@ function onMsg(m) {
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
     case 'restart': S.alive = true; break;
-    case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '. Pontos máximos: ' + m.peak); break;
+    case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '.'); showStats(m); break;
+    case 'lvl': S.level = m.level; $('hlvl').value = m.level; break;
     case 'err': if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = m.m; else showMenu(m.m); break;
     case 'rooms': S.rooms = m.list; if (A.modal === 'extra') fillRooms(); break;
     case 'autherr': if (A.token) logout(true); break;
@@ -280,8 +281,13 @@ $('pauseBtn').onclick = () => { if (S.inRoom) showMenu(''); };
 const isTouch = matchMedia('(pointer:coarse)').matches;
 function lockLandscape() { try { if (isTouch && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
 let invite = (params.get('sala') || '').toUpperCase().slice(0, 12);
+function fmtT(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function showStats(m) {
+  const el = $('stats'); el.textContent = ''; el.classList.toggle('hidden', !m);
+  if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo vivo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Pessoas comidas')), h('div', { class: 'st' }, h('b', null, String(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos obtidos')));
+}
 function showMenu(msg) {
-  setLb(false); closeModal(); showMsg(msg);
+  setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
   $('extra').classList.toggle('hidden', S.inRoom);
@@ -291,7 +297,7 @@ function updateHud() {
   $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada');
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
   $('copy').classList.toggle('hidden', !!S.def);
-  $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def);
+  $('hlvl').value = S.level || 'normal'; $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def);
 }
 const ICO_PL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
 const ICO_FR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.8 3-6 7-6s7 2.2 7 6z"/><circle cx="17.5" cy="9" r="2.8"/><path d="M17 14c3.2 0 5.5 1.8 5.5 5H18c0-2-.4-3.6-1-5z"/></svg>';
@@ -305,7 +311,7 @@ function joinRoom(create, code, opts = {}) {
   const name = nick();
   whenOpen(() => {
     if (S.inRoom) { send({ t: 'leave' }); S.inRoom = false; }
-    send(create ? { t: 'join', create: true, bots: opts.bots, pub: !!opts.pub, name } : { t: 'join', room: code || 'GERAL', name });
+    send(create ? { t: 'join', create: true, bots: opts.bots, pub: !!opts.pub, level: opts.level, name } : { t: 'join', room: code || 'GERAL', name });
   });
 }
 $('play').onclick = () => {
@@ -315,6 +321,7 @@ $('play').onclick = () => {
 $('extra').onclick = () => openModal('extra');
 $('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); invite = ''; cells.clear(); pellets.clear(); renderPowerBar(); showMenu(''); };
 $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
+$('hlvl').onchange = e => send({ t: 'cfg', level: e.target.value });
 $('hbots').onchange = e => send({ t: 'cfg', bots: +e.target.value });
 $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) send({ t: 'restart' }); };
 $('copy').onclick = () => {
@@ -385,6 +392,7 @@ function renderExtra() {
   code.oninput = () => { code.value = code.value.replace(/\D/g, '').slice(0, 4); };
   const enter = () => { if (!/^\d{4}$/.test(code.value)) { msg.textContent = 'O c\u00f3digo tem 4 d\u00edgitos.'; return; } msg.textContent = ''; joinRoom(false, code.value); };
   code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
+  const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === 'normal' }, t)));
   const bots = h('input', { type: 'range', min: 0, max: 50, value: 10 }), bv = h('b', null, '10'); bots.oninput = () => (bv.textContent = bots.value);
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
@@ -394,7 +402,8 @@ function renderExtra() {
     h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', style: 'margin-left:8px', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }),
     h('h3', { class: 'shsec' }, 'Criar sala'), h('div', { class: 'tabs' }, bPub, bPri), hint,
     h('label', { class: 'row' }, 'Bots: ', bv, bots),
-    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:10px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value }) }, 'Criar sala'));
+    h('label', { class: 'row' }, 'Nível dos bots: ', lvl),
+    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:10px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value, level: lvl.value }) }, 'Criar sala'));
   fillRooms(); send({ t: 'rooms' });
 }
 function renderSettings() {

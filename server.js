@@ -130,7 +130,7 @@ class Client {
         let r;
         if (m.create) {
           if (rooms.size >= MAX_ROOMS) return this.err('Servidor cheio de salas. Tenta mais tarde.');
-          r = new Room(genCode(), { bots: m.bots, skins: SKIN_IDS, pub: !!m.pub }); rooms.set(r.code, r);
+          r = new Room(genCode(), { bots: m.bots, skins: SKIN_IDS, pub: !!m.pub, level: m.level }); rooms.set(r.code, r);
         } else {
           r = rooms.get(String(m.room || 'GERAL').toUpperCase().trim().slice(0, 12));
           if (!r) return this.err('Essa sala não existe.');
@@ -156,7 +156,7 @@ class Client {
       case 'w': if (p) room.eject(p, now); break;
       case 'v': if (p) { p.w = Math.max(320, Math.min(4096, +m.w || 1920)); p.h = Math.max(240, Math.min(4096, +m.h || 1080)); } break;
       case 'respawn': if (p && !p.alive) { const { clean } = require('./engine'); const n = clean(m.name); if (n && n !== p.name) { p.name = n; room.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); } room.spawn(p, now); } break;
-      case 'cfg': if (p && room.hostId === p.id) room.setBots(m.bots); break;
+      case 'cfg': if (p && room.hostId === p.id && !room.isDefault) { if (m.bots !== undefined) room.setBots(m.bots); if (m.level) room.setLevel(String(m.level)); } break;
       case 'restart': if (p && room.hostId === p.id) room.restart(); break;
       case 'leave': if (p) { room.removePlayer(p.id); this.p = null; this.room = null; this.pres(); } break;
     }

@@ -26,6 +26,7 @@
     <div id="rbox"><b id="rcode"></b> <button id="copy">Copiar convite</button></div>
     <div id="host" class="hidden">
       <label>Bots: <span id="hbv"></span><input type="range" id="hbots" min="0" max="50" value="8"></label>
+      <label>Nível dos bots: <select id="hlvl"><option value="facil">Fácil</option><option value="normal">Normal</option><option value="dificil">Difícil</option></select></label>
       <button id="restart">Reiniciar partida</button>
     </div>
   </div>
@@ -51,6 +52,7 @@
   <div class="center">
     <h1>fish<span>.io</span></h1>
     <p id="msg" role="status"></p>
+    <div id="stats" class="hidden"></div>
     <div class="nickrow">
       <button id="avatar" class="avatar" aria-label="Escolher skin"><canvas id="avc" width="96" height="96"></canvas><span class="plusb">+</span></button>
       <div class="inwrap"><input id="nick" maxlength="15" placeholder="Nickname" autocomplete="off" aria-label="Nickname"><button id="clearNick" aria-label="Limpar nickname">&times;</button></div>
