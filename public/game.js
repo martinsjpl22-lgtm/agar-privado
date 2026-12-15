@@ -18,7 +18,7 @@ const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = M
 // Cada célula é desenhada conforme a sua massa: peixinho → peixe → polvo → tartaruga → tubarão → baleia.
 // Ao dividir, cada parte passa a ser a criatura do seu próprio tamanho.
 // [nome, massa mínima, índice do desenho em CR]  (massa máxima 22 500)
-const TIERS = [['Larva', 0, 6], ['Peixinho', 40, 0], ['Peixe', 500, 1], ['Polvo', 1200, 2], ['Tartaruga', 2500, 3], ['Tubarão', 5500, 4], ['Baleia', 11000, 5]];
+const TIERS = [['Larva', 0, 6], ['Peixinho', 100, 0], ['Peixe', 500, 1], ['Polvo', 1200, 2], ['Tartaruga', 2500, 3], ['Tubarão', 5500, 4], ['Baleia', 11000, 5]];
 const tierLv = m => { let t = 0; for (let i = 1; i < TIERS.length; i++) if (m >= TIERS[i][1]) t = i; return t; };
 const tierOf = m => TIERS[tierLv(m)][2];
 const SK = {
