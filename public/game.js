@@ -256,6 +256,8 @@ $('lbBtn').onclick = () => setLb(!$('lb').classList.contains('open'));
 $('pauseBtn').onclick = () => { if (S.inRoom) showMenu(''); };
 
 // ---------- menu ----------
+const isTouch = matchMedia('(pointer:coarse)').matches;
+function lockLandscape() { try { if (isTouch && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
 function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg);
   $('menu').classList.remove('hidden');
@@ -346,7 +348,7 @@ function openModal(kind, arg) {
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;
 $('bFriends').onclick = () => { openModal('friends'); refreshFriends(); };
-$('bShop').onclick = $('bSkins').onclick = $('avatar').onclick = () => openModal('shop');
+$('bShop').onclick = $('avatar').onclick = () => openModal('shop');
 $('bSet').onclick = () => openModal('settings');
 
 function renderSettings() {
@@ -423,7 +425,11 @@ async function renderShop() {
     else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => upd('/api/skin/buy', p.id, p.name + ' comprado!') }, 'Comprar');
     return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name), h('div', { class: 'pdesc' }, p.desc), h('div', { class: 'sprice' }, [icon(p.cur), p.price, ' \u00b7 recarga ' + p.cd + ' s']), btn);
   };
-  body.append(msg, h('h3', { class: 'shsec' }, 'Skins'), h('div', { class: 'sgrid' }, none, A.skins.map(card)), h('h3', { class: 'shsec' }, 'Poderes'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins';
+  const tabs = h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: () => { A.shopTab = 'skins'; renderShop(); } }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: () => { A.shopTab = 'poderes'; renderShop(); } }, '\u26A1 Poderes'));
+  body.append(tabs, msg);
+  if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
+  else body.append(h('p', { class: 'phint' }, 'Usa-os durante o jogo com as teclas 1-4 ou tocando nos botões do ecrã.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
 
@@ -474,7 +480,7 @@ function label(text, x, y, fs) {
   ctx.strokeStyle = '#000'; ctx.strokeText(text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
 }
 const list = [];
-let last = performance.now();
+let wasPlaying = false, last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   if (DBG) dbg.fr.push(now - last);
@@ -500,6 +506,7 @@ function frame(now) {
   } else if (!S.inRoom) { cam.x += (S.W / 2 - cam.x) * 0.02; cam.y += (S.H / 2 - cam.y) * 0.02; cam.s += (0.35 * Math.max(vw / 1920, vh / 1080) - cam.s) * 0.02; }
   const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? '\u00b7 ' + TIERS[tierOf(big)][0] : ''; }
   const T = now / 1000;
+  { const pl = S.inRoom && !menuOpen(); if (pl !== wasPlaying) { wasPlaying = pl; document.body.classList.toggle('playing', pl); if (pl) lockLandscape(); } }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, '#dff8ff'); bg.addColorStop(1, '#a4e4f1'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);

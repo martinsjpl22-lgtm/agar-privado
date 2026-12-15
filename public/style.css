@@ -213,3 +213,12 @@ small{color:rgba(11,90,115,.7)}
 #toast{background:rgba(11,90,115,.9);backdrop-filter:blur(6px)}
 .big{white-space:nowrap}
 @media (max-width:700px){#menu .center{padding:16px 14px}.big{font-size:20px}.bigrow{gap:10px}}
+
+.phint{margin:0 0 10px;font-size:14px;color:#2b7f9c}
+#rotate{display:none;position:fixed;inset:0;z-index:100;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#1aa6c9,#0b5a73);color:#fff;text-align:center;font-family:var(--f)}
+#rotate p{margin:6px 0 0;font-size:32px;font-weight:800}#rotate small{color:rgba(255,255,255,.8);font-size:16px}
+.rphone{width:64px;height:104px;border:6px solid #fff;border-radius:14px;position:relative;animation:rot 2.4s ease-in-out infinite}
+.rphone:after{content:'';position:absolute;left:50%;bottom:6px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}
+@keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (pointer:coarse) and (orientation:portrait){body.playing #rotate{display:flex}}
+@media (prefers-reduced-motion:reduce){.rphone{animation:none}}
