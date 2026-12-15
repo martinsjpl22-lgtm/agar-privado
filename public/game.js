@@ -483,7 +483,7 @@ async function renderShop() {
   const tabs = h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: () => { A.shopTab = 'skins'; renderShop(); } }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: () => { A.shopTab = 'poderes'; renderShop(); } }, '\u26A1 Poderes'));
   body.append(tabs, msg);
   if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  else body.append(h('p', { class: 'phint' }, 'Cada compra dá 1 uso. Durante o jogo, toca no ícone \u26A1 para ver e usar os teus poderes (ou as teclas 1-4).'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, 'Cada compra dá 1 uso. Durante o jogo, toca no ícone \u26A1 para ver e usar os teus poderes (ou as teclas 1-5).'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
 

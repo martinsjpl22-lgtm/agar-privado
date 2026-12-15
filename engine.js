@@ -8,7 +8,7 @@ const GS = 200;
 const rad = m => 10 * Math.sqrt(m);
 const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000 };
+const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
 const mergeDelay = m => 12000 + m * 20;
 const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];
 const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 15);
@@ -145,6 +145,7 @@ class Room {
     } else if (id === 'jato') p.fx.turbo = now + CFG.TURBO_TIME;
     else if (id === 'bolha') { p.fx.shield = now + CFG.SHIELD_TIME; p.fx.net = 0; }
     else if (id === 'iman') p.fx.magnet = now + CFG.MAGNET_TIME;
+    else if (id === 'concha') { p.shoalQ = (p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ t: 'ev', k: 'shell', name: p.name, id: p.id }); }
     p.cd[id] = now + POWER_CD[id]; this.ctl(p, { t: 'pw', id, cd: POWER_CD[id] });
     return true;
   }

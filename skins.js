@@ -25,6 +25,7 @@ const POWERS = [
   { id: 'jato', name: 'Jato', emoji: '\u26A1', desc: 'Nadas 80% mais depressa durante 4 s. Cada compra = 1 uso.', price: 200, cur: 'coin', cd: 20 },
   { id: 'bolha', name: 'Escudo de bolha', emoji: '\u{1FAE7}', desc: 'Ninguém te consegue comer durante 4 s (e as redes não te apanham). Cada compra = 1 uso.', price: 250, cur: 'coin', cd: 40 },
   { id: 'iman', name: 'Íman de plâncton', emoji: '\u{1F9F2}', desc: 'Apanhas plâncton a mais do dobro da distância durante 8 s. Cada compra = 1 uso.', price: 250, cur: 'coin', cd: 30 },
+  { id: 'concha', name: 'Concha do cardume', emoji: '\u{1F41A}', desc: 'Chama já 100 peixinhos que entram pelos 4 lados do ecrã e te enchem (como a concha dourada). Cada compra = 1 uso.', price: 600, cur: 'coin', cd: 60 },
 ];
 const POWER_IDS = new Set(POWERS.map(p => p.id));
 const skinById = new Map(SKINS.map(s => [s.id, s]));
