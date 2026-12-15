@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { Room } = require('./engine');
 const { openDb } = require('./db');
 const { createApi } = require('./accounts');
-const { SKINS, POWER_IDS } = require('./skins');
+const { SKINS, POWER_IDS, parseOwned, packOwned } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -120,7 +120,7 @@ class Client {
         if (!id) return this.send('{"t":"autherr"}', true);
         db.findById(id).then(u => {
           if (!u || this.closed) return;
-          this.setUser({ id: u.id, username: u.username, skin: u.skin, powers: (u.owned || []).filter(x => POWER_IDS.has(x)) }); this.send('{"t":"authok"}', true); this.pres();
+          this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv }); this.send('{"t":"authok"}', true); this.pres();
         }).catch(e => console.error('auth', e.message));
         break;
       }
@@ -139,7 +139,14 @@ class Client {
         this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name || (this.user && this.user.username), this.user ? this.user.skin : '');
         this.pres(); break;
       }
-      case 'pw': if (p && this.user && this.user.powers.includes(String(m.id))) room.usePower(p, String(m.id), now); break;
+      case 'pw': {
+        const id = String(m.id), inv = this.user && this.user.inv;
+        if (p && room && inv && inv[id] > 0 && room.usePower(p, id, now)) {
+          inv[id]--; const uid = this.user.id; this.send(JSON.stringify({ t: 'inv', inv }), true);
+          db.findById(uid).then(u => { const o = parseOwned(u.owned), cur = Math.max(0, (o.inv[id] || 0) - 1); o.inv[id] = cur; return db.updateUser(uid, { owned: packOwned(o.items, o.inv) }); }).then(u => userChanged(uid, { inv: parseOwned(u.owned).inv })).catch(e => console.error('pw', e.message));
+        }
+        break;
+      }
       case 'rooms': { // salas públicas (as privadas só se entra com o código)
         const list = [...rooms.values()].filter(r => r.pub && !r.isDefault).map(r => ({ c: r.code, n: r.humans(), b: r.botTarget, m: MAX_HUMANS })).sort((a, b) => b.n - a.n).slice(0, 30);
         this.send(JSON.stringify({ t: 'rooms', list }), true); break;

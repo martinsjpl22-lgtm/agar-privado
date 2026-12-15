@@ -154,13 +154,21 @@ const icon = cur => h('span', { class: 'ic ic-' + cur });
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600); }
 // ---------- poderes ----------
 const cdEnd = {};
+const invOf = () => (A.user && A.user.inv) || {};
 function renderPowerBar() {
-  const bar = $('pbar'); bar.textContent = ''; if (!A.user || !A.powers) return;
-  A.powers.forEach((p, i) => { if (!A.user.owned.includes(p.id)) return;
-    bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name + ' (tecla ' + (i + 1) + ')', 'aria-label': p.name, onclick: () => usePower(p.id) }, h('span', { class: 'pe' }, p.emoji), h('span', { class: 'pk' }, String(i + 1)), h('span', { class: 'pcd' }))); });
+  const bar = $('pbar'), btn = $('pwBtn'); bar.textContent = '';
+  const inv = invOf(), tot = Object.values(inv).reduce((a, n) => a + n, 0);
+  btn.classList.toggle('hidden', !(A.user && S.inRoom)); $('pwN').textContent = tot || '';
+  if (!A.user || !A.powers) return;
+  bar.append(h('div', { class: 'pttl' }, 'Os teus poderes'));
+  const mine = A.powers.map((p, i) => [p, i]).filter(([p]) => inv[p.id] > 0);
+  if (!mine.length) bar.append(h('p', { class: 'pnone' }, 'Ainda não tens poderes. Compra na Loja \u2192 \u26A1 Poderes.'));
+  mine.forEach(([p, i]) => bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name, onclick: () => { usePower(p.id); bar.classList.add('hidden'); } },
+    h('span', { class: 'pe' }, p.emoji), h('span', { class: 'pn' }, p.name), h('span', { class: 'pk' }, 'tecla ' + (i + 1)), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
   tickBar();
 }
-function usePower(id) { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'pw', id }); }
+$('pwBtn').onclick = () => $('pbar').classList.toggle('hidden');
+function usePower(id) { if (S.inRoom && S.alive && !menuOpen() && invOf()[id] > 0) send({ t: 'pw', id }); }
 function tickBar() { const n = performance.now(); for (const id in cdEnd) { const b = $('pw_' + id); if (!b) continue; const left = cdEnd[id] - n; b.classList.toggle('cd', left > 0); b.querySelector('.pcd').textContent = left > 0 ? Math.ceil(left / 1000) : ''; } }
 setInterval(tickBar, 250);
 async function loadCatalog() { if (A.powers) return; const r = await api('/api/skins'); if (r.ok) { A.skins = r.d.skins; A.powers = r.d.powers; renderPowerBar(); } }
@@ -199,7 +207,7 @@ function onMsg(m) {
       S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
-      closeModal(); invite = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
+      closeModal(); renderPowerBar(); invite = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
       history.replaceState(null, '', '?sala=' + S.code); sendView(); break;
     case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2], s: m.p[3] || '' }); break;
     case 'rm': players.delete(m.id); break;
@@ -212,7 +220,8 @@ function onMsg(m) {
     case 'fchg': refreshFriends(); break;
     case 's': snapshot(m); break;
     case 'ev': onEvent(m); break;
-    case 'pw': cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
+    case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
+    case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
   }
 }
 let lastSnap = 0, snapT = 0;
@@ -238,7 +247,7 @@ function snapshot(m) {
   for (const [id, e] of shoal) if (e.g !== gen) shoal.delete(id);
   for (const p of m.pa) pellets.set(p[0], p);
   for (const id of m.pr) pellets.delete(id);
-  if (m.lb) { lb = m.lb; S.rk = m.rk || 0; if ($('lb').classList.contains('open')) renderLb(); $('count').textContent = m.n + ' jogadores'; }
+  if (m.lb) { lb = m.lb; S.rk = m.rk || 0; if ($('lb').classList.contains('open')) renderLb(); setCount(m.n); }
 }
 
 // ---------- classificação retrátil (abre ao clicar, fecha em 5 s) ----------
@@ -246,7 +255,7 @@ function renderLb() {
   const ol = $('lbl'); ol.textContent = '';
   const add = (txt, cls) => ol.append(h('li', cls ? { class: cls } : null, txt));
   let inTop = false;
-  lb.forEach((r, i) => { const me = r[0] === S.me; if (me) inTop = true; add((i + 1) + '. ' + (r[1] || 'Uma célula'), me ? 'me' : ''); });
+  lb.slice(0, 5).forEach((r, i) => { const me = r[0] === S.me; if (me) inTop = true; add((i + 1) + '. ' + (r[1] || 'Uma célula'), me ? 'me' : ''); });
   if (!inTop && S.alive && S.rk > 0) { add('', 'gap'); const p = players.get(S.me); add(S.rk + '. ' + ((p && p.n) || 'Tu'), 'me'); }
 }
 function setLb(open) {
@@ -271,11 +280,14 @@ function updateHud() {
   $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada');
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
   $('copy').classList.toggle('hidden', !!S.def);
-  $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = '';
+  $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def);
 }
+const ICO_PL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
+const ICO_FR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.8 3-6 7-6s7 2.2 7 6z"/><circle cx="17.5" cy="9" r="2.8"/><path d="M17 14c3.2 0 5.5 1.8 5.5 5H18c0-2-.4-3.6-1-5z"/></svg>';
+function setCount(n) { const el = $('count'); el.textContent = ''; el.insertAdjacentHTML('beforeend', ICO_PL); el.append(String(n)); }
 function updateFriendsHud() {
   const el = $('fhud'); if (!A.user || !A.fr) { el.textContent = ''; return; }
-  const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = n + (n === 1 ? ' amigo' : ' amigos');
+  const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = ''; el.insertAdjacentHTML('beforeend', ICO_FR); el.append(String(n));
 }
 const nick = () => { const n = $('nick').value.trim(); store.set('agar_nick', n); return n; };
 function joinRoom(create, code, opts = {}) {
@@ -290,7 +302,7 @@ $('play').onclick = () => {
   else joinRoom(false, invite || 'GERAL');
 };
 $('extra').onclick = () => openModal('extra');
-$('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); invite = ''; cells.clear(); pellets.clear(); showMenu(''); };
+$('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); invite = ''; cells.clear(); pellets.clear(); renderPowerBar(); showMenu(''); };
 $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
 $('hbots').onchange = e => send({ t: 'cfg', bots: +e.target.value });
 $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) send({ t: 'restart' }); };
@@ -451,17 +463,16 @@ async function renderShop() {
   const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'), h('div', { class: 'sprice' }, 'Grátis'),
     !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
   const pcard = p => {
-    const have = u && u.owned.includes(p.id); let btn;
+    const have = u && (u.inv || {})[p.id] > 0; let btn;
     if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar');
-    else if (have) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Tens ✓');
-    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => upd('/api/skin/buy', p.id, p.name + ' comprado!') }, 'Comprar');
+    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => upd('/api/skin/buy', p.id, p.name + ' +1!') }, 'Comprar' + (have ? ' (tens ' + u.inv[p.id] + ')' : ''));
     return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name), h('div', { class: 'pdesc' }, p.desc), h('div', { class: 'sprice' }, [icon(p.cur), p.price, ' \u00b7 recarga ' + p.cd + ' s']), btn);
   };
   const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins';
   const tabs = h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: () => { A.shopTab = 'skins'; renderShop(); } }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: () => { A.shopTab = 'poderes'; renderShop(); } }, '\u26A1 Poderes'));
   body.append(tabs, msg);
   if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  else body.append(h('p', { class: 'phint' }, 'Usa-os durante o jogo com as teclas 1-4 ou tocando nos botões do ecrã.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, 'Cada compra dá 1 uso. Durante o jogo, toca no ícone \u26A1 para ver e usar os teus poderes (ou as teclas 1-4).'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
 

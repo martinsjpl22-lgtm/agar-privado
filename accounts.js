@@ -1,7 +1,7 @@
 'use strict';
 // API HTTP de contas, skins e amigos. Sessões = token assinado (HMAC), sem estado no servidor.
 const crypto = require('crypto');
-const { SKINS, POWERS, POWER_IDS, skinById, byId } = require('./skins');
+const { SKINS, POWERS, POWER_IDS, skinById, byId, parseOwned, packOwned } = require('./skins');
 
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('AVISO: SESSION_SECRET não definido; as sessões terminam sempre que o servidor reinicia.');
@@ -38,8 +38,9 @@ function readBody(req) {
     req.on('error', rej);
   });
 }
-const owned = u => [...new Set([...FREE, ...u.owned.filter(id => byId.has(id))])];
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u) });
+const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
+const invOf = u => parseOwned(u.owned).inv;
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u) });
 
 function createApi(db, hooks) {
   async function listFriends(me) {
@@ -105,9 +106,13 @@ function createApi(db, hooks) {
         const have = owned(me);
         if (route.endsWith('equip') && POWER_IDS.has(id)) return fail(400, 'Os poderes usam-se durante o jogo (teclas 1-4), não se equipam.');
         if (route.endsWith('buy')) {
-          if (have.includes(id)) return send(200, { user: pub(me) });
-          const u = await db.updateUser(me.id, { owned: [...have.filter(x => !FREE.includes(x)), id] }); // saldos infinitos: nada é descontado
-          hooks.userChanged(me.id, { powers: owned(u).filter(x => POWER_IDS.has(x)) });
+          const keep = have.filter(x => !FREE.includes(x)), inv = invOf(me);
+          if (POWER_IDS.has(id)) { // poderes compram-se por unidade
+            if ((inv[id] || 0) >= 99) return fail(400, 'Já tens o máximo (99) deste poder.');
+            inv[id] = (inv[id] || 0) + 1;
+          } else { if (have.includes(id)) return send(200, { user: pub(me) }); keep.push(id); }
+          const u = await db.updateUser(me.id, { owned: packOwned(keep, inv) }); // saldos infinitos: nada é descontado
+          hooks.userChanged(me.id, { inv: invOf(u) });
           return send(200, { user: pub(u) });
         }
         if (!have.includes(id)) return fail(403, 'Ainda não tens esta skin.');

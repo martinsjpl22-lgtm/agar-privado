@@ -133,7 +133,14 @@ class Room {
     if (now < p.fx.net && id !== 'bolha') return false; // preso: só o escudo ajuda
     if (id === 'rede') {
       let L = p.cells[0]; for (const c of p.cells) if (c.m > L.m) L = c;
-      let dx = p.tx - L.x, dy = p.ty - L.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      // alvo automático: o peixe adversário mais próximo e maior ao alcance (sem escudo nem já preso)
+      let tg = null, best = 0;
+      for (const o of this.players.values()) {
+        if (o === p || !o.alive || now < o.fx.shield || now < o.fx.net) continue;
+        for (const c of o.cells) { const dd = Math.hypot(c.x - L.x, c.y - L.y); if (dd > CFG.NET_RANGE) continue; const sc = c.m / (dd + 150); if (sc > best) { best = sc; tg = c; } }
+      }
+      if (!tg) { this.ctl(p, { t: 'pw', id, no: 1 }); return false; }
+      let dx = tg.x - L.x, dy = tg.y - L.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       this.nets.push({ id: this.nid++, o: p.id, x: L.x + dx * rad(L.m), y: L.y + dy * rad(L.m), dx, dy, dist: 0 });
     } else if (id === 'jato') p.fx.turbo = now + CFG.TURBO_TIME;
     else if (id === 'bolha') { p.fx.shield = now + CFG.SHIELD_TIME; p.fx.net = 0; }

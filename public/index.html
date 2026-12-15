@@ -23,7 +23,7 @@
   <button id="pauseBtn" class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
   <div id="pts">Pontos: <b id="mass">0</b> <span id="tier"></span></div>
   <div id="info">
-    <div>Sala <b id="rcode"></b> <button id="copy">Copiar convite</button></div>
+    <div id="rbox"><b id="rcode"></b> <button id="copy">Copiar convite</button></div>
     <div id="host" class="hidden">
       <label>Bots: <span id="hbv"></span><input type="range" id="hbots" min="0" max="50" value="8"></label>
       <button id="restart">Reiniciar partida</button>
@@ -35,7 +35,8 @@
     <button id="lbBtn" class="sq" aria-label="Classificação" aria-expanded="false" aria-controls="lb"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg></button>
   </div>
   <div id="lb" aria-live="polite"><h3><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg>Classificação</h3><ol id="lbl"></ol></div>
-  <div id="pbar"></div>
+  <button id="pwBtn" class="hidden" aria-label="Poderes"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="#ffd23f" stroke="#b8430a" stroke-width="1.4" stroke-linejoin="round"/></svg><b id="pwN"></b></button>
+  <div id="pbar" class="hidden"></div>
   <div id="touch">
     <button id="bSplit" aria-label="Dividir"><svg viewBox="0 0 48 48"><circle cx="15" cy="24" r="10"/><circle cx="33" cy="24" r="10"/><path d="M24 6v6M24 18v4M24 26v4M24 36v6" class="dash"/></svg></button>
     <button id="bEject" aria-label="Soltar bolha"><svg viewBox="0 0 48 48"><circle cx="17" cy="28" r="12"/><circle cx="37" cy="13" r="6"/><path d="M12 24a6 6 0 0 1 5-4" class="hl"/></svg></button>

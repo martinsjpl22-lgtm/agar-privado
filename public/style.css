@@ -142,22 +142,15 @@ small{color:#7c868d;text-align:center;font-size:13px}
 
 .center h1 span{color:#ff6b57}
 #pts{color:#1d5f78;text-shadow:0 1px 0 rgba(255,255,255,.6)}#pts #tier{font-size:20px;color:#2b8aa8}
-#count,#fhud{color:#1d5f78}
+#count,#fhud{color:#1d5f78;display:inline-flex;align-items:center;gap:4px}
 .sq svg{fill:#2b7f9c}.sq{background:rgba(255,255,255,.45)}.sq:hover{background:rgba(255,255,255,.65)}
 #banner{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);z-index:40;background:rgba(255,255,255,.94);color:#0b5a73;font-weight:700;font-size:20px;padding:10px 22px;border-radius:26px;box-shadow:0 4px 14px rgba(0,60,90,.25);max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #banner.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:700px){#banner{font-size:16px;top:130px}}
 
-#pbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px}
-#pbar .pw{position:relative;width:62px;height:62px;border:0;border-radius:14px;background:rgba(255,255,255,.75);box-shadow:0 4px 0 rgba(0,90,130,.35);cursor:pointer;padding:0;font-size:32px;line-height:1}
-#pbar .pw:active{transform:translateY(2px)}
-#pbar .pk{position:absolute;left:5px;top:3px;font:700 12px Ubuntu,sans-serif;color:#2b7f9c}
-#pbar .pcd{position:absolute;inset:0;border-radius:14px;display:none;align-items:center;justify-content:center;background:rgba(20,60,90,.55);color:#fff;font:700 24px Ubuntu,sans-serif}
-#pbar .pw.cd .pcd{display:flex}
 .shsec{margin:16px 0 8px;font-size:18px;color:#2b7f9c}
 .pgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .pcard{text-align:center}.pemoji{font-size:54px;line-height:1.1}.pdesc{font-size:13px;color:#566;line-height:1.3;min-height:52px}
-@media (pointer:coarse){#pbar{left:auto;right:12px;bottom:104px;transform:none}#pbar .pw{width:54px;height:54px;font-size:28px}}
 
 /* ===== tema "vidro" do fundo do mar: menus translúcidos, cores próprias ===== */
 :root{--f:'Baloo 2',Ubuntu,Helvetica,Arial,sans-serif;--ink:#0b5a73;--glass:rgba(255,255,255,.34);--glass-b:rgba(255,255,255,.7);--teal:linear-gradient(135deg,rgba(0,205,185,.9),rgba(0,150,225,.9));--coral:linear-gradient(135deg,rgba(255,150,90,.92),rgba(255,86,120,.92));--deep:linear-gradient(135deg,rgba(60,110,235,.9),rgba(110,70,220,.9))}
@@ -236,3 +229,17 @@ small{color:rgba(11,90,115,.7)}
 #touch svg .dash{fill:none;stroke:rgba(11,90,115,.9);stroke-width:3;stroke-linecap:round}
 #touch svg .hl{fill:none;stroke:rgba(255,255,255,.9);stroke-width:2.5;stroke-linecap:round}
 .phint{margin:6px 0}#xcode{width:100%;height:48px;text-align:center;letter-spacing:.5em;font:800 26px var(--f);color:var(--ink);background:rgba(255,255,255,.65);border:1.5px solid rgba(255,255,255,.9);border-radius:14px}.mpanel .row{margin-top:8px}
+
+#pwBtn{position:fixed;right:14px;bottom:14px;width:60px;height:60px;border:0;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 4px 0 rgba(0,90,130,.35);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:5}
+#pwBtn:active{transform:translateY(2px)}
+#pwN{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#f4600c;color:#fff;font:700 13px Ubuntu,sans-serif;display:flex;align-items:center;justify-content:center;padding:0 5px}
+#pwN:empty{display:none}
+#pbar{position:fixed;right:14px;bottom:84px;width:min(260px,70vw);max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:var(--glass,rgba(255,255,255,.7));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 20px rgba(0,60,90,.3);z-index:5}
+#pbar .pttl{font:800 16px var(--f);color:#0b5a73}
+#pbar .pnone{margin:0;font-size:14px;color:#2b7f9c}
+#pbar .pw{position:relative;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;background:rgba(255,255,255,.85);padding:8px 10px;cursor:pointer;font:700 15px var(--f);color:#0b5a73;text-align:left}
+#pbar .pe{font-size:26px}#pbar .pn{flex:1}#pbar .pk{font-size:11px;color:#2b7f9c;font-weight:600}
+#pbar .px{background:#f4600c;color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
+#pbar .pcd{position:absolute;inset:0;border-radius:12px;display:none;align-items:center;justify-content:center;background:rgba(20,60,90,.6);color:#fff;font:700 22px Ubuntu,sans-serif}
+#pbar .pw.cd .pcd{display:flex}
+@media (pointer:coarse){#pwBtn{bottom:24px;right:190px;width:52px;height:52px}#pbar{right:190px;bottom:84px}}

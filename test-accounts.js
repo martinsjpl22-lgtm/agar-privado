@@ -77,8 +77,9 @@ async function dbContract(name, db) {
   r = await call('/api/skins'); assert(r.d.powers.length === 4 && r.d.powers.every(p => p.cd && p.price)); ok('catálogo com 4 poderes');
   r = await call('/api/skin/equip', 'POST', { id: 'rede' }, ta); assert.strictEqual(r.s, 400); ok('poderes não se equipam como skins');
   wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 0); ok('sem comprar o poder, o servidor ignora o uso');
-  r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.owned.includes('rede')); ok('comprar poder (fica na conta)');
-  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); ok('poder comprado funciona em jogo e envia a recarga');
+  r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.inv.rede === 1); r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.inv.rede === 2); ok('comprar poder por unidade (2 unidades)');
+  { const rm = rooms.get(initR.code); const pa = [...rm.players.values()].find(x => x.name === 'Ana'), pr = rm.players.get(initR.id); pr.cells[0].x = pa.cells[0].x + 300; pr.cells[0].y = pa.cells[0].y; }
+  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); await wait(300); assert(get(wa, 'inv').pop().inv.rede === 1); ok('poder comprado funciona em jogo (alvo automático), gasta 1 unidade e envia a recarga');
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
   wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
