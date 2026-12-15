@@ -184,7 +184,7 @@ function tickBar() { const n = performance.now(); for (const id in cdEnd) { cons
 setInterval(tickBar, 250);
 async function loadCatalog() { if (A.powers) return; const r = await api('/api/skins'); if (r.ok) { A.skins = r.d.skins; A.powers = r.d.powers; renderPowerBar(); } }
 let bannerT = null;
-function banner(msg) { const t = $('banner'); t.textContent = msg; t.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => t.classList.remove('show'), 4200); }
+function banner(msg) { const t = $('banner'); t.textContent = msg; t.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => t.classList.remove('show'), 2200); }
 function onEvent(m) {
   if (m.k === 'shellspawn') banner('\u{1F41A} Concha dourada no mapa');
   else if (m.k === 'net') banner(m.id === S.me ? '\u{1F578}\uFE0F Preso 5 s' : (m.by || 'Alguém') + ' prendeu ' + (m.name || 'alguém'));
