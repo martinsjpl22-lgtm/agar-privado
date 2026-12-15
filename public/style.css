@@ -33,7 +33,7 @@ button{font-family:inherit}
 /* ---------- menu inicial ---------- */
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:84px 14px 96px;overflow:auto}
 .center{width:min(640px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
-.center h1{margin:0 0 4px;font-size:clamp(46px,9vw,92px);font-weight:700;color:#5d6166;letter-spacing:-2px;line-height:1;text-align:center}
+.center h1{margin:0 0 4px;font-size:clamp(34px,min(9vw,12vh),84px);font-weight:700;color:#5d6166;letter-spacing:-2px;line-height:1;text-align:center}
 #msg{margin:0;text-align:center;color:#c0392b;font-size:15px;font-weight:700;background:rgba(255,255,255,.85);padding:6px 12px;border-radius:8px}
 #msg:empty{display:none}
 #msg.good{color:#2c7a00}
@@ -128,4 +128,14 @@ small{color:#7c868d;text-align:center;font-size:13px}
   .big{height:58px;font-size:22px}.shopb{font-size:22px;height:52px}.profile{height:52px;font-size:18px;min-width:150px}
   #nick{font-size:22px;height:54px}.avatar{width:66px;height:66px}
 }
+@media (max-height:820px){
+  #menu{padding:76px 14px 86px}
+  .center{gap:9px}.center small{display:none}
+  .big{height:56px;font-size:24px}#nick{height:52px;font-size:22px}.avatar{width:64px;height:64px}.codein{height:40px;font-size:15px}
+  .row{padding:5px 12px;font-size:14px}
+  .sqb{width:54px;height:54px}.sqb svg{width:30px;height:30px}
+  .pill{height:42px;min-width:140px}.pill b{font-size:22px}.plus{width:30px;height:30px;font-size:24px;line-height:26px}
+  .shopb{height:52px;font-size:22px}.profile{height:52px;font-size:17px}
+}
+@media (max-height:620px){#botsRow{display:none}.center h1{font-size:34px}#menu{padding:66px 14px 76px}}
 @media (prefers-reduced-motion:reduce){#lb,#lb.open{transition:none}.big,.sqb{transition:none}}
