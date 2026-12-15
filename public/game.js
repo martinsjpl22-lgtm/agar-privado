@@ -275,7 +275,7 @@ function setLb(open) {
   if (open) { renderLb(); lbTimer = setTimeout(() => setLb(false), 5000); }
 }
 $('lbBtn').onclick = () => setLb(!$('lb').classList.contains('open'));
-$('pauseBtn').onclick = () => { if (S.inRoom) showMenu(''); };
+$('pauseBtn').onclick = () => { if (!S.inRoom) return; if (!$('menu').classList.contains('hidden') && $('menu').classList.contains('pausemode')) $('play').click(); else showMenu(''); };
 
 // ---------- menu ----------
 const isTouch = matchMedia('(pointer:coarse)').matches;
