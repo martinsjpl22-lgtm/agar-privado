@@ -15,7 +15,7 @@ async function dbContract(name, db) {
   await assert.rejects(db.createUser({ email: 'a@x.pt', username: 'Outro', pass: 'h' }), e => e.code === 'email_taken'); ok('email duplicado rejeitado');
   await assert.rejects(db.createUser({ email: 'c@x.pt', username: 'ANA', pass: 'h' }), e => e.code === 'name_taken'); ok('nome duplicado (sem distinguir maiúsculas) rejeitado');
   assert.strictEqual((await db.findByName('rui')).id, b.id); assert.strictEqual((await db.findByEmail('a@x.pt')).id, a.id); assert.strictEqual((await db.findByIds([a.id, b.id])).length, 2); ok('pesquisas');
-  const u = await db.updateUser(a.id, { skin: 'sol', owned: ['sol', 'gato'] }); assert.strictEqual(u.skin, 'sol'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['sol', 'gato']); ok('atualizar skin e skins compradas');
+  const u = await db.updateUser(a.id, { skin: 'solar', owned: ['solar', 'orca'] }); assert.strictEqual(u.skin, 'solar'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['solar', 'orca']); ok('atualizar skin e skins compradas');
   await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
   assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
   await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
@@ -36,7 +36,7 @@ async function dbContract(name, db) {
   const get = (ws, t) => ws.msgs.filter(m => m.t === t);
 
   let r = await call('/api/register', 'POST', { email: 'ana@ex.pt', username: 'Ana', password: 'senha-forte-1' });
-  assert(r.s === 200 && r.d.token && r.d.user.username === 'Ana' && !('pass' in r.d.user) && r.d.user.owned.includes('sorriso')); const ta = r.d.token; ok('registar com email e senha (senha nunca devolvida)');
+  assert(r.s === 200 && r.d.token && r.d.user.username === 'Ana' && !('pass' in r.d.user) && r.d.user.owned.includes('dourado')); const ta = r.d.token; ok('registar com email e senha (senha nunca devolvida)');
   r = await call('/api/register', 'POST', { email: 'ana@ex.pt', username: 'Outra', password: 'senha-forte-1' }); assert.strictEqual(r.s, 409); ok('email repetido → 409');
   r = await call('/api/register', 'POST', { email: 'x@ex.pt', username: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 409); ok('nome repetido → 409');
   r = await call('/api/register', 'POST', { email: 'mau', username: 'Zé', password: '123' }); assert.strictEqual(r.s, 400); ok('dados inválidos → 400');
@@ -46,8 +46,8 @@ async function dbContract(name, db) {
   r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
   r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.email, 'ana@ex.pt'); r = await call('/api/me', 'GET', null, ta + 'x'); assert.strictEqual(r.s, 401); r = await call('/api/me'); assert.strictEqual(r.s, 401); ok('sessão válida / adulterada / ausente');
   r = await call('/api/skins'); assert(r.d.skins.length === 16); ok('catálogo com 16 skins');
-  r = await call('/api/skin/equip', 'POST', { id: 'gato' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
-  r = await call('/api/skin/buy', 'POST', { id: 'gato' }, ta); assert(r.d.user.owned.includes('gato')); r = await call('/api/skin/equip', 'POST', { id: 'gato' }, ta); assert.strictEqual(r.d.user.skin, 'gato');
+  r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
+  r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert(r.d.user.owned.includes('orca')); r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.skin, 'orca');
   r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin (saldo infinito)');
 
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.d.status, 'sent');
@@ -68,9 +68,9 @@ async function dbContract(name, db) {
   const initR = get(wr, 'init')[0]; assert(initR.code.length === 5); assert(get(wa, 'fchg').length); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].room, initR.code); ok('amigo entra numa sala → Ana vê o código da sala');
   assert(rooms.get(initR.code).players.get(initR.id).name === 'Rui'); ok('sem nickname usa o nome da conta');
   wa.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Ana' })); await wait(300);
-  const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'gato'); ok('skin equipada aparece para os outros jogadores');
-  wr.msgs.length = 0; await call('/api/skin/buy', 'POST', { id: 'sol' }, ta); await call('/api/skin/equip', 'POST', { id: 'sol' }, ta); await wait(200);
-  assert(get(wr, 'pl').some(m => m.p[1] === 'Ana' && m.p[3] === 'sol')); ok('trocar de skin durante o jogo atualiza para todos');
+  const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'orca'); ok('skin equipada aparece para os outros jogadores');
+  wr.msgs.length = 0; await call('/api/skin/buy', 'POST', { id: 'solar' }, ta); await call('/api/skin/equip', 'POST', { id: 'solar' }, ta); await wait(200);
+  assert(get(wr, 'pl').some(m => m.p[1] === 'Ana' && m.p[3] === 'solar')); ok('trocar de skin durante o jogo atualiza para todos');
   const guest = await wsOpen(); guest.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Visitante' })); await wait(200); assert.strictEqual(get(wr, 'pl').find(m => m.p[1] === 'Visitante').p[3], ''); ok('visitante sem conta joga sem skin');
   wa.msgs.length = 0; wr.close(); await wait(300); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].online, false); assert(get(wa, 'fchg').length); ok('amigo sai → fica offline e Ana é avisada');
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');

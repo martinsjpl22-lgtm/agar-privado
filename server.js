@@ -175,5 +175,5 @@ setInterval(() => { // limpeza de salas vazias + keep-alive
 }, 25000);
 
 process.on('SIGTERM', () => { if (db && db.flush) db.flush(); process.exit(0); });
-if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log('Agar privado a correr na porta ' + PORT));
+if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log('fish.io a correr na porta ' + PORT));
 module.exports = { server, rooms, ready };

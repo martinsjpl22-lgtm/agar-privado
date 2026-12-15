@@ -10,6 +10,23 @@ const place = (p, x, y, m) => { p.cells.length = 1; Object.assign(p.cells[0], { 
 const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
 
 console.log('Motor:');
+t('concha aparece (20 s) e é recolhida → cardume de 100 peixes entra e é comido', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 50); a.w = 1920; a.h = 1080;
+  assert(!r.shell); for (let i = 0; i < 520; i++) { a.tx = a.cells[0].x; a.ty = a.cells[0].y; r.step(0.04); if (r.shell) break; } assert(r.shell, 'concha devia aparecer');
+  const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
+  place(a, r.shell.x, r.shell.y, 50); r.step(0.04);
+  assert(!r.shell && a.shoalQ >= 0 && msgs.some(m => m.t === 'ev' && m.k === 'shell'), 'recolhida');
+  let max = 0, m0 = a.cells[0].m; for (let i = 0; i < 400; i++) { r.step(0.04); max = Math.max(max, r.shoal.length); }
+  assert(max >= 60, 'muitos peixes em simultâneo: ' + max); assert.strictEqual(r.shoal.length, 0, 'todos comidos ou expirados');
+  assert(a.cells[0].m > m0 + 500, 'cresceu ~600: ' + (a.cells[0].m - m0));
+});
+t('concha só de 60 em 60 s e só há uma', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 100, 100, 50); r.shellT = 0.01; r.step(0.04); const first = r.shell; assert(first);
+  r.shellT = 0.01; r.step(0.04); assert(r.shell && r.shell.id !== first.id); assert.strictEqual(r.shellT > 59, true);
+});
+t('bots não recolhem conchas', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 100, 100, 50); const b = r.makePlayer('B', true, null, ''); r.spawn(b); r.shell = { id: 1, x: b.cells[0].x, y: b.cells[0].y }; r.step(0.04); assert(r.shell);
+});
 t('comer célula menor (>25% mais massa) e crescer', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B');
   place(a, 1000, 1000, 100); place(b, 1005, 1000, 50); tick(r);
@@ -110,7 +127,7 @@ const { server, rooms } = require('./server');
   const last = get(b, 's').at(-1); assert(last.c.filter(x => x[1] === ib.id).length >= 1); console.log('  ✔ rato/split/eject processados no servidor');
   a.send(JSON.stringify({ t: 'restart' })); await wait(200); assert(get(b, 'restart').length); console.log('  ✔ host reinicia a partida');
   a.close(); await wait(200); const rr = rooms.get(init.code); assert.strictEqual(rr.hostId, ib.id); console.log('  ✔ host sai → Rui passa a host');
-  const http = await fetch('http://127.0.0.1:' + port + '/'); assert(http.ok && (await http.text()).includes('agar privado')); const js = await fetch('http://127.0.0.1:' + port + '/game.js'); assert(js.ok);
+  const http = await fetch('http://127.0.0.1:' + port + '/'); assert(http.ok && (await http.text()).includes('fish.io')); const js = await fetch('http://127.0.0.1:' + port + '/game.js'); assert(js.ok);
   assert.strictEqual((await fetch('http://127.0.0.1:' + port + '/../server.js')).status === 200 && false, false); console.log('  ✔ ficheiros estáticos servidos');
   console.log('\nTodos os testes passaram (' + (ok + 8) + ').'); process.exit(0);
 })().catch(e => { console.error('FALHOU', e); process.exit(1); });

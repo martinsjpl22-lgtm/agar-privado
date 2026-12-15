@@ -1,23 +1,23 @@
 'use strict';
-// Catálogo de skins (só metadados; os desenhos estão em public/game.js).
-// Saldos de dinheiro e ADN são infinitos por agora: comprar só regista a skin como tua.
+// Catálogo de estilos de criaturas marinhas (só metadados; as cores e padrões estão em public/game.js).
+// Saldos de dinheiro e ADN são infinitos por agora: comprar só regista o estilo como teu.
 const SKINS = [
-  { id: 'sorriso', name: 'Sorriso', price: 0, cur: 'coin' },
-  { id: 'listras', name: 'Listras', price: 0, cur: 'coin' },
-  { id: 'xadrez', name: 'Xadrez', price: 150, cur: 'coin' },
-  { id: 'alvo', name: 'Alvo', price: 150, cur: 'coin' },
-  { id: 'sol', name: 'Sol', price: 250, cur: 'coin' },
-  { id: 'melancia', name: 'Melancia', price: 250, cur: 'coin' },
-  { id: 'pizza', name: 'Pizza', price: 300, cur: 'coin' },
-  { id: 'gato', name: 'Gato', price: 400, cur: 'coin' },
-  { id: 'panda', name: 'Panda', price: 400, cur: 'coin' },
-  { id: 'coracao', name: 'Coração', price: 500, cur: 'coin' },
-  { id: 'olho', name: 'Olho', price: 60, cur: 'dna' },
-  { id: 'arcoiris', name: 'Arco-íris', price: 80, cur: 'dna' },
-  { id: 'gelo', name: 'Gelo', price: 100, cur: 'dna' },
-  { id: 'lava', name: 'Lava', price: 120, cur: 'dna' },
-  { id: 'raio', name: 'Raio', price: 150, cur: 'dna' },
-  { id: 'galaxia', name: 'Galáxia', price: 250, cur: 'dna' },
+  { id: 'dourado', name: 'Dourado', price: 0, cur: 'coin' },
+  { id: 'palhaco', name: 'Palhaço', price: 0, cur: 'coin' },
+  { id: 'coral', name: 'Coral', price: 150, cur: 'coin' },
+  { id: 'esmeralda', name: 'Esmeralda', price: 150, cur: 'coin' },
+  { id: 'solar', name: 'Solar', price: 250, cur: 'coin' },
+  { id: 'tropical', name: 'Tropical', price: 250, cur: 'coin' },
+  { id: 'poente', name: 'Pôr do sol', price: 300, cur: 'coin' },
+  { id: 'manta', name: 'Manta', price: 400, cur: 'coin' },
+  { id: 'orca', name: 'Orca', price: 400, cur: 'coin' },
+  { id: 'rosa', name: 'Rosa', price: 500, cur: 'coin' },
+  { id: 'abissal', name: 'Abissal', price: 60, cur: 'dna' },
+  { id: 'recife', name: 'Recife', price: 80, cur: 'dna' },
+  { id: 'polar', name: 'Polar', price: 100, cur: 'dna' },
+  { id: 'magma', name: 'Magma', price: 120, cur: 'dna' },
+  { id: 'eletrico', name: 'Elétrico', price: 150, cur: 'dna' },
+  { id: 'bioluz', name: 'Bioluz', price: 250, cur: 'dna' },
 ];
 const byId = new Map(SKINS.map(s => [s.id, s]));
 module.exports = { SKINS, byId };

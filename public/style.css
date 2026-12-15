@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#f2fbff;font-family:Ubuntu,Helvetica,Arial,sans-serif;color:#222;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#bdeaf5;font-family:Ubuntu,Helvetica,Arial,sans-serif;color:#222;user-select:none;-webkit-user-select:none}
 canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hidden{display:none!important}
 button{font-family:inherit}
@@ -33,7 +33,7 @@ button{font-family:inherit}
 /* ---------- menu inicial ---------- */
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:84px 14px 96px;overflow:auto}
 .center{width:min(640px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
-.center h1{margin:0 0 4px;font-size:clamp(34px,min(9vw,12vh),84px);font-weight:700;color:#5d6166;letter-spacing:-2px;line-height:1;text-align:center}
+.center h1{margin:0 0 4px;font-size:clamp(34px,min(9vw,12vh),84px);font-weight:700;color:#0b5a73;letter-spacing:-2px;text-shadow:0 3px 0 rgba(255,255,255,.7);line-height:1;text-align:center}
 #msg{margin:0;text-align:center;color:#c0392b;font-size:15px;font-weight:700;background:rgba(255,255,255,.85);padding:6px 12px;border-radius:8px}
 #msg:empty{display:none}
 #msg.good{color:#2c7a00}
@@ -139,3 +139,11 @@ small{color:#7c868d;text-align:center;font-size:13px}
 }
 @media (max-height:620px){#botsRow{display:none}.center h1{font-size:34px}#menu{padding:66px 14px 76px}}
 @media (prefers-reduced-motion:reduce){#lb,#lb.open{transition:none}.big,.sqb{transition:none}}
+
+.center h1 span{color:#ff6b57}
+#pts{color:#1d5f78;text-shadow:0 1px 0 rgba(255,255,255,.6)}#pts #tier{font-size:20px;color:#2b8aa8}
+#count,#fhud{color:#1d5f78}
+.sq svg{fill:#2b7f9c}.sq{background:rgba(255,255,255,.45)}.sq:hover{background:rgba(255,255,255,.65)}
+#banner{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);z-index:40;background:rgba(255,255,255,.94);color:#0b5a73;font-weight:700;font-size:20px;padding:10px 22px;border-radius:26px;box-shadow:0 4px 14px rgba(0,60,90,.25);max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#banner.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:700px){#banner{font-size:16px;top:130px}}

@@ -1,13 +1,14 @@
 'use strict';
 // Motor de jogo autoritativo (servidor). Uma instância de Room = uma arena.
 const CFG = { W: 7000, H: 7000, PELLETS: 1400, VIRUSES: 18, START: 10, MAX_CELLS: 16,
-  MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150 };
+  MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150,
+  SHELL_FIRST: 20, SHELL_EVERY: 60, SHOAL_N: 100, SHOAL_M: 6, SHOAL_LIFE: 40, SHOAL_SPEED: 420 };
 const GS = 200;
 const rad = m => 10 * Math.sqrt(m);
 const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mergeDelay = m => 12000 + m * 20;
-const NAMES = ['Blob','Gota','Nebulosa','Pixel','Tubarão','Mini','Cometa','Zé','Amoeba','Bolinha','Kiko','Lumi','Rex','Nuvem','Tigre','Pipoca','Orbe','Lince','Bacalhau','Sardinha','Fado','Pastel','Ginja','Tuga','Atum','Polvo','Nemo','Maré','Faísca','Ciclone'];
+const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];
 const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 15);
 
 class Room {
@@ -16,7 +17,7 @@ class Room {
     this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = [];
-    this.nid = 1; this.tickN = 0; this.lbMsg = null; this.emptySince = Date.now();
+    this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.lbMsg = null; this.emptySince = Date.now();
     this.fill(); this.setBots(this.botTarget, true);
   }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
@@ -77,7 +78,7 @@ class Room {
     if (!silent) this.bc({ t: 'room', host: this.hostId, bots: this.botTarget });
   }
   restart() {
-    this.fill();
+    this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = [];
     for (const p of this.players.values()) { p.cells = []; p.alive = false; this.spawn(p); }
     this.bc({ t: 'restart' });
   }
@@ -228,6 +229,48 @@ class Room {
       if (tot > p.peak) p.peak = tot; if (needLb) rows.push([p.id, p.name, Math.floor(tot)]);
     }
     if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
+    // ---------- bónus: concha (de 60 em 60 s) -> cardume de 100 peixes ----------
+    if (this.humans() > 0) {
+      this.shellT -= dt;
+      if (this.shellT <= 0) {
+        this.shellT = CFG.SHELL_EVERY;
+        this.shell = { id: this.nid++, x: 400 + Math.random() * (W - 800), y: 400 + Math.random() * (H - 800) };
+        this.bc({ t: 'ev', k: 'shellspawn' });
+      }
+    }
+    if (this.shell) {
+      const sh = this.shell;
+      for (const c of all) {
+        if (c.dead || c.p.bot) continue; const dx = c.x - sh.x, dy = c.y - sh.y, rr = rad(c.m) + 26;
+        if (dx * dx + dy * dy < rr * rr) { this.shell = null; c.p.shoalQ = (c.p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ t: 'ev', k: 'shell', name: c.p.name, id: c.p.id }); break; }
+      }
+    }
+    for (const p of this.players.values()) {
+      if (p.bot) continue;
+      if (p.shoalQ > 0 && p.alive) { // os peixes entram pelos 4 lados do ecrã
+        const sc = Math.pow(Math.min(64 / Math.max(10 * Math.sqrt(p.cells.reduce((s, c) => s + c.m, 0) || 10), 1), 1), 0.4) * Math.max(p.w / 1920, p.h / 1080);
+        const hw = p.w / 2 / sc * 1.1 + 120, hh = p.h / 2 / sc * 1.1 + 120;
+        for (let k = Math.min(5, p.shoalQ); k > 0; k--, p.shoalQ--) {
+          const side = (Math.random() * 4) | 0, u = Math.random() * 2 - 1;
+          let x = p.cx + (side < 2 ? u * hw : (side === 2 ? -hw : hw)), y = p.cy + (side < 2 ? (side === 0 ? -hh : hh) : u * hh);
+          this.shoal.push({ id: this.nid++, o: p.id, x: clamp(x, 10, W - 10), y: clamp(y, 10, H - 10), life: CFG.SHOAL_LIFE, ph: Math.random() * 6.28 });
+        }
+      } else if (p.shoalQ > 0 && !p.alive) p.shoalQ = 0;
+    }
+    if (this.shoal.length) {
+      const keep = [];
+      for (const f of this.shoal) {
+        const p = this.players.get(f.o); f.life -= dt;
+        if (!p || !p.alive || !p.cells.length || f.life <= 0) continue;
+        let tx = 0, ty = 0, tm = 0; for (const c of p.cells) { tx += c.x * c.m; ty += c.y * c.m; tm += c.m; } tx /= tm; ty /= tm;
+        f.ph += dt * 5; const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1, sp = CFG.SHOAL_SPEED * dt;
+        f.x += dx / d * sp - dy / d * Math.sin(f.ph) * sp * 0.5; f.y += dy / d * sp + dx / d * Math.sin(f.ph) * sp * 0.5;
+        let eaten = false;
+        for (const c of p.cells) { const ex = f.x - c.x, ey = f.y - c.y, rr = rad(c.m); if (ex * ex + ey * ey < rr * rr) { c.m = Math.min(CFG.MAX_MASS, c.m + CFG.SHOAL_M); eaten = true; break; } }
+        if (!eaten) keep.push(f);
+      }
+      this.shoal = keep;
+    }
     // reposição
     for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
     if (this.viruses.length < CFG.VIRUSES && this.tickN % 50 === 0) this.addVirus();
@@ -289,7 +332,9 @@ class Room {
       for (const o of this.ejects) if (o.x > x0 && o.x < x1 && o.y > y0 && o.y < y1) e.push([o.id, Math.round(o.x), Math.round(o.y), o.hue]);
       this.eachPellet(x0, y0, x1, y1, pe => { vis.add(pe.id); if (!p.known.has(pe.id)) pa.push([pe.id, Math.round(pe.x), Math.round(pe.y), pe.col]); });
       const pr = []; for (const id of p.known) if (!vis.has(id)) pr.push(id);
-      const msg = { t: 's', c, v, e, pa, pr }; if (lbm) { msg.lb = lbm.lb; msg.n = lbm.n; msg.h = lbm.h; msg.rk = (this.ranks && this.ranks.get(p.id)) || 0; }
+      const msg = { t: 's', c, v, e, pa, pr };
+      if (this.shell) msg.sl = [Math.round(this.shell.x), Math.round(this.shell.y)];
+      if (this.shoal.length) { const sh = []; for (const f of this.shoal) if (f.o === p.id) sh.push([f.id, Math.round(f.x), Math.round(f.y)]); if (sh.length) msg.sh = sh; } if (lbm) { msg.lb = lbm.lb; msg.n = lbm.n; msg.h = lbm.h; msg.rk = (this.ranks && this.ranks.get(p.id)) || 0; }
       if (p.send(JSON.stringify(msg))) { for (const q of pa) p.known.add(q[0]); for (const id of pr) p.known.delete(id); }
     }
   }

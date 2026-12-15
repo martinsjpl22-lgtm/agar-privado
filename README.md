@@ -1,6 +1,6 @@
-# Agar Privado
+# fish.io
 
-Servidor multiplayer privado inspirado no Agar.io. Node.js >= 18. Contas com email e senha, amigos com presença online, skins e loja (saldos de dinheiro e ADN infinitos por agora).
+Jogo multiplayer privado do fundo do mar: tu és uma criatura marinha que cresce ao comer (peixinho → peixe → polvo → tartaruga → tubarão → baleia). Node.js >= 18. Contas com email e senha, amigos com presença online, skins e loja (saldos de dinheiro e ADN infinitos por agora).
 
 ## Executar localmente
     npm install
@@ -18,3 +18,11 @@ Build Command: `npm install` · Start Command: `node server.js` · Health Check:
 ## Jogar
 - Sala Geral pública ou sala privada com código e link de convite (`/?sala=CODIGO`).
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
+
+
+## Tema e bónus
+- Cada célula é desenhada conforme a sua massa; ao dividir, cada parte passa a ser a criatura do seu tamanho (uma baleia divide-se em tartarugas, etc.).
+- Os vírus são ouriços-do-mar; a massa ejetada (W) são bolhas de comida; as bolinhas são plâncton.
+- **Concha de bónus:** aparece num sítio aleatório do mapa 20 s depois de alguém entrar e depois de 60 em 60 s (só há uma de cada vez; uma seta mostra onde está). Quem a apanha recebe um cardume de 100 peixes que entra pelos quatro lados do ecrã e nada até ele (+6 de massa cada, desaparecem ao fim de 40 s). Configuração em `CFG` no `engine.js` (`SHELL_*`, `SHOAL_*`).
+- Skins = estilos de cor e padrão das criaturas (16 no catálogo).
+- Mede lag: abre o jogo com `?debug=1`.

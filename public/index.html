@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#f2fbff">
-<title>Agar Privado</title>
+<meta name="theme-color" content="#bdeaf5">
+<title>fish.io</title>
 <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,7 @@
 
 <div id="hud" class="hidden">
   <button id="pauseBtn" class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
-  <div id="pts">Pontos: <b id="mass">0</b></div>
+  <div id="pts">Pontos: <b id="mass">0</b> <span id="tier"></span></div>
   <div id="info">
     <div>Sala <b id="rcode"></b> <button id="copy">Copiar convite</button></div>
     <div id="host" class="hidden">
@@ -40,7 +40,7 @@
   </div>
 
   <div class="center">
-    <h1>agar privado</h1>
+    <h1>fish<span>.io</span></h1>
     <p id="msg" role="status"></p>
     <div class="nickrow">
       <button id="avatar" class="avatar" aria-label="Escolher skin"><canvas id="avc" width="96" height="96"></canvas><span class="plusb">+</span></button>
@@ -53,7 +53,7 @@
     </div>
     <label class="row" id="botsRow">Bots na nova sala: <b id="nb">10</b><input type="range" id="cbots" min="0" max="50" value="10"></label>
     <button id="leave" class="big gray hidden">Sair da sala</button>
-    <small>Rato: mover &middot; Espaço: dividir &middot; W: ejetar massa &middot; Esc: menu</small>
+    <small>Rato: mover &middot; Espaço: dividir &middot; W: soltar bolha &middot; Esc: menu</small>
   </div>
 
   <div class="mbl">
@@ -70,6 +70,7 @@
   <div class="mback" id="mback"></div>
   <div class="mpanel"><button id="mclose" aria-label="Fechar">&times;</button><div id="mbody"></div></div>
 </div>
+<div id="banner" role="status"></div>
 <div id="toast" class="hidden" role="status"></div>
 <script src="game.js"></script>
 </body>
