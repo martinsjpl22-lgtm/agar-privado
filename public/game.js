@@ -18,7 +18,7 @@ const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = M
 // Cada célula é desenhada conforme a sua massa: peixinho → peixe → polvo → tartaruga → tubarão → baleia.
 // Ao dividir, cada parte passa a ser a criatura do seu próprio tamanho.
 // [nome, massa mínima, índice do desenho em CR]  (massa máxima 22 500)
-const TIERS = [['Larva', 0, 6], ['Peixinho', 100, 0], ['Peixe', 500, 1], ['Polvo', 1200, 2], ['Tartaruga', 2500, 3], ['Tubarão', 5500, 4], ['Baleia', 11000, 5]];
+const TIERS = [['Girino', 0, 6], ['Peixinho', 100, 0], ['Peixe', 500, 1], ['Polvo', 1200, 2], ['Tartaruga', 2500, 3], ['Tubarão', 5500, 4], ['Baleia', 11000, 5]];
 const tierLv = m => { let t = 0; for (let i = 1; i < TIERS.length; i++) if (m >= TIERS[i][1]) t = i; return t; };
 const tierOf = m => TIERS[tierLv(m)][2];
 const SK = {
@@ -120,12 +120,14 @@ const CR = [
     g.fillStyle = 'rgba(0,30,50,.6)'; g.beginPath(); g.ellipse(0.42, 0, 0.05, 0.03, 0, 0, TAU); g.fill();
     eye(g, 0.7, -0.35, 0.07); eye(g, 0.7, 0.35, 0.07);
   },
-  (g, st, ph) => { // larva
-    for (let i = 5; i >= 0; i--) {
-      const x = 0.7 - i * 0.28, y = Math.sin(ph * 1.5 - i * 0.9) * 0.1, r = i === 0 ? 0.3 : 0.27 - i * 0.015;
-      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = i % 2 ? '#f3f1e6' : '#e6e3d4'; g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(90,100,110,.55)'; g.stroke(); // sem cor: a cor só aparece a partir de Peixinho
-    }
-    eye(g, 0.8, -0.13, 0.09); eye(g, 0.8, 0.13, 0.09);
+  (g, st, ph) => { // girino: cabeça redonda e cauda ondulante (sem cor)
+    const s = Math.sin(ph * 2);
+    g.beginPath(); g.moveTo(-0.15, 0);
+    g.bezierCurveTo(-0.5, -0.22 + s * 0.12, -0.9, -0.12 + s * 0.3, -1.25, s * 0.38);
+    g.bezierCurveTo(-0.9, 0.12 + s * 0.3, -0.5, 0.22 + s * 0.12, -0.15, 0);
+    g.fillStyle = '#e6e3d4'; g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(90,100,110,.55)'; g.stroke();
+    g.beginPath(); g.ellipse(0.25, 0, 0.62, 0.52, 0, 0, TAU); g.fillStyle = '#f3f1e6'; g.fill(); g.stroke();
+    eye(g, 0.55, -0.22, 0.12); eye(g, 0.55, 0.22, 0.12);
   },
 ];
 function drawCr(g, tier, st, ph) {
