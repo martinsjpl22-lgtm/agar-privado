@@ -392,7 +392,7 @@ function renderExtra() {
   code.oninput = () => { code.value = code.value.replace(/\D/g, '').slice(0, 4); };
   const enter = () => { if (!/^\d{4}$/.test(code.value)) { msg.textContent = 'O c\u00f3digo tem 4 d\u00edgitos.'; return; } msg.textContent = ''; joinRoom(false, code.value); };
   code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
-  const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === 'normal' }, t)));
+  const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (store.get('agar_lvl') || 'normal') }, t)));
   const bots = h('input', { type: 'range', min: 0, max: 50, value: 10 }), bv = h('b', null, '10'); bots.oninput = () => (bv.textContent = bots.value);
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
@@ -423,8 +423,12 @@ function renderSettings() {
       else if (r.status === 401) logout(true); else msg.textContent = r.d.error || 'Erro.';
     } }, h('label', { class: 'field' }, h('span', null, 'Mudar de nome'), h('div', { class: 'addrow' }, inp, h('button', { class: 'btn green', type: 'submit' }, 'Guardar'))), msg);
   }
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
-    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-4 para usar poderes · Esc para o menu.'));
+  const inRoomHost = S.inRoom && !S.def && S.host === S.me;
+  const lvlSel = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (inRoomHost ? S.level : (store.get('agar_lvl') || 'normal')) }, t)));
+  lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) send({ t: 'cfg', level: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
+  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots: ', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares em Extra (a Sala Geral é sempre Normal).'));
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
+    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
