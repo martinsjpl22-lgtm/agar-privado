@@ -1,6 +1,6 @@
 # fish.io
 
-Jogo multiplayer privado do fundo do mar: tu és uma criatura marinha que cresce ao comer (peixinho → peixe → polvo → tartaruga → tubarão → baleia). Node.js >= 18. Contas com email e senha, amigos com presença online, skins e loja (saldos de dinheiro infinito por agora).
+Jogo multiplayer privado do fundo do mar: tu és uma criatura marinha que cresce ao comer (girino → peixinho → caranguejo → peixe → lula → tartaruga → raia → tubarão → orca → baleia). Node.js >= 18. Contas com email e senha, amigos com presença online, skins e loja (saldos de dinheiro infinito por agora).
 
 ## Executar localmente
     npm install

@@ -15,10 +15,10 @@ const menuOpen = () => !$('menu').classList.contains('hidden');
 
 const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // ---------- criaturas marinhas (desenhos originais, feitos em canvas) ----------
-// Cada célula é desenhada conforme a sua massa: peixinho → peixe → polvo → tartaruga → tubarão → baleia.
+// Cada célula é desenhada conforme a sua massa: girino → peixinho → caranguejo → peixe → lula → tartaruga → raia → tubarão → orca → baleia.
 // Ao dividir, cada parte passa a ser a criatura do seu próprio tamanho.
 // [nome, massa mínima, índice do desenho em CR]  (massa máxima 22 500)
-const TIERS = [['Girino', 0, 6], ['Peixinho', 100, 0], ['Peixe', 500, 1], ['Polvo', 1200, 2], ['Tartaruga', 2500, 3], ['Tubarão', 5500, 4], ['Baleia', 11000, 5]];
+const TIERS = [['Girino', 0, 6], ['Peixinho', 100, 0], ['Caranguejo', 250, 7], ['Peixe', 500, 1], ['Lula', 1200, 2], ['Tartaruga', 2500, 3], ['Raia', 4000, 8], ['Tubarão', 5500, 4], ['Orca', 8000, 9], ['Baleia', 11000, 5]];
 const tierLv = m => { let t = 0; for (let i = 1; i < TIERS.length; i++) if (m >= TIERS[i][1]) t = i; return t; };
 const tierOf = m => TIERS[tierLv(m)][2];
 const SK = {
@@ -81,14 +81,23 @@ const CR = [
     g.lineCap = 'round'; g.beginPath(); g.moveTo(0.1, 0); g.lineTo(-0.6, 0); g.lineWidth = 0.13; g.strokeStyle = st.c; g.stroke();
     eye(g, 0.58, -0.27, 0.14); eye(g, 0.58, 0.27, 0.14);
   },
-  (g, st, ph) => { // polvo
-    g.lineCap = 'round';
-    for (let i = 0; i < 8; i++) {
-      const y0 = (i - 3.5) * 0.15, s = Math.sin(ph + i * 0.9) * 0.22;
-      g.beginPath(); g.moveTo(0.1, y0); g.bezierCurveTo(-0.4, y0 * 2.2 + s, -0.8, y0 * 3 + s * 1.6, -1.35, y0 * 3.4 + s * 2.2);
-      g.lineWidth = 0.2; g.strokeStyle = st.c; g.stroke(); g.lineWidth = 0.13; g.strokeStyle = st.a; g.stroke();
+  (g, st, ph) => { // lula: corpo em seta, barbatanas na ponta, braços curtos e 2 tentáculos
+    const s = Math.sin(ph); g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const y0 = (i - 2.5) * 0.1, w = Math.sin(ph + i * 0.8) * 0.08;
+      g.beginPath(); g.moveTo(-0.4, y0); g.quadraticCurveTo(-0.75, y0 * 2 + w, -0.98, y0 * 2.2 + w * 1.6); g.lineWidth = 0.11; g.strokeStyle = st.c; g.stroke();
     }
-    paint(g, st, g2 => g2.ellipse(0.25, 0, 0.72, 0.62, 0, 0, TAU), [0.2, 0.4, 0.2]); eye(g, 0.62, -0.27, 0.14); eye(g, 0.62, 0.27, 0.14);
+    for (const m of [-1, 1]) {
+      const ty = m * 0.12 + s * 0.2;
+      g.beginPath(); g.moveTo(-0.4, m * 0.05); g.quadraticCurveTo(-0.95, m * 0.22 + s * 0.08, -1.35, ty); g.lineWidth = 0.055; g.strokeStyle = st.c; g.stroke();
+      g.beginPath(); g.ellipse(-1.37, ty, 0.09, 0.055, 0, 0, TAU); g.fillStyle = st.a; g.fill();
+    }
+    for (const m of [-1, 1]) {
+      g.beginPath(); g.moveTo(0.62, m * 0.14); g.quadraticCurveTo(0.5, m * 0.9, 0.08, m * (0.62 + s * 0.05)); g.quadraticCurveTo(0.2, m * 0.32, 0.12, m * 0.2); g.closePath();
+      g.fillStyle = st.c; g.fill(); g.lineWidth = 0.04; g.strokeStyle = 'rgba(0,40,70,.3)'; g.stroke();
+    }
+    paint(g, st, g2 => { g2.moveTo(1.1, 0); g2.bezierCurveTo(0.8, -0.4, 0, -0.42, -0.5, -0.24); g2.lineTo(-0.5, 0.24); g2.bezierCurveTo(0, 0.42, 0.8, 0.4, 1.1, 0); g2.closePath(); }, [0.2, 0.45, 0.16]);
+    eye(g, -0.3, -0.3, 0.13); eye(g, -0.3, 0.3, 0.13);
   },
   (g, st, ph) => { // tartaruga
     const s = Math.sin(ph * 0.8) * 0.25;
@@ -128,6 +137,37 @@ const CR = [
     g.fillStyle = '#e6e3d4'; g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(90,100,110,.55)'; g.stroke();
     g.beginPath(); g.ellipse(0.25, 0, 0.62, 0.52, 0, 0, TAU); g.fillStyle = '#f3f1e6'; g.fill(); g.stroke();
     eye(g, 0.55, -0.22, 0.12); eye(g, 0.55, 0.22, 0.12);
+  },
+  (g, st, ph) => { // caranguejo
+    const s = Math.sin(ph * 1.4); g.lineCap = 'round'; g.strokeStyle = st.c; g.lineWidth = 0.1;
+    for (const m of [-1, 1]) for (let i = 0; i < 3; i++) { const x = 0.25 - i * 0.32, w = Math.sin(ph * 1.4 + i) * 0.08; g.beginPath(); g.moveTo(x, m * 0.4); g.lineTo(x - 0.1, m * (0.75 + w)); g.lineTo(x - 0.25, m * (0.95 + w)); g.stroke(); }
+    for (const m of [-1, 1]) {
+      g.beginPath(); g.moveTo(0.5, m * 0.35); g.lineTo(0.85, m * 0.62); g.lineWidth = 0.12; g.stroke();
+      g.save(); g.translate(1.05, m * (0.62 - s * 0.03 * m)); g.fillStyle = st.a;
+      g.beginPath(); g.ellipse(0.1, 0, 0.3, 0.2, m * 0.4, 0, TAU); g.fill(); g.lineWidth = 0.04; g.strokeStyle = 'rgba(0,40,70,.35)'; g.stroke();
+      g.fillStyle = st.c; g.beginPath(); g.moveTo(0.28, -m * 0.02); g.lineTo(0.62, m * 0.04 * 0 - m * 0.08); g.lineTo(0.5, m * 0.12); g.closePath(); g.fill(); g.restore();
+    }
+    paint(g, st, g2 => g2.ellipse(0, 0, 0.72, 0.58, 0, 0, TAU), [0.1, 0.4, 0.25]);
+    g.strokeStyle = 'rgba(0,40,70,.25)'; g.lineWidth = 0.04; g.beginPath(); g.arc(0, 0, 0.35, -0.9, 0.9); g.stroke();
+    g.fillStyle = st.c; for (const m of [-1, 1]) { g.fillRect(0.55, m * 0.2 - 0.025, 0.14, 0.05); } eye(g, 0.78, -0.2, 0.1); eye(g, 0.78, 0.2, 0.1);
+  },
+  (g, st, ph) => { // raia: asas largas que ondulam, cauda fina
+    const f = Math.sin(ph * 0.9) * 0.14;
+    g.strokeStyle = st.c; g.lineWidth = 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(-0.5, 0); g.quadraticCurveTo(-1, f * 2, -1.55, -f * 3); g.stroke();
+    paint(g, st, g2 => { g2.moveTo(1, 0); g2.bezierCurveTo(0.7, -0.45, 0.25, -(0.95 + f), -0.2, -(1.15 + f)); g2.bezierCurveTo(-0.45, -0.7, -0.6, -0.25, -0.6, 0); g2.bezierCurveTo(-0.6, 0.25, -0.45, 0.7, -0.2, 1.15 + f); g2.bezierCurveTo(0.25, 0.95 + f, 0.7, 0.45, 1, 0); g2.closePath(); }, [0.2, 0.5, 0.3]);
+    eye(g, 0.72, -0.2, 0.1); eye(g, 0.72, 0.2, 0.1);
+    g.fillStyle = 'rgba(0,30,50,.4)'; for (const m of [-1, 1]) { g.beginPath(); g.arc(0.5, m * 0.08, 0.025, 0, TAU); g.fill(); }
+  },
+  (g, st, ph) => { // orca: corpo preto e branco
+    const s = Math.sin(ph * 0.8) * 0.14;
+    g.save(); g.translate(-0.95, 0); g.rotate(s); g.beginPath(); g.moveTo(0.2, 0); g.quadraticCurveTo(-0.05, -0.1, -0.5, -0.5); g.quadraticCurveTo(-0.34, -0.06, -0.3, 0); g.quadraticCurveTo(-0.34, 0.06, -0.5, 0.5); g.quadraticCurveTo(-0.05, 0.1, 0.2, 0); g.closePath();
+    g.fillStyle = '#10202f'; g.fill(); g.restore();
+    for (const m of [-1, 1]) { g.save(); g.translate(0.3, m * 0.38); g.rotate(m * 0.9 + s * m); g.beginPath(); g.ellipse(0.28, 0, 0.3, 0.11, 0, 0, TAU); g.fillStyle = '#10202f'; g.fill(); g.restore(); }
+    g.beginPath(); g.moveTo(1.1, 0); g.bezierCurveTo(0.8, -0.8 * 0.5, -0.4, -0.5, -0.88, -0.1); g.lineTo(-0.88, 0.1); g.bezierCurveTo(-0.4, 0.5, 0.8, 0.8 * 0.5, 1.1, 0); g.closePath();
+    g.fillStyle = '#16293a'; g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(0,40,70,.4)'; g.stroke();
+    g.fillStyle = st.a; g.globalAlpha = 0.16; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#f4f7fa'; for (const m of [-1, 1]) { g.beginPath(); g.ellipse(0.62, m * 0.27, 0.16, 0.07, m * 0.3, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-0.25, m * 0.3, 0.22, 0.06, -m * 0.2, 0, TAU); g.fill(); }
+    g.fillStyle = '#10202f'; eye(g, 0.74, -0.2, 0.05); eye(g, 0.74, 0.2, 0.05);
   },
 ];
 function drawCr(g, tier, st, ph) {
