@@ -214,7 +214,7 @@ function openWs() {
 function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = f; showMsg('A ligar ao servidor...'); openWs(); } }
 function onMsg(m) {
   switch (m.t) {
-    case 'init':
+    case 'init': for (const k in cdEnd) delete cdEnd[k];
       S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.level = m.level || 'normal'; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
@@ -223,8 +223,8 @@ function onMsg(m) {
     case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2], s: m.p[3] || '' }); break;
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
-    case 'restart': S.alive = true; break;
-    case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '.'); showStats(m); break;
+    case 'restart': S.alive = true; for (const k in cdEnd) delete cdEnd[k]; tickBar(); break;
+    case 'dead': S.alive = false; for (const k in cdEnd) delete cdEnd[k]; tickBar(); showMenu('Foste comido por ' + (m.by || 'alguém') + '.'); showStats(m); break;
     case 'lvl': S.level = m.level; $('hlvl').value = m.level; break;
     case 'err': if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = m.m; else showMenu(m.m); break;
     case 'rooms': S.rooms = m.list; if (A.modal === 'extra') fillRooms(); break;
