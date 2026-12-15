@@ -511,7 +511,11 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if ((e.key === 'w' || e.key === 'W') && ejTimer) { clearInterval(ejTimer); ejTimer = null; } });
 addEventListener('blur', () => { if (ejTimer) { clearInterval(ejTimer); ejTimer = null; } });
 $('bSplit').addEventListener('touchstart', e => { e.preventDefault(); split(); });
-$('bEject').addEventListener('touchstart', e => { e.preventDefault(); eject(); });
+const ejStop = () => { if (ejTimer) { clearInterval(ejTimer); ejTimer = null; } };
+const ejStart = e => { e.preventDefault(); if (!ejTimer) { eject(); ejTimer = setInterval(eject, 100); } };
+$('bEject').addEventListener('touchstart', ejStart, { passive: false });
+['touchend', 'touchcancel'].forEach(t => $('bEject').addEventListener(t, ejStop));
+$('bEject').addEventListener('mousedown', ejStart); addEventListener('mouseup', ejStop); addEventListener('blur', ejStop);
 setInterval(() => { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'm', x: cam.x + (mouse.x - vw / 2) / cam.s, y: cam.y + (mouse.y - vh / 2) / cam.s }); }, 40);
 function sendView() { send({ t: 'v', w: vw, h: vh }); }
 function resize() { dpr = Math.min(devicePixelRatio || 1, matchMedia("(pointer:coarse)").matches ? 2 : 1.25); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sendView(); }
