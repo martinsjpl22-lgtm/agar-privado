@@ -90,6 +90,14 @@ function createApi(db, hooks) {
       if (!me) return fail(401, 'Sessão inválida. Entra outra vez.');
       if (route === 'GET /api/me') return send(200, { user: pub(me) });
 
+      if (route === 'POST /api/username') {
+        if (limited('nm:' + me.id, 10, 600000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');
+        const username = String(body.username || '').trim();
+        if (!/^[A-Za-z0-9_]{3,15}$/.test(username)) return fail(400, 'Nome de utilizador: 3 a 15 letras, números ou _.');
+        if (username === me.username) return send(200, { user: pub(me) });
+        try { const u = await db.updateUser(me.id, { username }); hooks.userChanged(me.id, { username }); return send(200, { user: pub(u) }); }
+        catch (e) { if (e.code === 'name_taken') return fail(409, 'Esse nome de utilizador já existe.'); throw e; }
+      }
       if (route === 'POST /api/skin/buy' || route === 'POST /api/skin/equip') {
         const id = String(body.id || '');
         if (route.endsWith('equip') && id === '') { const u = await db.updateUser(me.id, { skin: '' }); hooks.userChanged(me.id, { skin: '' }); return send(200, { user: pub(u) }); }

@@ -228,3 +228,4 @@ small{color:rgba(11,90,115,.7)}
 .accinfo{flex:1;min-width:0;display:flex;flex-direction:column;color:var(--ink);font-size:18px}.accinfo small{color:#5a8798;overflow:hidden;text-overflow:ellipsis}
 .accbox.guest{flex-direction:column;align-items:stretch}.accbox.guest p{margin:0}.accbox.guest .btn{flex:1}
 .accinfo small{text-align:left}
+.namebox{margin-top:10px}.namebox .field{margin:0}.namebox .addrow input{flex:1}.namebox .err{min-height:20px;margin:4px 0 0}

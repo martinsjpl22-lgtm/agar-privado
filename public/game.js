@@ -353,7 +353,17 @@ function renderSettings() {
   const acc = u
     ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
     : h('div', { class: 'accbox guest' }, h('p', null, 'Entra para guardares skins, poderes e amigos.'), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'login') }, 'Entrar'), h('button', { class: 'btn blue', onclick: () => openModal('auth', 'register') }, 'Criar conta')));
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, h('h3', { class: 'shsec' }, 'Jogo'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
+  let nameBox = null;
+  if (u) {
+    const inp = h('input', { type: 'text', value: u.username, maxlength: 15, autocomplete: 'off', 'aria-label': 'Nome de utilizador' }), msg = h('p', { class: 'err', role: 'alert' });
+    nameBox = h('form', { class: 'namebox', novalidate: true, onsubmit: async e => {
+      e.preventDefault(); msg.className = 'err'; msg.textContent = ''; const v = inp.value.trim(); if (v === u.username) return;
+      const r = await api('/api/username', 'POST', { username: v });
+      if (r.ok) { const old = u.username; setUser(r.d.user); if ($('nick').value === old) { $('nick').value = r.d.user.username; nick(); } toast('Nome alterado para ' + r.d.user.username); refreshFriends(); }
+      else if (r.status === 401) logout(true); else msg.textContent = r.d.error || 'Erro.';
+    } }, h('label', { class: 'field' }, h('span', null, 'Mudar de nome'), h('div', { class: 'addrow' }, inp, h('button', { class: 'btn green', type: 'submit' }, 'Guardar'))), msg);
+  }
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
     h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-4 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {

@@ -30,6 +30,7 @@ class FileDb {
   async findByIds(ids) { const s = new Set(ids); return this.d.users.filter(u => s.has(u.id)).map(clone); }
   async updateUser(id, f) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
+    if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
     if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice();
     this.save(); return clone(u);
   }
@@ -78,6 +79,10 @@ class PgDb {
     return r.rows.map(x => this.row(x));
   }
   async updateUser(id, f) {
+    if ('username' in f) {
+      try { await this.pool.query('UPDATE users SET username=$1, lc=$2 WHERE id=$3', [f.username, f.username.toLowerCase(), id]); }
+      catch (e) { if (e.code === '23505') throw new DbError('name_taken'); throw e; }
+    }
     if ('skin' in f) await this.pool.query('UPDATE users SET skin=$1 WHERE id=$2', [f.skin, id]);
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
     return this.findById(id);

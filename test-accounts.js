@@ -71,6 +71,9 @@ async function dbContract(name, db) {
   const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'orca'); ok('skin equipada aparece para os outros jogadores');
   wr.msgs.length = 0; await call('/api/skin/buy', 'POST', { id: 'solar' }, ta); await call('/api/skin/equip', 'POST', { id: 'solar' }, ta); await wait(200);
   assert(get(wr, 'pl').some(m => m.p[1] === 'Ana' && m.p[3] === 'solar')); ok('trocar de skin durante o jogo atualiza para todos');
+  r = await call('/api/username', 'POST', { username: 'ab' }, ta); assert.strictEqual(r.s, 400); r = await call('/api/username', 'POST', { username: 'rui' }, ta); assert.strictEqual(r.s, 409);
+  r = await call('/api/username', 'POST', { username: 'Ana_Maria' }, ta); assert(r.s === 200 && r.d.user.username === 'Ana_Maria'); r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.username, 'Ana_Maria');
+  r = await call('/api/login', 'POST', { login: 'ana_maria', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('mudar de nome (valida formato, impede nomes repetidos)');
   r = await call('/api/skins'); assert(r.d.powers.length === 4 && r.d.powers.every(p => p.cd && p.price)); ok('catálogo com 4 poderes');
   r = await call('/api/skin/equip', 'POST', { id: 'rede' }, ta); assert.strictEqual(r.s, 400); ok('poderes não se equipam como skins');
   wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 0); ok('sem comprar o poder, o servidor ignora o uso');
