@@ -222,3 +222,9 @@ small{color:rgba(11,90,115,.7)}
 @keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (pointer:coarse) and (orientation:portrait){body.playing #rotate{display:flex}}
 @media (prefers-reduced-motion:reduce){.rphone{animation:none}}
+
+.accbox{display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.7);border-radius:16px}
+.accbox canvas{width:56px;height:56px;border-radius:50%;background:rgba(180,230,245,.6);border:2px solid #fff;flex:none}
+.accinfo{flex:1;min-width:0;display:flex;flex-direction:column;color:var(--ink);font-size:18px}.accinfo small{color:#5a8798;overflow:hidden;text-overflow:ellipsis}
+.accbox.guest{flex-direction:column;align-items:stretch}.accbox.guest p{margin:0}.accbox.guest .btn{flex:1}
+.accinfo small{text-align:left}

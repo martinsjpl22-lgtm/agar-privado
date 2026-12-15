@@ -304,13 +304,8 @@ if (params.get('sala')) { $('icode').value = params.get('sala').toUpperCase(); s
 for (const id of ['nick', 'icode']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
-function renderProfile() {
-  const b = $('profile'); b.textContent = '';
-  if (A.user) { b.className = 'profile'; const c = h('canvas', { width: 88, height: 88 }); paintSkin(c, A.user.skin); b.append(c, h('span', null, A.user.username)); b.onclick = () => openModal('account'); }
-  else { b.className = 'profile guest'; b.append(h('span', null, 'Entrar / Criar conta')); b.onclick = () => openModal('auth'); }
-  paintSkin($('avc'), A.user && A.user.skin);
-}
-function setUser(u) { A.user = u; renderProfile(); renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
+function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); }
+function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
   const r = await api('/api/me');
@@ -343,7 +338,7 @@ setInterval(() => { if (A.token) refreshFriends(); }, 45000);
 function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
-  ({ auth: renderAuth, account: renderAccount, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
+  ({ auth: renderAuth, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
   const f = body.querySelector('input,button'); (f || $('mclose')).focus();
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;
@@ -352,15 +347,14 @@ $('bShop').onclick = $('avatar').onclick = () => openModal('shop');
 $('bSet').onclick = () => openModal('settings');
 
 function renderSettings() {
-  const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' });
+  const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
   c.checked = !!store.get('agar_mass'); c.onchange = () => store.set('agar_mass', c.checked ? '1' : '');
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
-    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para ejetar massa · Esc para o menu.'));
-}
-function renderAccount() {
-  const u = A.user, body = $('mbody'); if (!u) return renderAuth();
-  body.append(h('h2', { id: 'mtitle' }, 'A minha conta'), h('p', null, 'Utilizador: ', h('b', null, u.username)), h('p', null, 'Email: ', h('b', null, u.email)),
-    h('div', { class: 'addrow' }, h('button', { class: 'btn blue', onclick: () => openModal('shop') }, 'Minhas skins'), h('button', { class: 'btn red', onclick: () => { logout(); } }, 'Terminar sessão')));
+  const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
+  const acc = u
+    ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
+    : h('div', { class: 'accbox guest' }, h('p', null, 'Entra para guardares skins, poderes e amigos.'), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'login') }, 'Entrar'), h('button', { class: 'btn blue', onclick: () => openModal('auth', 'register') }, 'Criar conta')));
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, h('h3', { class: 'shsec' }, 'Jogo'), h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
+    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-4 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
