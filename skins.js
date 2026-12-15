@@ -1,6 +1,6 @@
 'use strict';
 // Catálogo de estilos de criaturas marinhas (só metadados; as cores e padrões estão em public/game.js).
-// Saldos de dinheiro e ADN são infinitos por agora: comprar só regista o estilo como teu.
+// O saldo de dinheiro é infinito por agora: comprar só regista o estilo como teu.
 const SKINS = [
   { id: 'dourado', name: 'Dourado', price: 0, cur: 'coin' },
   { id: 'palhaco', name: 'Palhaço', price: 0, cur: 'coin' },
@@ -12,18 +12,18 @@ const SKINS = [
   { id: 'manta', name: 'Manta', price: 400, cur: 'coin' },
   { id: 'orca', name: 'Orca', price: 400, cur: 'coin' },
   { id: 'rosa', name: 'Rosa', price: 500, cur: 'coin' },
-  { id: 'abissal', name: 'Abissal', price: 60, cur: 'dna' },
-  { id: 'recife', name: 'Recife', price: 80, cur: 'dna' },
-  { id: 'polar', name: 'Polar', price: 100, cur: 'dna' },
-  { id: 'magma', name: 'Magma', price: 120, cur: 'dna' },
-  { id: 'eletrico', name: 'Elétrico', price: 150, cur: 'dna' },
-  { id: 'bioluz', name: 'Bioluz', price: 250, cur: 'dna' },
+  { id: 'abissal', name: 'Abissal', price: 200, cur: 'coin' },
+  { id: 'recife', name: 'Recife', price: 250, cur: 'coin' },
+  { id: 'polar', name: 'Polar', price: 300, cur: 'coin' },
+  { id: 'magma', name: 'Magma', price: 350, cur: 'coin' },
+  { id: 'eletrico', name: 'Elétrico', price: 450, cur: 'coin' },
+  { id: 'bioluz', name: 'Bioluz', price: 600, cur: 'coin' },
 ];
 // Poderes: consumíveis de habilidade com tempo de recarga (cd, em s). Compram-se na loja e usam-se em jogo com as teclas 1-4.
 const POWERS = [
   { id: 'rede', name: 'Rede', emoji: '\u{1F578}\uFE0F', desc: 'Lança uma rede na direção do rato. Quem for apanhado fica preso 5 s (não se mexe nem divide).', price: 300, cur: 'coin', cd: 25 },
   { id: 'jato', name: 'Jato', emoji: '\u26A1', desc: 'Nadas 80% mais depressa durante 4 s.', price: 200, cur: 'coin', cd: 20 },
-  { id: 'bolha', name: 'Escudo de bolha', emoji: '\u{1FAE7}', desc: 'Ninguém te consegue comer durante 4 s (e as redes não te apanham).', price: 120, cur: 'dna', cd: 40 },
+  { id: 'bolha', name: 'Escudo de bolha', emoji: '\u{1FAE7}', desc: 'Ninguém te consegue comer durante 4 s (e as redes não te apanham).', price: 250, cur: 'coin', cd: 40 },
   { id: 'iman', name: 'Íman de plâncton', emoji: '\u{1F9F2}', desc: 'Apanhas plâncton a mais do dobro da distância durante 8 s.', price: 250, cur: 'coin', cd: 30 },
 ];
 const POWER_IDS = new Set(POWERS.map(p => p.id));

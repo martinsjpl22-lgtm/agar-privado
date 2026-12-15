@@ -403,7 +403,7 @@ function renderFriends() {
 }
 async function renderShop() {
   const body = $('mbody'); body.textContent = '';
-  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('dna'), h('b', null, '∞')), h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
+  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
   if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
   const upd = async (path, id, ok) => { const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } msg.textContent = r.d.error || 'Erro.'; return false; };
