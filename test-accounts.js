@@ -71,6 +71,13 @@ async function dbContract(name, db) {
   const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'orca'); ok('skin equipada aparece para os outros jogadores');
   wr.msgs.length = 0; await call('/api/skin/buy', 'POST', { id: 'solar' }, ta); await call('/api/skin/equip', 'POST', { id: 'solar' }, ta); await wait(200);
   assert(get(wr, 'pl').some(m => m.p[1] === 'Ana' && m.p[3] === 'solar')); ok('trocar de skin durante o jogo atualiza para todos');
+  r = await call('/api/skins'); assert(r.d.powers.length === 4 && r.d.powers.every(p => p.cd && p.price)); ok('catálogo com 4 poderes');
+  r = await call('/api/skin/equip', 'POST', { id: 'rede' }, ta); assert.strictEqual(r.s, 400); ok('poderes não se equipam como skins');
+  wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 0); ok('sem comprar o poder, o servidor ignora o uso');
+  r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.owned.includes('rede')); ok('comprar poder (fica na conta)');
+  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); ok('poder comprado funciona em jogo e envia a recarga');
+  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
+  wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
   const guest = await wsOpen(); guest.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Visitante' })); await wait(200); assert.strictEqual(get(wr, 'pl').find(m => m.p[1] === 'Visitante').p[3], ''); ok('visitante sem conta joga sem skin');
   wa.msgs.length = 0; wr.close(); await wait(300); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].online, false); assert(get(wa, 'fchg').length); ok('amigo sai → fica offline e Ana é avisada');
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');

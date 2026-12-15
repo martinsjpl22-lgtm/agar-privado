@@ -10,6 +10,26 @@ const place = (p, x, y, m) => { p.cells.length = 1; Object.assign(p.cells[0], { 
 const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
 
 console.log('Motor:');
+t('rede: lançada na direção do rato prende o adversário 5 s (não anda nem divide) e depois solta', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1500, 1000, 80);
+  a.tx = 3000; a.ty = 1000; b.tx = 1500; b.ty = 3000; assert(r.usePower(a, 'rede')); assert(!r.usePower(a, 'rede'), 'em recarga');
+  for (let i = 0; i < 20 && !(b.fx.net > Date.now()); i++) r.step(0.04);
+  assert(b.fx.net > Date.now() + 4000, 'B preso'); const y0 = b.cells[0].y; tick(r, 10); assert(Math.abs(b.cells[0].y - y0) < 1, 'B parado');
+  b.lastSplit = 0; r.split(b, Date.now()); assert.strictEqual(b.cells.length, 1, 'preso não divide');
+  b.fx.net = 0; tick(r, 10); assert(b.cells[0].y > y0 + 5, 'B volta a mexer-se');
+});
+t('rede falha se o alvo tem escudo de bolha; escudo impede ser comido', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1400, 1000, 80); a.tx = 3000; a.ty = 1000;
+  b.fx.shield = Date.now() + 4000; r.usePower(a, 'rede'); tick(r, 20); assert(!(b.fx.net > Date.now()), 'escudo bloqueia a rede');
+  const c = human(r, 'C'), d = human(r, 'D'); place(c, 4000, 4000, 200); place(d, 4005, 4000, 50); d.fx.shield = Date.now() + 4000; tick(r); assert(d.alive, 'escudo: não é comido');
+  d.fx.shield = 0; tick(r); assert(!d.alive, 'sem escudo é comido');
+});
+t('jato acelera 80% e íman apanha plâncton ao dobro da distância', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 1000, 1000, 100); a.tx = 5000; a.ty = 1000; tick(r, 10); const d0 = a.cells[0].x - 1000;
+  place(a, 1000, 1000, 100); a.tx = 5000; a.ty = 1000; r.usePower(a, 'jato'); tick(r, 10); const d1 = a.cells[0].x - 1000; assert(d1 > d0 * 1.6, 'jato: ' + d0 + ' → ' + d1);
+  const b = human(r, 'B'); place(b, 3000, 3000, 100); const pe = { id: 9999, x: 3000 + 140, y: 3000, col: 0 }; const k = Math.floor(pe.x / 200) * 100 + Math.floor(pe.y / 200); if (!r.grid.has(k)) r.grid.set(k, new Set()); r.grid.get(k).add(pe); r.pCount++;
+  r.step(0.04); assert(r.grid.get(k).has(pe), 'sem íman não apanha (raio 96)'); r.usePower(b, 'iman'); r.step(0.04); assert(!r.grid.get(k).has(pe), 'com íman apanha');
+});
 t('concha aparece (20 s) e é recolhida → cardume de 100 peixes entra e é comido', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 50); a.w = 1920; a.h = 1080;
   assert(!r.shell); for (let i = 0; i < 520; i++) { a.tx = a.cells[0].x; a.ty = a.cells[0].y; r.step(0.04); if (r.shell) break; } assert(r.shell, 'concha devia aparecer');

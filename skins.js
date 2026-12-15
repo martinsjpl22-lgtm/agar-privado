@@ -19,5 +19,14 @@ const SKINS = [
   { id: 'eletrico', name: 'Elétrico', price: 150, cur: 'dna' },
   { id: 'bioluz', name: 'Bioluz', price: 250, cur: 'dna' },
 ];
-const byId = new Map(SKINS.map(s => [s.id, s]));
-module.exports = { SKINS, byId };
+// Poderes: consumíveis de habilidade com tempo de recarga (cd, em s). Compram-se na loja e usam-se em jogo com as teclas 1-4.
+const POWERS = [
+  { id: 'rede', name: 'Rede', emoji: '\u{1F578}\uFE0F', desc: 'Lança uma rede na direção do rato. Quem for apanhado fica preso 5 s (não se mexe nem divide).', price: 300, cur: 'coin', cd: 25 },
+  { id: 'jato', name: 'Jato', emoji: '\u26A1', desc: 'Nadas 80% mais depressa durante 4 s.', price: 200, cur: 'coin', cd: 20 },
+  { id: 'bolha', name: 'Escudo de bolha', emoji: '\u{1FAE7}', desc: 'Ninguém te consegue comer durante 4 s (e as redes não te apanham).', price: 120, cur: 'dna', cd: 40 },
+  { id: 'iman', name: 'Íman de plâncton', emoji: '\u{1F9F2}', desc: 'Apanhas plâncton a mais do dobro da distância durante 8 s.', price: 250, cur: 'coin', cd: 30 },
+];
+const POWER_IDS = new Set(POWERS.map(p => p.id));
+const skinById = new Map(SKINS.map(s => [s.id, s]));
+const byId = new Map([...SKINS, ...POWERS].map(s => [s.id, s])); // tudo o que se pode comprar
+module.exports = { SKINS, POWERS, POWER_IDS, skinById, byId };

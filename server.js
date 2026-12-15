@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { Room } = require('./engine');
 const { openDb } = require('./db');
 const { createApi } = require('./accounts');
-const { SKINS } = require('./skins');
+const { SKINS, POWER_IDS } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -119,7 +119,7 @@ class Client {
         if (!id) return this.send('{"t":"autherr"}', true);
         db.findById(id).then(u => {
           if (!u || this.closed) return;
-          this.setUser({ id: u.id, username: u.username, skin: u.skin }); this.send('{"t":"authok"}', true); this.pres();
+          this.setUser({ id: u.id, username: u.username, skin: u.skin, powers: (u.owned || []).filter(x => POWER_IDS.has(x)) }); this.send('{"t":"authok"}', true); this.pres();
         }).catch(e => console.error('auth', e.message));
         break;
       }
@@ -138,6 +138,7 @@ class Client {
         this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name || (this.user && this.user.username), this.user ? this.user.skin : '');
         this.pres(); break;
       }
+      case 'pw': if (p && this.user && this.user.powers.includes(String(m.id))) room.usePower(p, String(m.id), now); break;
       case 'm': if (p) { p.tx = num(m.x); p.ty = num(m.y); } break;
       case 'sp': if (p) room.split(p, now); break;
       case 'w': if (p) room.eject(p, now); break;

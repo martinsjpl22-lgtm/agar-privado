@@ -7,7 +7,7 @@ const S = { ws: null, me: 0, inRoom: false, alive: false, W: 7000, H: 7000, host
 const A = { token: store.get('agar_token'), user: null, skins: null, fr: null, modal: '' };
 const players = new Map(), cells = new Map(), viruses = new Map(), ejects = new Map(), pellets = new Map(), shoal = new Map();
 let gen = 0, lbTimer = null, lb = [], vw = 0, vh = 0, dpr = 1, lastMass = -1, ejTimer = null, retry = 0, wsQueue = null, toastT = null;
-S.shell = null;
+S.shell = null; S.nets = [];
 const cam = { x: 3500, y: 3500, s: 1 }, mouse = { x: 0, y: 0 };
 const params = new URLSearchParams(location.search);
 const rad = m => 10 * Math.sqrt(m);
@@ -152,10 +152,23 @@ function h(tag, props, ...kids) {
 }
 const icon = cur => h('span', { class: 'ic ic-' + cur });
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600); }
+// ---------- poderes ----------
+const cdEnd = {};
+function renderPowerBar() {
+  const bar = $('pbar'); bar.textContent = ''; if (!A.user || !A.powers) return;
+  A.powers.forEach((p, i) => { if (!A.user.owned.includes(p.id)) return;
+    bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name + ' (tecla ' + (i + 1) + ')', 'aria-label': p.name, onclick: () => usePower(p.id) }, h('span', { class: 'pe' }, p.emoji), h('span', { class: 'pk' }, String(i + 1)), h('span', { class: 'pcd' }))); });
+  tickBar();
+}
+function usePower(id) { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'pw', id }); }
+function tickBar() { const n = performance.now(); for (const id in cdEnd) { const b = $('pw_' + id); if (!b) continue; const left = cdEnd[id] - n; b.classList.toggle('cd', left > 0); b.querySelector('.pcd').textContent = left > 0 ? Math.ceil(left / 1000) : ''; } }
+setInterval(tickBar, 250);
+async function loadCatalog() { if (A.powers) return; const r = await api('/api/skins'); if (r.ok) { A.skins = r.d.skins; A.powers = r.d.powers; renderPowerBar(); } }
 let bannerT = null;
 function banner(msg) { const t = $('banner'); t.textContent = msg; t.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => t.classList.remove('show'), 4200); }
 function onEvent(m) {
   if (m.k === 'shellspawn') banner('\u{1F41A} Uma concha dourada apareceu no mapa! Segue a seta.');
+  else if (m.k === 'net') banner(m.id === S.me ? '\u{1F578}\uFE0F Caíste numa rede! Preso durante 5 s.' : (m.by || 'Alguém') + ' prendeu ' + (m.name || 'alguém') + ' numa rede!');
   else if (m.k === 'shell') banner(m.id === S.me ? '\u{1F41F} Apanhaste a concha! 100 peixes a caminho!' : (m.name || 'Alguém') + ' apanhou a concha!');
 }
 function showMsg(msg, good) { $('msg').textContent = msg || ''; $('msg').classList.toggle('good', !!good); }
@@ -198,6 +211,7 @@ function onMsg(m) {
     case 'fchg': refreshFriends(); break;
     case 's': snapshot(m); break;
     case 'ev': onEvent(m); break;
+    case 'pw': cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
   }
 }
 let lastSnap = 0, snapT = 0;
@@ -211,14 +225,14 @@ function snapshot(m) {
     const tr = rad(c[4]); let e = cells.get(c[0]);
     if (!e) { e = { x: c[2], y: c[3], r: tr, vx: 0, vy: 0, ang: Math.random() * TAU, lx: c[2], ly: c[3], ph: Math.random() * 6 }; cells.set(c[0], e); }
     else if (dtS > 0.005) { const a = Math.min(1, dtS * 8); e.vx += ((c[2] - e.tx) / dtS - e.vx) * a; e.vy += ((c[3] - e.ty) / dtS - e.vy) * a; }
-    e.o = c[1]; e.tx = c[2]; e.ty = c[3]; e.tr = tr; e.m = c[4]; e.g = gen;
+    e.o = c[1]; e.tx = c[2]; e.ty = c[3]; e.tr = tr; e.m = c[4]; e.f = c[5] || 0; e.g = gen;
   }
   for (const v of m.v) { let e = viruses.get(v[0]); if (!e) { e = { x: v[1], y: v[2], r: rad(v[3]) }; viruses.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.tr = rad(v[3]); e.g = gen; }
   for (const v of m.e) { let e = ejects.get(v[0]); if (!e) { e = { x: v[1], y: v[2] }; ejects.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.h = v[3]; e.g = gen; }
   for (const [id, e] of cells) if (e.g !== gen) cells.delete(id);
   for (const [id, e] of viruses) if (e.g !== gen) viruses.delete(id);
   for (const [id, e] of ejects) if (e.g !== gen) ejects.delete(id);
-  S.shell = m.sl || null;
+  S.shell = m.sl || null; S.nets = m.nt || [];
   for (const f of m.sh || []) { let e = shoal.get(f[0]); if (!e) { e = { x: f[1], y: f[2], ang: 0, lx: f[1], ly: f[2], ph: Math.random() * 6, st: f[0] % 3 }; shoal.set(f[0], e); } e.tx = f[1]; e.ty = f[2]; e.g = gen; }
   for (const [id, e] of shoal) if (e.g !== gen) shoal.delete(id);
   for (const p of m.pa) pellets.set(p[0], p);
@@ -294,7 +308,7 @@ function renderProfile() {
   else { b.className = 'profile guest'; b.append(h('span', null, 'Entrar / Criar conta')); b.onclick = () => openModal('auth'); }
   paintSkin($('avc'), A.user && A.user.skin);
 }
-function setUser(u) { A.user = u; renderProfile(); if (S.inRoom) updateFriendsHud(); }
+function setUser(u) { A.user = u; renderProfile(); renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
   const r = await api('/api/me');
@@ -387,8 +401,8 @@ function renderFriends() {
 }
 async function renderShop() {
   const body = $('mbody'); body.textContent = '';
-  body.append(h('h2', { id: 'mtitle' }, 'Loja de skins'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('dna'), h('b', null, '∞')), h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
-  if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; }
+  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('dna'), h('b', null, '∞')), h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
+  if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
   const upd = async (path, id, ok) => { const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } msg.textContent = r.d.error || 'Erro.'; return false; };
   const card = (s) => {
@@ -402,8 +416,15 @@ async function renderShop() {
   };
   const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'), h('div', { class: 'sprice' }, 'Grátis'),
     !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
-  body.append(msg, h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  if (!u) body.append(h('p', null, 'Podes ver todas as skins, mas precisas de uma conta para as usar.'));
+  const pcard = p => {
+    const have = u && u.owned.includes(p.id); let btn;
+    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar');
+    else if (have) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Tens ✓');
+    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => upd('/api/skin/buy', p.id, p.name + ' comprado!') }, 'Comprar');
+    return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name), h('div', { class: 'pdesc' }, p.desc), h('div', { class: 'sprice' }, [icon(p.cur), p.price, ' \u00b7 recarga ' + p.cd + ' s']), btn);
+  };
+  body.append(msg, h('h3', { class: 'shsec' }, 'Skins'), h('div', { class: 'sgrid' }, none, A.skins.map(card)), h('h3', { class: 'shsec' }, 'Poderes'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
 
 // ---------- entrada (rato, teclado, toque) ----------
@@ -414,6 +435,7 @@ const split = () => send({ t: 'sp' }), eject = () => send({ t: 'w' });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
   if (menuOpen() || !S.inRoom) return;
+  if (e.key >= '1' && e.key <= '9' && A.powers && A.powers[+e.key - 1]) { usePower(A.powers[+e.key - 1].id); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) split(); }
   else if (e.key === 'w' || e.key === 'W') { if (!ejTimer) { eject(); ejTimer = setInterval(eject, 100); } }
 });
@@ -431,6 +453,12 @@ const col = (hue, l) => 'hsl(' + hue + ',90%,' + l + '%)';
 const PEL = ['#ff8fab', '#ffb703', '#06d6a0', '#4cc9f0', '#b388eb', '#ff9770', '#80ed99', '#f72585', '#ffd60a', '#48cae4', '#ff6b6b', '#2ec4b6'];
 const deco = (() => { const r = rnd(42); return Array.from({ length: 22 }, () => [r(), 0.08 + r() * 0.84, (r() * 360) | 0, 5 + r() * 7]); })();
 const bubbles = (() => { const r = rnd(7); return Array.from({ length: 34 }, () => [r(), r(), 2 + r() * 8, 0.5 + r(), r() * 6]); })();
+function netMesh(g, x, y, r) {
+  g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  g.strokeStyle = 'rgba(112,78,36,.95)'; g.lineWidth = Math.max(2, r * 0.045); g.beginPath(); const st = r / 3;
+  for (let i = -6; i <= 6; i++) { g.moveTo(x + i * st - r, y - r); g.lineTo(x + i * st + r, y + r); g.moveTo(x + i * st + r, y - r); g.lineTo(x + i * st - r, y + r); }
+  g.stroke(); g.restore(); g.lineWidth = Math.max(3, r * 0.06); g.strokeStyle = 'rgba(112,78,36,.95)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+}
 function drawVirus(x, y, r) { // ouriço-do-mar: rebenta células grandes, como os vírus
   ctx.save(); ctx.translate(x, y); const n = 26;
   ctx.fillStyle = '#4b2a85'; ctx.beginPath();
@@ -495,6 +523,7 @@ function frame(now) {
   ctx.lineWidth = 18; ctx.strokeStyle = '#ead9a0'; ctx.strokeRect(0, 0, S.W, S.H);
   ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,60,90,.22)';
   for (const p of pellets.values()) { ctx.fillStyle = PEL[p[3]]; ctx.beginPath(); ctx.arc(p[1], p[2], 10, 0, TAU); ctx.fill(); ctx.stroke(); }
+  for (const n of S.nets) netMesh(ctx, n[0], n[1], 30);
   if (S.shell) drawShell(ctx, S.shell[0], S.shell[1], 1.25 + Math.sin(T * 3) * 0.08, T);
   list.length = 0;
   for (const e of ejects.values()) list.push({ k: 0, e, r: 34 });
@@ -513,7 +542,12 @@ function frame(now) {
     else if (it.k === 3) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang); ctx.scale(14, 14); drawCr(ctx, 0, SHOAL_ST[e.st], e.ph * 2); ctx.restore(); }
     else {
       const pl = players.get(e.o), st = stOf(pl && pl.s, pl ? pl.h : 0), sc = e.r * 1.15;
+      const f = e.f | 0;
+      if (f & 8) { ctx.save(); ctx.setLineDash([14, 10]); ctx.lineDashOffset = -T * 40; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,90,170,.65)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 2.2, 0, TAU); ctx.stroke(); ctx.restore(); }
+      if (f & 4) { ctx.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 3; i++) { const d = e.r * (1.4 + 0.5 * i); ctx.beginPath(); ctx.ellipse(e.x - Math.cos(e.ang) * d, e.y - Math.sin(e.ang) * d, e.r * (0.55 - 0.1 * i), e.r * 0.16, e.ang, 0, TAU); ctx.fill(); } }
       ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang); ctx.scale(sc, sc); drawCr(ctx, tierOf(e.m), st, e.ph); ctx.restore();
+      if (f & 2) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.22, 0, TAU); ctx.fill(); ctx.lineWidth = Math.max(3, e.r * 0.05); ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke(); ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.05, Math.PI * 1.1, Math.PI * 1.4); ctx.stroke(); }
+      if (f & 1) netMesh(ctx, e.x, e.y, e.r * 1.15);
       if (e.r * cam.s > 14) {
         const fs = Math.max(e.r * 0.3, 14);
         if (pl && pl.n) label(pl.n, e.x, e.y, fs);
@@ -537,5 +571,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showMenu($('msg').textContent); if (params.get('sala')) showMsg('Convite para a sala ' + $('icode').value, true);
-renderProfile(); openWs(); loadMe();
+renderProfile(); openWs(); loadMe(); loadCatalog();
 })();

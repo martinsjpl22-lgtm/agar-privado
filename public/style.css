@@ -147,3 +147,14 @@ small{color:#7c868d;text-align:center;font-size:13px}
 #banner{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);z-index:40;background:rgba(255,255,255,.94);color:#0b5a73;font-weight:700;font-size:20px;padding:10px 22px;border-radius:26px;box-shadow:0 4px 14px rgba(0,60,90,.25);max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #banner.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:700px){#banner{font-size:16px;top:130px}}
+
+#pbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px}
+#pbar .pw{position:relative;width:62px;height:62px;border:0;border-radius:14px;background:rgba(255,255,255,.75);box-shadow:0 4px 0 rgba(0,90,130,.35);cursor:pointer;padding:0;font-size:32px;line-height:1}
+#pbar .pw:active{transform:translateY(2px)}
+#pbar .pk{position:absolute;left:5px;top:3px;font:700 12px Ubuntu,sans-serif;color:#2b7f9c}
+#pbar .pcd{position:absolute;inset:0;border-radius:14px;display:none;align-items:center;justify-content:center;background:rgba(20,60,90,.55);color:#fff;font:700 24px Ubuntu,sans-serif}
+#pbar .pw.cd .pcd{display:flex}
+.shsec{margin:16px 0 8px;font-size:18px;color:#2b7f9c}
+.pgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.pcard{text-align:center}.pemoji{font-size:54px;line-height:1.1}.pdesc{font-size:13px;color:#566;line-height:1.3;min-height:52px}
+@media (pointer:coarse){#pbar{left:auto;right:12px;bottom:104px;transform:none}#pbar .pw{width:54px;height:54px;font-size:28px}}

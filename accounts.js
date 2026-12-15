@@ -1,7 +1,7 @@
 'use strict';
 // API HTTP de contas, skins e amigos. Sessões = token assinado (HMAC), sem estado no servidor.
 const crypto = require('crypto');
-const { SKINS, byId } = require('./skins');
+const { SKINS, POWERS, POWER_IDS, skinById, byId } = require('./skins');
 
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('AVISO: SESSION_SECRET não definido; as sessões terminam sempre que o servidor reinicia.');
@@ -60,7 +60,7 @@ function createApi(db, hooks) {
     const fail = (code, msg) => send(code, { error: msg });
     try {
       const route = req.method + ' ' + url;
-      if (route === 'GET /api/skins') return send(200, { skins: SKINS });
+      if (route === 'GET /api/skins') return send(200, { skins: SKINS, powers: POWERS });
       let body = {};
       if (req.method === 'POST') { try { body = await readBody(req); } catch (e) { return fail(400, 'Pedido inválido.'); } }
 
@@ -93,11 +93,13 @@ function createApi(db, hooks) {
       if (route === 'POST /api/skin/buy' || route === 'POST /api/skin/equip') {
         const id = String(body.id || '');
         if (route.endsWith('equip') && id === '') { const u = await db.updateUser(me.id, { skin: '' }); hooks.userChanged(me.id, { skin: '' }); return send(200, { user: pub(u) }); }
-        if (!byId.has(id)) return fail(404, 'Skin desconhecida.');
+        if (!byId.has(id)) return fail(404, 'Item desconhecido.');
         const have = owned(me);
+        if (route.endsWith('equip') && POWER_IDS.has(id)) return fail(400, 'Os poderes usam-se durante o jogo (teclas 1-4), não se equipam.');
         if (route.endsWith('buy')) {
           if (have.includes(id)) return send(200, { user: pub(me) });
           const u = await db.updateUser(me.id, { owned: [...have.filter(x => !FREE.includes(x)), id] }); // saldos infinitos: nada é descontado
+          hooks.userChanged(me.id, { powers: owned(u).filter(x => POWER_IDS.has(x)) });
           return send(200, { user: pub(u) });
         }
         if (!have.includes(id)) return fail(403, 'Ainda não tens esta skin.');
