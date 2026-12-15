@@ -144,9 +144,9 @@ small{color:#7c868d;text-align:center;font-size:13px}
 #pts{color:#1d5f78;text-shadow:0 1px 0 rgba(255,255,255,.6)}#pts #tier{font-size:20px;color:#2b8aa8}
 #count,#fhud{color:#1d5f78;display:inline-flex;align-items:center;gap:4px}
 .sq svg{fill:#2b7f9c}.sq{background:rgba(255,255,255,.45)}.sq:hover{background:rgba(255,255,255,.65)}
-#banner{position:fixed;top:84px;left:50%;transform:translate(-50%,-20px);z-index:40;background:rgba(255,255,255,.94);color:#0b5a73;font-weight:700;font-size:20px;padding:10px 22px;border-radius:26px;box-shadow:0 4px 14px rgba(0,60,90,.25);max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#banner{position:fixed;top:14px;left:50%;transform:translate(-50%,-8px);z-index:40;background:rgba(255,255,255,.55);color:#0b5a73;font-weight:600;font-size:13px;padding:4px 12px;border-radius:14px;max-width:70vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #banner.show{opacity:1;transform:translate(-50%,0)}
-@media (max-width:700px){#banner{font-size:16px;top:130px}}
+@media (max-width:700px){#banner{font-size:12px;top:10px}}
 
 .shsec{margin:16px 0 8px;font-size:18px;color:#2b7f9c}
 .pgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}

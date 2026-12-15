@@ -186,9 +186,9 @@ async function loadCatalog() { if (A.powers) return; const r = await api('/api/s
 let bannerT = null;
 function banner(msg) { const t = $('banner'); t.textContent = msg; t.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => t.classList.remove('show'), 4200); }
 function onEvent(m) {
-  if (m.k === 'shellspawn') banner('\u{1F41A} Uma concha dourada apareceu no mapa! Segue a seta.');
-  else if (m.k === 'net') banner(m.id === S.me ? '\u{1F578}\uFE0F Caíste numa rede! Preso durante 5 s.' : (m.by || 'Alguém') + ' prendeu ' + (m.name || 'alguém') + ' numa rede!');
-  else if (m.k === 'shell') banner(m.id === S.me ? '\u{1F41F} Apanhaste a concha! 100 peixes a caminho!' : (m.name || 'Alguém') + ' apanhou a concha!');
+  if (m.k === 'shellspawn') banner('\u{1F41A} Concha dourada no mapa');
+  else if (m.k === 'net') banner(m.id === S.me ? '\u{1F578}\uFE0F Preso 5 s' : (m.by || 'Alguém') + ' prendeu ' + (m.name || 'alguém'));
+  else if (m.k === 'shell') banner(m.id === S.me ? '\u{1F41F} +100 peixes' : (m.name || 'Alguém') + ' apanhou a concha');
 }
 function showMsg(msg, good) { $('msg').textContent = msg || ''; $('msg').classList.toggle('good', !!good); }
 async function api(path, method = 'GET', body) {
