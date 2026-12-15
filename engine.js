@@ -1,7 +1,7 @@
 'use strict';
 // Motor de jogo autoritativo (servidor). Uma instância de Room = uma arena.
 const CFG = { W: 7000, H: 7000, PELLETS: 1400, VIRUSES: 18, START: 40, MAX_CELLS: 16,
-  MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150,
+  MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150, EJ_SPEED: 1200, V_SHOOT: 1400,
   NET_SPEED: 1100, NET_RANGE: 800, NET_TIME: 5000, TURBO_TIME: 4000, TURBO_MULT: 1.8, SHIELD_TIME: 4000, MAGNET_TIME: 8000, MAGNET_MULT: 2.2,
   SHELL_FIRST: 20, SHELL_EVERY: 60, SHOAL_N: 100, SHOAL_M: 6, SHOAL_LIFE: 40, SHOAL_SPEED: 420 };
 const GS = 200;
@@ -116,7 +116,7 @@ class Room {
     for (const c of p.cells) {
       if (c.m < CFG.MIN_EJECT) continue; c.m -= CFG.EJ_LOSS; const r = rad(c.m);
       let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-      this.ejects.push({ id: this.nid++, x: c.x + dx * r, y: c.y + dy * r, m: CFG.EJ_MASS, bx: dx * 800, by: dy * 800, hue: p.hue, born: now, o: p.id, dead: false });
+      this.ejects.push({ id: this.nid++, x: c.x + dx * r, y: c.y + dy * r, m: CFG.EJ_MASS, bx: dx * CFG.EJ_SPEED, by: dy * CFG.EJ_SPEED, hue: p.hue, born: now, o: p.id, dead: false });
     }
     if (this.ejects.length > 1500) this.ejects.splice(0, this.ejects.length - 1500);
   }
@@ -209,7 +209,7 @@ class Room {
           if (v.m >= CFG.V_MAX) {
             v.m = CFG.V_MASS; let d = Math.hypot(e.bx, e.by) || 1; let ux = e.bx / d, uy = e.by / d;
             if (!e.bx && !e.by) { const a = Math.random() * 6.28; ux = Math.cos(a); uy = Math.sin(a); }
-            this.addVirus(v.x, v.y, ux * 700, uy * 700);
+            this.addVirus(v.x, v.y, ux * CFG.V_SHOOT, uy * CFG.V_SHOOT);
           }
           break;
         }
