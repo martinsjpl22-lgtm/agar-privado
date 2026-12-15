@@ -17,8 +17,10 @@ const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = M
 // ---------- criaturas marinhas (desenhos originais, feitos em canvas) ----------
 // Cada célula é desenhada conforme a sua massa: peixinho → peixe → polvo → tartaruga → tubarão → baleia.
 // Ao dividir, cada parte passa a ser a criatura do seu próprio tamanho.
-const TIERS = [['Peixinho', 0], ['Peixe', 45], ['Polvo', 130], ['Tartaruga', 320], ['Tubarão', 800], ['Baleia', 1800]];
-const tierOf = m => { let t = 0; for (let i = 1; i < TIERS.length; i++) if (m >= TIERS[i][1]) t = i; return t; };
+// [nome, massa mínima, índice do desenho em CR]  (massa máxima 22 500)
+const TIERS = [['Larva', 0, 6], ['Peixinho', 40, 0], ['Peixe', 120, 1], ['Polvo', 350, 2], ['Tartaruga', 900, 3], ['Tubarão', 2500, 4], ['Baleia', 7000, 5]];
+const tierLv = m => { let t = 0; for (let i = 1; i < TIERS.length; i++) if (m >= TIERS[i][1]) t = i; return t; };
+const tierOf = m => TIERS[tierLv(m)][2];
 const SK = {
   dourado: { a: '#ffc93c', b: '#fff1b0', c: '#ff9a1f', p: '' },
   palhaco: { a: '#ff7a1a', b: '#ffd9b0', c: '#e85d04', p: 'bands', pc: '#ffffff' },
@@ -117,6 +119,13 @@ const CR = [
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.03; g.beginPath(); for (let i = 0; i < 5; i++) for (const m of [-1, 1]) { g.moveTo(0.6 - i * 0.18, m * 0.36); g.lineTo(0.62 - i * 0.18 - 0.1, m * 0.2); } g.stroke();
     g.fillStyle = 'rgba(0,30,50,.6)'; g.beginPath(); g.ellipse(0.42, 0, 0.05, 0.03, 0, 0, TAU); g.fill();
     eye(g, 0.7, -0.35, 0.07); eye(g, 0.7, 0.35, 0.07);
+  },
+  (g, st, ph) => { // larva
+    for (let i = 5; i >= 0; i--) {
+      const x = 0.7 - i * 0.28, y = Math.sin(ph * 1.5 - i * 0.9) * 0.1, r = i === 0 ? 0.3 : 0.27 - i * 0.015;
+      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = i % 2 ? '#f3f1e6' : '#e6e3d4'; g.fill(); g.lineWidth = 0.05; g.strokeStyle = 'rgba(90,100,110,.55)'; g.stroke(); // sem cor: a cor só aparece a partir de Peixinho
+    }
+    eye(g, 0.8, -0.13, 0.09); eye(g, 0.8, 0.13, 0.09);
   },
 ];
 function drawCr(g, tier, st, ph) {
@@ -547,7 +556,7 @@ function frame(now) {
     const ts = Math.pow(Math.min(64 / sr, 1), 0.4) * Math.max(vw / 1920, vh / 1080);
     cam.s += (ts - cam.s) * (1 - Math.exp(-dt * 3));
   } else if (!S.inRoom) { cam.x += (S.W / 2 - cam.x) * 0.02; cam.y += (S.H / 2 - cam.y) * 0.02; cam.s += (0.35 * Math.max(vw / 1920, vh / 1080) - cam.s) * 0.02; }
-  const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? '\u00b7 ' + TIERS[tierOf(big)][0] : ''; }
+  const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? '\u00b7 ' + TIERS[tierLv(big)][0] : ''; }
   const T = now / 1000;
   { const pl = S.inRoom && !menuOpen(); if (pl !== wasPlaying) { wasPlaying = pl; document.body.classList.toggle('playing', pl); if (pl) lockLandscape(); } }
 lockLandscape();
