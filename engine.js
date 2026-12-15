@@ -15,7 +15,7 @@ const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slic
 
 class Room {
   constructor(code, o = {}) {
-    this.skins = o.skins || []; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.skins = o.skins || []; this.pub = !!o.pub; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = [];
@@ -57,7 +57,7 @@ class Room {
   addHuman(send, name, skin) {
     const p = this.makePlayer(clean(name) || 'Célula', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
-    this.ctl(p, { t: 'init', id: p.id, code: this.code, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
+    this.ctl(p, { t: 'init', id: p.id, code: this.code, pub: this.pub, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
       players: [...this.players.values()].map(q => [q.id, q.name, q.hue, q.skin]) });
     this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }, p);
     this.spawn(p); return p;

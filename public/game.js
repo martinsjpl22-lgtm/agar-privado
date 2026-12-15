@@ -196,17 +196,18 @@ function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = 
 function onMsg(m) {
   switch (m.t) {
     case 'init':
-      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
+      S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
-      $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
+      closeModal(); invite = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
       history.replaceState(null, '', '?sala=' + S.code); sendView(); break;
     case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2], s: m.p[3] || '' }); break;
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
     case 'restart': S.alive = true; break;
     case 'dead': S.alive = false; showMenu('Foste comido por ' + (m.by || 'alguém') + '. Pontos máximos: ' + m.peak); break;
-    case 'err': showMenu(m.m); break;
+    case 'err': if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = m.m; else showMenu(m.m); break;
+    case 'rooms': S.rooms = m.list; if (A.modal === 'extra') fillRooms(); break;
     case 'autherr': if (A.token) logout(true); break;
     case 'fchg': refreshFriends(); break;
     case 's': snapshot(m); break;
@@ -258,15 +259,16 @@ $('pauseBtn').onclick = () => { if (S.inRoom) showMenu(''); };
 // ---------- menu ----------
 const isTouch = matchMedia('(pointer:coarse)').matches;
 function lockLandscape() { try { if (isTouch && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
+let invite = (params.get('sala') || '').toUpperCase().slice(0, 12);
 function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg);
   $('menu').classList.remove('hidden');
-  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Jogar';
-  for (const id of ['create', 'icode', 'botsRow']) $(id).classList.toggle('hidden', S.inRoom);
+  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
+  $('extra').classList.toggle('hidden', S.inRoom);
   $('leave').classList.toggle('hidden', !S.inRoom);
 }
 function updateHud() {
-  $('rcode').textContent = S.code;
+  $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada');
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
   $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = '';
 }
@@ -275,20 +277,19 @@ function updateFriendsHud() {
   const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = n + (n === 1 ? ' amigo' : ' amigos');
 }
 const nick = () => { const n = $('nick').value.trim(); store.set('agar_nick', n); return n; };
-function joinRoom(create, code) {
+function joinRoom(create, code, opts = {}) {
   const name = nick();
   whenOpen(() => {
     if (S.inRoom) { send({ t: 'leave' }); S.inRoom = false; }
-    send(create ? { t: 'join', create: true, bots: +$('cbots').value, name } : { t: 'join', room: code || 'GERAL', name });
+    send(create ? { t: 'join', create: true, bots: opts.bots, pub: !!opts.pub, name } : { t: 'join', room: code || 'GERAL', name });
   });
 }
 $('play').onclick = () => {
   if (S.inRoom) { if (!S.alive) { send({ t: 'respawn', name: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
-  else joinRoom(false, $('icode').value.trim().toUpperCase());
+  else joinRoom(false, invite || 'GERAL');
 };
-$('create').onclick = () => joinRoom(true);
-$('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); cells.clear(); pellets.clear(); showMenu(''); };
-$('cbots').oninput = e => ($('nb').textContent = e.target.value);
+$('extra').onclick = () => openModal('extra');
+$('leave').onclick = () => { send({ t: 'leave' }); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); invite = ''; cells.clear(); pellets.clear(); showMenu(''); };
 $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
 $('hbots').onchange = e => send({ t: 'cfg', bots: +e.target.value });
 $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) send({ t: 'restart' }); };
@@ -300,8 +301,8 @@ $('copy').onclick = () => {
 $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
 for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => toast('Saldo infinito por agora. 😉');
 $('nick').value = store.get('agar_nick');
-if (params.get('sala')) { $('icode').value = params.get('sala').toUpperCase(); showMsg('Convite para a sala ' + $('icode').value, true); }
-for (const id of ['nick', 'icode']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
+if (invite) showMsg('Convite para a sala ' + invite, true);
+$('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
 function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); }
@@ -338,7 +339,7 @@ setInterval(() => { if (A.token) refreshFriends(); }, 45000);
 function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
-  ({ auth: renderAuth, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
+  ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
   const f = body.querySelector('input,button'); (f || $('mclose')).focus();
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;
@@ -346,6 +347,32 @@ $('bFriends').onclick = () => { openModal('friends'); refreshFriends(); };
 $('bShop').onclick = $('avatar').onclick = () => openModal('shop');
 $('bSet').onclick = () => openModal('settings');
 
+// ---------- Extra: entrar com código, salas públicas, criar sala ----------
+function fillRooms() {
+  const ul = $('xrooms'); if (!ul) return; ul.textContent = '';
+  const l = S.rooms || [];
+  if (!l.length) { ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Ainda não há salas públicas.', h('small', null, 'Cria a primeira abaixo!')))); return; }
+  for (const r of l) ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Sala ' + r.c, h('small', null, r.n + (r.n === 1 ? ' jogador' : ' jogadores') + ' \u00b7 ' + r.b + ' bots')), h('button', { class: 'btn sm green', onclick: () => joinRoom(false, r.c) }, 'Entrar')));
+}
+function renderExtra() {
+  const body = $('mbody'); let pub = A.xpub !== false;
+  const msg = h('p', { class: 'err', id: 'xmsg', role: 'alert' });
+  const code = h('input', { id: 'xcode', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, placeholder: '0000', autocomplete: 'off', 'aria-label': 'C\u00f3digo da sala (4 d\u00edgitos)' });
+  code.oninput = () => { code.value = code.value.replace(/\D/g, '').slice(0, 4); };
+  const enter = () => { if (!/^\d{4}$/.test(code.value)) { msg.textContent = 'O c\u00f3digo tem 4 d\u00edgitos.'; return; } msg.textContent = ''; joinRoom(false, code.value); };
+  code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
+  const bots = h('input', { type: 'range', min: 0, max: 50, value: 10 }), bv = h('b', null, '10'); bots.oninput = () => (bv.textContent = bots.value);
+  const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
+  const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
+  bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
+  body.append(h('h2', { id: 'mtitle' }, 'Jogar com amigos'), msg,
+    h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
+    h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', style: 'margin-left:8px', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }),
+    h('h3', { class: 'shsec' }, 'Criar sala'), h('div', { class: 'tabs' }, bPub, bPri), hint,
+    h('label', { class: 'row' }, 'Bots: ', bv, bots),
+    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:10px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value }) }, 'Criar sala'));
+  fillRooms(); send({ t: 'rooms' });
+}
 function renderSettings() {
   const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
   c.checked = !!store.get('agar_mass'); c.onchange = () => store.set('agar_mass', c.checked ? '1' : '');
@@ -401,7 +428,7 @@ function renderFriends() {
   body.append(h('h3', null, 'Amigos (' + fr.friends.length + ')'));
   if (!fr.friends.length) body.append(h('p', null, 'Ainda não tens amigos. Escreve acima o nome de utilizador de alguém.'));
   else body.append(h('ul', { class: 'flist' }, fr.friends.map(f => friendRow(f.skin, f.username, f.online ? (f.room ? 'Na sala ' + f.room : 'Online no menu') : 'Offline', f.online,
-    h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', onclick: () => { closeModal(); $('icode').value = f.room; joinRoom(false, f.room); } }, 'Entrar') : null,
+    h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', onclick: () => { closeModal(); joinRoom(false, f.room); } }, 'Entrar') : null,
       h('button', { class: 'btn sm gray', 'aria-label': 'Remover ' + f.username, onclick: () => { if (confirm('Remover ' + f.username + ' dos amigos?')) act('/api/friends/remove', f.username, () => 'Amigo removido.'); } }, '✕'))))));
   if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));
 }
@@ -581,6 +608,6 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-showMenu($('msg').textContent); if (params.get('sala')) showMsg('Convite para a sala ' + $('icode').value, true);
+showMenu($('msg').textContent); if (invite) showMsg('Convite para a sala ' + invite, true);
 renderProfile(); openWs(); loadMe(); loadCatalog();
 })();

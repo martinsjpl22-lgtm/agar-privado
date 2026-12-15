@@ -65,7 +65,7 @@ async function dbContract(name, db) {
   assert(get(wa, 'fchg').length && get(wr, 'fchg').length); ok('aceitar → ambos recebem aviso em tempo real');
   r = await call('/api/friends', 'GET', null, ta); assert(r.d.friends[0].username === 'Rui' && r.d.friends[0].online === true && r.d.friends[0].room === ''); ok('amigo aparece online');
   wa.msgs.length = 0; wr.send(JSON.stringify({ t: 'join', create: true, bots: 0, name: '' })); await wait(300);
-  const initR = get(wr, 'init')[0]; assert(initR.code.length === 5); assert(get(wa, 'fchg').length); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].room, initR.code); ok('amigo entra numa sala → Ana vê o código da sala');
+  const initR = get(wr, 'init')[0]; assert(/^\d{4}$/.test(initR.code)); assert(get(wa, 'fchg').length); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].room, initR.code); ok('amigo entra numa sala → Ana vê o código da sala');
   assert(rooms.get(initR.code).players.get(initR.id).name === 'Rui'); ok('sem nickname usa o nome da conta');
   wa.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Ana' })); await wait(300);
   const plA = get(wr, 'pl').find(m => m.p[1] === 'Ana'); assert(plA && plA.p[3] === 'orca'); ok('skin equipada aparece para os outros jogadores');
@@ -81,6 +81,11 @@ async function dbContract(name, db) {
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); ok('poder comprado funciona em jogo e envia a recarga');
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
   wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
+  { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
+    pu.send(JSON.stringify({ t: 'join', create: true, pub: true, bots: 0, name: 'P' })); pr.send(JSON.stringify({ t: 'join', create: true, pub: false, bots: 0, name: 'R' })); await wait(300);
+    const cu = get(pu, 'init')[0], cr = get(pr, 'init')[0]; assert(/^\d{4}$/.test(cu.code) && /^\d{4}$/.test(cr.code) && cu.pub === true && cr.pub === false);
+    q.send(JSON.stringify({ t: 'rooms' })); await wait(200); const lst = get(q, 'rooms')[0].list; assert(lst.some(x => x.c === cu.code && x.n === 1) && !lst.some(x => x.c === cr.code)); ok('salas públicas aparecem na lista, as privadas não (código de 4 dígitos)');
+    q.send(JSON.stringify({ t: 'join', room: cr.code, name: 'Q' })); await wait(200); assert(get(q, 'init').length === 1); ok('sala privada: entra-se com o código'); q.close(); pu.close(); pr.close(); }
   const guest = await wsOpen(); guest.send(JSON.stringify({ t: 'join', room: initR.code, name: 'Visitante' })); await wait(200); assert.strictEqual(get(wr, 'pl').find(m => m.p[1] === 'Visitante').p[3], ''); ok('visitante sem conta joga sem skin');
   wa.msgs.length = 0; wr.close(); await wait(300); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].online, false); assert(get(wa, 'fchg').length); ok('amigo sai → fica offline e Ana é avisada');
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');

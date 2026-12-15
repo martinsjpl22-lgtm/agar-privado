@@ -16,7 +16,7 @@ Jogo multiplayer privado do fundo do mar: tu és uma criatura marinha que cresce
 Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
 ## Jogar
-- Sala Geral pública ou sala privada com código e link de convite (`/?sala=CODIGO`).
+- Menu inicial: **Jogar** (Sala Geral) e **Extra** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`ROOM_IDLE_MS` em `server.js`).
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
 
 

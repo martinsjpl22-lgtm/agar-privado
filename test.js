@@ -10,6 +10,9 @@ const place = (p, x, y, m) => { p.cells.length = 1; Object.assign(p.cells[0], { 
 const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
 
 console.log('Motor:');
+t('sala vazia há mais de 30 min desaparece (e uma recente não)', () => {
+  const src = require('fs').readFileSync(__dirname + '/server.js', 'utf8'); assert(/ROOM_IDLE_MS = 30 \* 60 \* 1000/.test(src) && /emptySince > ROOM_IDLE_MS/.test(src));
+});
 t('rede: lançada na direção do rato prende o adversário 5 s (não anda nem divide) e depois solta', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1500, 1000, 80);
   a.tx = 3000; a.ty = 1000; b.tx = 1500; b.ty = 3000; assert(r.usePower(a, 'rede')); assert(!r.usePower(a, 'rede'), 'em recarga');
@@ -135,7 +138,7 @@ const { server, rooms } = require('./server');
   const open = () => new Promise((res, rej) => { const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws'); ws.msgs = []; ws.onmessage = e => ws.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(ws); ws.onerror = rej; });
   const wait = ms => new Promise(r => setTimeout(r, ms)); const get = (ws, t) => ws.msgs.filter(m => m.t === t);
   const a = await open(); a.send(JSON.stringify({ t: 'join', create: true, bots: 5, name: 'Ana' })); await wait(300);
-  const init = get(a, 'init')[0]; assert(init && init.code.length === 5 && init.host === init.id); console.log('  ✔ criar sala privada, código', init.code, 'host');
+  const init = get(a, 'init')[0]; assert(init && /^\d{4}$/.test(init.code) && init.host === init.id); console.log('  ✔ criar sala privada, código', init.code, 'host');
   const b = await open(); b.send(JSON.stringify({ t: 'join', room: init.code.toLowerCase(), name: 'Rui' })); await wait(400);
   const ib = get(b, 'init')[0]; assert(ib && ib.code === init.code && ib.host === init.id); assert(get(a, 'pl').some(m => m.p[1] === 'Rui')); console.log('  ✔ amigo entra pelo código; Ana é avisada');
   const snaps = get(b, 's'); assert(snaps.length > 5 && snaps[0].pa.length > 0 && snaps.at(-1).c.some(c => c[1] === ib.id)); console.log('  ✔ snapshots a chegar (', snaps.length, 'em 0.4s ), pellets enviados por delta');

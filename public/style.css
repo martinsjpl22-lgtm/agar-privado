@@ -235,3 +235,4 @@ small{color:rgba(11,90,115,.7)}
 #touch svg{width:44px;height:44px;fill:rgba(11,90,115,.9);stroke:none}
 #touch svg .dash{fill:none;stroke:rgba(11,90,115,.9);stroke-width:3;stroke-linecap:round}
 #touch svg .hl{fill:none;stroke:rgba(255,255,255,.9);stroke-width:2.5;stroke-linecap:round}
+.phint{margin:6px 0}#xcode{width:100%;height:48px;text-align:center;letter-spacing:.5em;font:800 26px var(--f);color:var(--ink);background:rgba(255,255,255,.65);border:1.5px solid rgba(255,255,255,.9);border-radius:14px}.mpanel .row{margin-top:8px}

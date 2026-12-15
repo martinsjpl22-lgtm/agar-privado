@@ -6,13 +6,14 @@ const { openDb } = require('./db');
 const { createApi } = require('./accounts');
 const { SKINS, POWER_IDS } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
+const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SKIN_IDS = SKINS.map(s => s.id);
 
 const rooms = new Map();
 rooms.set('GERAL', new Room('GERAL', { isDefault: true, skins: SKIN_IDS, bots: process.env.DEFAULT_BOTS === undefined ? 10 : +process.env.DEFAULT_BOTS }));
-const genCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do { c = ''; for (let i = 0; i < 5; i++) c += A[(Math.random() * A.length) | 0]; } while (rooms.has(c)); return c; };
+const genCode = () => { let c; do { c = String((Math.random() * 10000) | 0).padStart(4, '0'); } while (rooms.has(c)); return c; }; // código de 4 dígitos
 
 // ---------- contas e presença (quem está online) ----------
 let db = null, api = null;
@@ -129,7 +130,7 @@ class Client {
         let r;
         if (m.create) {
           if (rooms.size >= MAX_ROOMS) return this.err('Servidor cheio de salas. Tenta mais tarde.');
-          r = new Room(genCode(), { bots: m.bots, skins: SKIN_IDS }); rooms.set(r.code, r);
+          r = new Room(genCode(), { bots: m.bots, skins: SKIN_IDS, pub: !!m.pub }); rooms.set(r.code, r);
         } else {
           r = rooms.get(String(m.room || 'GERAL').toUpperCase().trim().slice(0, 12));
           if (!r) return this.err('Essa sala não existe.');
@@ -139,6 +140,10 @@ class Client {
         this.pres(); break;
       }
       case 'pw': if (p && this.user && this.user.powers.includes(String(m.id))) room.usePower(p, String(m.id), now); break;
+      case 'rooms': { // salas públicas (as privadas só se entra com o código)
+        const list = [...rooms.values()].filter(r => r.pub && !r.isDefault).map(r => ({ c: r.code, n: r.humans(), b: r.botTarget, m: MAX_HUMANS })).sort((a, b) => b.n - a.n).slice(0, 30);
+        this.send(JSON.stringify({ t: 'rooms', list }), true); break;
+      }
       case 'm': if (p) { p.tx = num(m.x); p.ty = num(m.y); } break;
       case 'sp': if (p) room.split(p, now); break;
       case 'w': if (p) room.eject(p, now); break;
@@ -171,7 +176,7 @@ setInterval(() => {
 }, 40);
 setInterval(() => { for (const c of clients) c.msgs = 0; }, 1000);
 setInterval(() => { // limpeza de salas vazias + keep-alive
-  for (const [c, r] of rooms) if (!r.isDefault && r.humans() === 0 && Date.now() - r.emptySince > 120000) rooms.delete(c);
+  for (const [c, r] of rooms) if (!r.isDefault && r.humans() === 0 && Date.now() - r.emptySince > ROOM_IDLE_MS) rooms.delete(c);
   for (const c of clients) { if (!c.alive) { c.close(); continue; } c.alive = false; try { c.sock.write(frame('', 0x89)); } catch (e) {} }
 }, 25000);
 
