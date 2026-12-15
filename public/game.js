@@ -290,14 +290,14 @@ function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
-  $('extra').classList.toggle('hidden', S.inRoom);
+  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive);
   $('leave').classList.toggle('hidden', !S.inRoom);
 }
 function updateHud() {
   $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada');
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
   $('copy').classList.toggle('hidden', !!S.def);
-  $('hlvl').value = S.level || 'normal'; $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def);
+  $('hlvl').value = S.level || 'normal'; $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def); $('info').classList.toggle('hidden', !!S.def);
 }
 const ICO_PL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';
 const ICO_FR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.8 3-6 7-6s7 2.2 7 6z"/><circle cx="17.5" cy="9" r="2.8"/><path d="M17 14c3.2 0 5.5 1.8 5.5 5H18c0-2-.4-3.6-1-5z"/></svg>';
