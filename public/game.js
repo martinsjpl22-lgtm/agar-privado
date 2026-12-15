@@ -423,7 +423,7 @@ $('bSplit').addEventListener('touchstart', e => { e.preventDefault(); split(); }
 $('bEject').addEventListener('touchstart', e => { e.preventDefault(); eject(); });
 setInterval(() => { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'm', x: cam.x + (mouse.x - vw / 2) / cam.s, y: cam.y + (mouse.y - vh / 2) / cam.s }); }, 40);
 function sendView() { send({ t: 'v', w: vw, h: vh }); }
-function resize() { dpr = Math.min(devicePixelRatio || 1, 2); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sendView(); }
+function resize() { dpr = Math.min(devicePixelRatio || 1, matchMedia("(pointer:coarse)").matches ? 2 : 1.25); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sendView(); }
 addEventListener('resize', resize); resize();
 
 // ---------- desenho ----------
