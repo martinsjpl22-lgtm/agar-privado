@@ -270,6 +270,7 @@ function showMenu(msg) {
 function updateHud() {
   $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada');
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
+  $('copy').classList.toggle('hidden', !!S.def);
   $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = '';
 }
 function updateFriendsHud() {
@@ -538,6 +539,7 @@ function frame(now) {
   const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? '\u00b7 ' + TIERS[tierOf(big)][0] : ''; }
   const T = now / 1000;
   { const pl = S.inRoom && !menuOpen(); if (pl !== wasPlaying) { wasPlaying = pl; document.body.classList.toggle('playing', pl); if (pl) lockLandscape(); } }
+lockLandscape();
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, '#dff8ff'); bg.addColorStop(1, '#a4e4f1'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);

@@ -220,7 +220,7 @@ small{color:rgba(11,90,115,.7)}
 .rphone{width:64px;height:104px;border:6px solid #fff;border-radius:14px;position:relative;animation:rot 2.4s ease-in-out infinite}
 .rphone:after{content:'';position:absolute;left:50%;bottom:6px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}
 @keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (pointer:coarse) and (orientation:portrait){body.playing #rotate{display:flex}}
+@media (pointer:coarse) and (orientation:portrait){#rotate{display:flex}}
 @media (prefers-reduced-motion:reduce){.rphone{animation:none}}
 
 .accbox{display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.7);border-radius:16px}
