@@ -422,7 +422,7 @@ $('bSet').onclick = () => openModal('settings');
 function fillRooms() {
   const ul = $('xrooms'); if (!ul) return; ul.textContent = '';
   const l = S.rooms || [];
-  if (!l.length) { ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Ainda não há salas públicas.', h('small', null, 'Cria a primeira abaixo!')))); return; }
+  if (!l.length) { ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Ainda não há salas públicas.', h('small', null, 'Cria a primeira ao lado!')))); return; }
   for (const r of l) ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Sala ' + r.c, h('small', null, r.n + (r.n === 1 ? ' jogador' : ' jogadores') + ' \u00b7 ' + r.b + ' bots')), h('button', { class: 'btn sm green', onclick: () => joinRoom(false, r.c) }, 'Entrar')));
 }
 function renderExtra() {
@@ -437,13 +437,15 @@ function renderExtra() {
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
-  body.append(h('h2', { id: 'mtitle' }, 'Jogar com amigos'), msg,
+  const colA = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
-    h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', style: 'margin-left:8px', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }),
+    h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', style: 'margin-left:8px;width:auto;display:inline-block;padding:4px 12px', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }));
+  const colB = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Criar sala'), h('div', { class: 'tabs' }, bPub, bPri), hint,
     h('label', { class: 'row' }, 'Bots: ', bv, bots),
-    h('label', { class: 'row' }, 'Nível dos bots: ', lvl),
-    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:10px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value, level: lvl.value }) }, 'Criar sala'));
+    h('label', { class: 'row' }, 'N\u00edvel: ', lvl),
+    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value, level: lvl.value }) }, 'Criar sala'));
+  body.append(h('h2', { id: 'mtitle' }, 'Jogar com amigos'), msg, h('div', { class: 'xgrid' }, colA, colB));
   fillRooms(); send({ t: 'rooms' });
 }
 function renderSettings() {

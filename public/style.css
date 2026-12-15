@@ -261,3 +261,12 @@ small{color:rgba(11,90,115,.7)}
 #menu.pausemode .center{width:auto;padding:8px;gap:6px;border-radius:16px}
 #menu.pausemode .big{font-size:15px;padding:8px 18px;min-height:0;height:auto;border-radius:12px;width:150px}
 #menu.pausemode .bigrow{width:auto}
+/* Extra: duas colunas lado a lado (ecrã horizontal) */
+.mpanel:has(.xgrid){width:min(900px,100%)}
+.xgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;align-items:start}
+.xcol h3{margin-top:6px}
+.xgrid .flist{max-height:150px;overflow:auto}
+.mpanel:has(.xgrid) h2{font-size:24px;margin-bottom:4px}
+.mpanel:has(.xgrid) #xmsg{min-height:18px;margin:2px 0}
+@media (max-width:640px){.xgrid{grid-template-columns:1fr}}
+@media (max-height:520px){.mpanel:has(.xgrid){padding:12px 18px;max-height:94vh}#xcode{height:40px;font-size:22px}}
