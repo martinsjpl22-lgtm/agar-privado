@@ -1,0 +1,42 @@
+# fish.io: contexto para continuar o projeto
+
+Jogo .io multiplayer privado (começou como Agar.io, agora com tema marinho original). O dono fala português (Portugal, Maia/Porto), usa Mac + Chrome e iPhone (Safari, sempre em horizontal). Responder em português, curto, e testar antes de dizer que está pronto.
+
+## Onde está
+- Jogo: https://agar-privado.onrender.com (Render, plano gratuito, serviço `agar-privado`; adormece parado, a primeira abertura demora ~1 min).
+- Deploy automático do GitHub `martinsjpl22-lgtm/agar-privado`, branch `main`.
+- Contas no Neon Postgres (projeto `nameless-bird-61108129`; tabelas `users`, `friendships`).
+- `DATABASE_URL` e `SESSION_SECRET` estão só no Render. **Nunca mostrar nem imprimir.** Só mexer no Render/Neon quando o dono pedir de forma explícita.
+
+## Como trabalhar
+1. Clonar o repositório (ou usar a ferramenta de adicionar repositório) e trabalhar diretamente no clone. Não é preciso uma segunda cópia.
+2. `npm install` e `npm test` (motor + contas; passam todos. O teste do cardume da concha é aleatório e falha às vezes: repetir).
+3. Testar no navegador com Playwright num script à parte, com o servidor no próprio processo (`require('./server.js')` exporta `{server, rooms, ready}`).
+4. Alterar, `git commit` e `git push origin main`; o Render publica em ~1 min.
+
+Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `accounts.js`, `db.js` (FileDb ou PgDb), `skins.js` (skins e poderes), `public/index.html`, `public/game.js` (cliente, criaturas desenhadas em canvas), `public/style.css`, `test.js`, `test-accounts.js`.
+
+## O que o jogo tem
+- **Contas**: email e senha, amigos com presença online, loja de skins (16, só moedas, saldo infinito), mudar de nome em Opções; login/logout em Opções.
+- **Menu**: skin e nome, **Jogar** (Sala Geral) e **Extra** (2 colunas lado a lado): entrar com código de 4 dígitos, lista de salas públicas, criar sala pública (aparece na lista) ou privada (só por código), com bots e nível dos bots.
+- **Salas** vazias há 30 min são apagadas (`ROOM_IDLE_MS` em `server.js`); a Sala Geral nunca. Sala Geral sempre em nível Normal.
+- **Nível dos bots** Fácil/Normal/Difícil (`LEVELS` em `engine.js`); muda-se ao criar a sala, em Opções e no painel do anfitrião.
+- **Criaturas por massa de cada parte** (máx. 22 500; `TIERS` em `public/game.js`): Girino 40 (início, sem cor), Peixinho 200, Caranguejo 1 000, Peixe 2 000, Lula 5 000, Tartaruga 7 500, Raia 10 000, Tubarão 12 500, Orca 15 000, Baleia 18 000. Os valores de Tartaruga, Raia, Tubarão e Orca são palpites e podem mudar. Massa inicial: `START: 40` em `engine.js`.
+- **Concha dourada**: aparece 20 s após o primeiro jogador entrar e depois de 60 em 60 s, com seta fora do ecrã; ao apanhar vêm 100 peixinhos pelos 4 lados (só o dono os come). Bots não apanham.
+- **Poderes** comprados por unidade (1 uso por compra, máx. 99), guardados em `owned` como `p:rede:3`; recarga zera ao morrer, reiniciar ou entrar numa sala:
+
+| Poder | Preço | Recarga | Efeito |
+|---|---|---|---|
+| Rede | 500 | 25 s | Lança-se sozinha no peixe adversário mais próximo e maior (raio 800); prende 5 s; sem alvo não gasta o uso |
+| Jato | 200 | 20 s | +80% velocidade, 4 s |
+| Escudo de bolha | 250 | 40 s | Ninguém te come nem prende, 4 s |
+| Íman de plâncton | 250 | 30 s | Alcance de plâncton ×2,2, 8 s |
+| Concha do cardume | 600 | 60 s | 100 peixinhos na hora (preço e recarga são palpites) |
+
+- **Interface**: botão ⚡ abre grelha só com ícones e quantidades (fecha em 5 s ou ao tocar fora; teclas 1–5 no PC). Pausa: caixa pequena por baixo do botão de pausa com Continuar/Sair da sala (fecha em 5 s ou ao tocar fora). Botões Dividir e Bolha com ícones, cinzentos quando indisponíveis; manter a bolha premida solta continuamente. Bolhas e espinhos disparados vão mais longe (`EJ_SPEED` 1200, `V_SHOOT` 1400). Classificação top 5, fecha sozinha. Avisos pequenos e discretos. HUD só com ícones e números. Ao morrer: tempo vivo, pessoas comidas, pontos.
+- **Mobile**: a app inteira só em horizontal (aviso "Roda o telemóvel" na vertical). Ícone de ecrã principal do iPhone (peixe-palhaço).
+
+## Por testar / pendente
+- No iPhone/Safari reais: menu Extra com o teclado aberto; botão ⚡ junto dos botões de dividir e bolha.
+- Equilíbrio da escala de tamanhos e dos níveis dos bots a jogar.
+- O lag só acontecia no computador; deixou de ser prioridade (no telemóvel está bem).
