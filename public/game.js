@@ -217,7 +217,28 @@ function renderPowerBar() {
     h('span', { class: 'pe' }, p.emoji), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
   tickBar();
 }
-$('pwBtn').onclick = () => $('pbar').classList.toggle('hidden');
+let pbarT = 0;
+const pbarShow = on => { $('pbar').classList.toggle('hidden', !on); clearTimeout(pbarT); if (on) pbarT = setTimeout(() => pbarShow(false), 5000); };
+$('pwBtn').onclick = () => pbarShow($('pbar').classList.contains('hidden'));
+$('pbar').addEventListener('pointerdown', () => pbarShow(true));
+// pausa e poderes fecham sozinhos ao fim de 5 s ou ao tocar fora
+let pauseT = 0;
+function pauseWatch() { clearTimeout(pauseT); if ($('menu').classList.contains('pausemode') && !$('menu').classList.contains('hidden')) pauseT = setTimeout(() => { if ($('menu').classList.contains('pausemode') && !$('menu').classList.contains('hidden')) $('play').click(); }, 5000); }
+document.addEventListener('pointerdown', e => {
+  const t = e.target;
+  if (!$('pbar').classList.contains('hidden') && !t.closest('#pbar') && !t.closest('#pwBtn')) pbarShow(false);
+  const mn = $('menu');
+  if (mn.classList.contains('pausemode') && !mn.classList.contains('hidden') && !t.closest('.center') && !t.closest('#pauseBtn') && !t.closest('#modal')) $('play').click();
+}, true);
+// botões de dividir / soltar bolha ficam cinzentos quando não se podem usar
+function updateActBtns() {
+  let n = 0, big = 0, netted = false;
+  for (const c of cells.values()) if (c.o === S.me) { n++; if (c.m > big) big = c.m; if (c.f & 1) netted = true; }
+  const ok = S.inRoom && S.alive && !netted && n > 0;
+  $('bSplit').classList.toggle('off', !(ok && n < 16 && big >= 36));
+  $('bEject').classList.toggle('off', !(ok && big >= 35));
+}
+setInterval(updateActBtns, 150);
 function usePower(id) { if (S.inRoom && S.alive && !menuOpen() && invOf()[id] > 0) send({ t: 'pw', id }); }
 function tickBar() { const n = performance.now(); for (const id in cdEnd) { const b = $('pw_' + id); if (!b) continue; const left = cdEnd[id] - n; b.classList.toggle('cd', left > 0); b.querySelector('.pcd').textContent = left > 0 ? Math.ceil(left / 1000) : ''; } }
 setInterval(tickBar, 250);
@@ -329,7 +350,7 @@ function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
-  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive);
+  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom);
 }
 function updateHud() {

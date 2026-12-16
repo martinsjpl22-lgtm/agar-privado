@@ -280,3 +280,5 @@ small{color:rgba(11,90,115,.7)}
 #tier{display:none}
 #pbar .pw img,#pbar .pe svg{width:34px;height:34px}
 #pbar{max-width:min(350px,80vw)}
+
+#bSplit.off,#bEject.off{filter:grayscale(1);opacity:.45}
