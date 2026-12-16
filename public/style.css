@@ -270,3 +270,13 @@ small{color:rgba(11,90,115,.7)}
 .mpanel:has(.xgrid) #xmsg{min-height:18px;margin:2px 0}
 @media (max-width:640px){.xgrid{grid-template-columns:1fr}}
 @media (max-height:520px){.mpanel:has(.xgrid){padding:12px 18px;max-height:94vh}#xcode{height:40px;font-size:22px}}
+
+/* poderes: só ícone + quantidade, em grelha (sem scroll) */
+#pbar{flex-direction:row;flex-wrap:wrap;gap:8px;width:auto;max-width:min(300px,60vw);max-height:none;overflow:visible;padding:8px;border-radius:16px;justify-content:flex-end}
+#pbar .pw{width:56px;height:56px;padding:0;justify-content:center;border-radius:14px}
+#pbar .pe{font-size:30px}
+#pbar .px{position:absolute;top:-6px;right:-6px;padding:0 6px;font-size:12px;line-height:18px}
+#pbar .pnone{font-size:13px;margin:4px 6px}
+#tier{display:none}
+#pbar .pw img,#pbar .pe svg{width:34px;height:34px}
+#pbar{max-width:min(350px,80vw)}

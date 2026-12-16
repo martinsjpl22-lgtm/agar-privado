@@ -211,11 +211,10 @@ function renderPowerBar() {
   const inv = invOf(), tot = Object.values(inv).reduce((a, n) => a + n, 0);
   btn.classList.toggle('hidden', !(A.user && S.inRoom)); $('pwN').textContent = tot || '';
   if (!A.user || !A.powers) return;
-  bar.append(h('div', { class: 'pttl' }, 'Os teus poderes'));
-  const mine = A.powers.map((p, i) => [p, i]).filter(([p]) => inv[p.id] > 0);
-  if (!mine.length) bar.append(h('p', { class: 'pnone' }, 'Ainda não tens poderes. Compra na Loja \u2192 \u26A1 Poderes.'));
-  mine.forEach(([p, i]) => bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name, onclick: () => { usePower(p.id); bar.classList.add('hidden'); } },
-    h('span', { class: 'pe' }, p.emoji), h('span', { class: 'pn' }, p.name), h('span', { class: 'pk' }, 'tecla ' + (i + 1)), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
+    const mine = A.powers.map((p, i) => [p, i]).filter(([p]) => inv[p.id] > 0);
+  if (!mine.length) bar.append(h('p', { class: 'pnone' }, 'Sem poderes. Compra na Loja.'));
+  mine.forEach(([p, i]) => bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name + ' (tecla ' + (i + 1) + ')', onclick: () => { usePower(p.id); bar.classList.add('hidden'); } },
+    h('span', { class: 'pe' }, p.emoji), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
   tickBar();
 }
 $('pwBtn').onclick = () => $('pbar').classList.toggle('hidden');
