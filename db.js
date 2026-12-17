@@ -1,6 +1,7 @@
 'use strict';
 // Camada de dados. Com DATABASE_URL usa PostgreSQL (ex.: Neon); sem ela usa um ficheiro JSON local.
 const fs = require('fs'), path = require('path');
+const START_COINS = 9999;
 class DbError extends Error { constructor(code) { super(code); this.code = code; } }
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
@@ -21,18 +22,24 @@ class FileDb {
   async createUser({ email, username, pass }) {
     if (this.d.users.some(u => u.email === email)) throw new DbError('email_taken');
     const lc = username.toLowerCase(); if (this.d.users.some(u => u.lc === lc)) throw new DbError('name_taken');
-    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], created: Date.now() };
+    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], coins: START_COINS, created: Date.now() };
     this.d.users.push(u); this.save(); return clone(u);
   }
   async findByEmail(e) { return clone(this.d.users.find(u => u.email === e)); }
   async findByName(n) { const l = String(n).toLowerCase(); return clone(this.d.users.find(u => u.lc === l)); }
-  async findById(id) { return clone(this.d.users.find(u => u.id === id)); }
+  async findById(id) { const u = clone(this.d.users.find(u => u.id === id)); if (u && u.coins == null) u.coins = START_COINS; return u; }
   async findByIds(ids) { const s = new Set(ids); return this.d.users.filter(u => s.has(u.id)).map(clone); }
   async updateUser(id, f) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
     if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
     if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice();
     this.save(); return clone(u);
+  }
+  // Compra atómica: desconta o preço e grava o inventário só se houver moedas suficientes (senão devolve null).
+  async buy(id, price, owned) {
+    const u = this.d.users.find(x => x.id === id); if (!u) return null;
+    const c = u.coins ?? START_COINS; if (c < price) return null;
+    u.coins = c - price; u.owned = owned.slice(); this.save(); return clone(u);
   }
   async listFriendships(id) { return this.d.fr.filter(r => r.a === id || r.b === id).map(r => ({ other: r.a === id ? r.b : r.a, requester: r.requester, status: r.status })); }
   async getFriendship(x, y) { const [a, b] = pair(x, y); const r = this.d.fr.find(r => r.a === a && r.b === b); return r ? { requester: r.requester, status: r.status } : null; }
@@ -53,9 +60,10 @@ class PgDb {
       CONSTRAINT users_email_key UNIQUE(email), CONSTRAINT users_lc_key UNIQUE(lc))`);
     await this.pool.query(`CREATE TABLE IF NOT EXISTS friendships(
       a INT NOT NULL, b INT NOT NULL, requester INT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(a,b))`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT NOT NULL DEFAULT ${START_COINS}`);
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [] } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? START_COINS } : null; }
   async createUser({ email, username, pass }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created) VALUES($1,$2,$3,$4,$5) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now()]);
@@ -87,6 +95,9 @@ class PgDb {
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
     return this.findById(id);
   }
+  async buy(id, price, owned) {
+    return this.one('UPDATE users SET coins=coins-$1, owned=$2 WHERE id=$3 AND coins>=$1 RETURNING *', [price, owned.join(','), id]);
+  }
   async listFriendships(id) {
     const r = await this.pool.query('SELECT * FROM friendships WHERE a=$1 OR b=$1', [id]);
     return r.rows.map(x => ({ other: x.a === id ? x.b : x.a, requester: x.requester, status: x.status }));
@@ -114,4 +125,4 @@ async function openDb() {
   } else { db = new FileDb(process.env.DATA_FILE || path.join(__dirname, 'data.json')); kind = 'ficheiro local (os dados perdem-se no Render gratuito!)'; }
   await db.init(); db.kind = kind; return db;
 }
-module.exports = { openDb, FileDb, PgDb, DbError };
+module.exports = { openDb, FileDb, PgDb, DbError, START_COINS };

@@ -40,7 +40,7 @@ function readBody(req) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u) });
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999 });
 
 function createApi(db, hooks) {
   async function listFriends(me) {
@@ -111,7 +111,9 @@ function createApi(db, hooks) {
             if ((inv[id] || 0) >= 99) return fail(400, 'Já tens o máximo (99) deste poder.');
             inv[id] = (inv[id] || 0) + 1;
           } else { if (have.includes(id)) return send(200, { user: pub(me) }); keep.push(id); }
-          const u = await db.updateUser(me.id, { owned: packOwned(keep, inv) }); // saldos infinitos: nada é descontado
+          const price = byId.get(id).price;
+          const u = await db.buy(me.id, price, packOwned(keep, inv)); // desconta as moedas (atómico)
+          if (!u) return fail(400, 'Moedas insuficientes.');
           hooks.userChanged(me.id, { inv: invOf(u) });
           return send(200, { user: pub(u) });
         }

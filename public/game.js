@@ -390,13 +390,13 @@ $('copy').onclick = () => {
   setTimeout(() => ($('copy').textContent = 'Copiar convite'), 1500);
 };
 $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
-for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => toast('Saldo infinito por agora. 😉');
+for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => toast(A.user ? 'Ainda não há forma de ganhar moedas.' : 'Entra na tua conta para teres moedas.');
 $('nick').value = store.get('agar_nick');
 if (invite) showMsg('Convite para a sala ' + invite, true);
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
-function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); }
+function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; }
 function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
@@ -533,7 +533,7 @@ function renderFriends() {
 }
 async function renderShop() {
   const body = $('mbody'); body.textContent = '';
-  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('coin'), h('b', null, '∞'))));
+  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('coin'), h('b', null, String(A.user ? A.user.coins : 0)))));
   if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
   const upd = async (path, id, ok) => { const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } msg.textContent = r.d.error || 'Erro.'; return false; };

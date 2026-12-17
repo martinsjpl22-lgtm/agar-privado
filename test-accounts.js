@@ -48,7 +48,15 @@ async function dbContract(name, db) {
   r = await call('/api/skins'); assert(r.d.skins.length === 16); ok('catálogo com 16 skins');
   r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
   r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert(r.d.user.owned.includes('orca')); r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.skin, 'orca');
-  r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin (saldo infinito)');
+  r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin');
+  r = await call('/api/me', 'GET', null, tr); assert.strictEqual(r.d.user.coins, 9999); ok('conta nova começa com 9999 moedas');
+  r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.coins, 9999 - 400); ok('comprar desconta o preço (Orca 400)');
+  r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.coins, 9999 - 400); ok('skin já comprada não desconta outra vez');
+  { const tz = (await call('/api/register', 'POST', { email: 'ze@ex.pt', username: 'Zeca', password: 'senha-do-ze-3' })).d.token;
+    for (let i = 0; i < 19; i++) r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz);
+    assert.strictEqual(r.d.user.coins, 9999 - 19 * 500); assert.strictEqual(r.d.user.inv.rede, 19);
+    r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz); assert(r.s === 400 && /insuficientes/.test(r.d.error));
+    r = await call('/api/me', 'GET', null, tz); assert(r.d.user.coins === 499 && r.d.user.inv.rede === 19); ok('sem moedas suficientes → 400, nada muda'); }
 
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.d.status, 'sent');
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.s, 409);
