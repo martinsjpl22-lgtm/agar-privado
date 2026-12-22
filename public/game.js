@@ -294,6 +294,7 @@ function onMsg(m) {
     case 'ev': onEvent(m); break;
     case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
+    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + d + ' moedas!'); } break;
   }
 }
 let lastSnap = 0, snapT = 0;
@@ -396,7 +397,7 @@ if (invite) showMsg('Convite para a sala ' + invite, true);
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
-function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; }
+function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); }
 function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
@@ -430,13 +431,34 @@ setInterval(() => { if (A.token) refreshFriends(); }, 45000);
 function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
-  ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings })[kind](arg);
+  ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings, admin: renderAdmin })[kind](arg);
   const f = body.querySelector('input,button'); (f || $('mclose')).focus();
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;
 $('bFriends').onclick = () => { openModal('friends'); refreshFriends(); };
 $('bShop').onclick = $('avatar').onclick = () => openModal('shop');
 $('bSet').onclick = () => openModal('settings');
+$('bAdmin').onclick = () => openModal('admin');
+
+// Painel de administrador (só aparece para contas de administrador; o servidor volta a confirmar).
+function renderAdmin() {
+  const body = $('mbody'), name = h('input', { placeholder: 'Nome do jogador', maxlength: 15, autocomplete: 'off', 'aria-label': 'Nome do jogador' });
+  const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Moedas', 'aria-label': 'Quantidade de moedas' });
+  const who = h('p', { class: 'who' }), msg = h('p', { class: 'err', role: 'alert' });
+  const show = p => { who.textContent = p.username + ': ' + p.coins + ' moedas'; };
+  const call = async (path, data) => {
+    msg.textContent = ''; if (!name.value.trim()) { msg.textContent = 'Escreve o nome do jogador.'; return; }
+    const r = await api(path, 'POST', { username: name.value.trim(), ...data });
+    if (r.ok) { show(r.d.player); if (A.user && r.d.player.username === A.user.username) { A.user.coins = r.d.player.coins; renderProfile(); } return true; }
+    if (r.status === 401) { logout(true); return; } msg.textContent = r.d.error || 'Erro.'; who.textContent = '';
+  };
+  const give = sign => { const n = Math.round(Math.abs(+amt.value)); if (!n) { msg.textContent = 'Escreve quantas moedas.'; return; } call('/api/admin/coins', { amount: sign * n }).then(ok => { if (ok) toast((sign > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas.'); }); };
+  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), h('div', { class: 'adm' },
+    h('div', { class: 'addrow' }, name, h('button', { class: 'btn blue', onclick: () => call('/api/admin/lookup', {}) }, 'Ver saldo')),
+    h('div', { class: 'addrow' }, amt, ...[100, 1000, 10000].map(n => h('button', { class: 'btn gray q', onclick: () => { amt.value = n; } }, String(n)))),
+    h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => give(-1) }, 'Tirar')),
+    who, msg));
+}
 
 // ---------- Extra: entrar com código, salas públicas, criar sala ----------
 function fillRooms() {

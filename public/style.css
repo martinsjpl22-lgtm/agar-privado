@@ -282,3 +282,10 @@ small{color:rgba(11,90,115,.7)}
 #pbar{max-width:min(350px,80vw)}
 
 #bSplit.off,#bEject.off{filter:grayscale(1);opacity:.45}
+
+/* painel de administrador */
+.sqb.gold{background:#f5b700;--sh:#b88600}
+.adm .addrow{margin-top:8px}.adm .addrow input{flex:1;min-width:0}
+.adm .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.adm .quick .btn{flex:1;min-width:70px}
+.adm .addrow .q{flex:none;width:auto;padding:0 14px;min-width:70px}
+.adm .who{margin:8px 0 0;font-size:18px;min-height:24px}.adm .err{min-height:20px;margin:6px 0 0}

@@ -26,6 +26,7 @@ async function presenceChanged(id) {
 }
 const userChanged = (id, f) => {
   const s = presence.get(id); if (!s) return;
+  if ('coins' in f) for (const c of s) c.send(JSON.stringify({ t: 'coins', coins: f.coins }), true);
   for (const c of s) { if (c.user) Object.assign(c.user, f); if (c.p && c.room) { c.p.skin = c.user.skin; c.room.bc({ t: 'pl', p: [c.p.id, c.p.name, c.p.hue, c.p.skin] }); } }
 };
 const ready = (async function init() {

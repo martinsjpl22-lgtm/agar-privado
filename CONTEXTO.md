@@ -17,7 +17,8 @@ Jogo .io multiplayer privado (começou como Agar.io, agora com tema marinho orig
 Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `accounts.js`, `db.js` (FileDb ou PgDb), `skins.js` (skins e poderes), `public/index.html`, `public/game.js` (cliente, criaturas desenhadas em canvas), `public/style.css`, `test.js`, `test-accounts.js`.
 
 ## O que o jogo tem
-- **Contas**: email e senha, amigos com presença online, loja de skins (16, só moedas). Cada conta começa com 9999 moedas (coluna `coins`, criada sozinha no arranque); comprar desconta o preço e sem saldo dá "Moedas insuficientes". Ainda não há forma de ganhar moedas, mudar de nome em Opções; login/logout em Opções.
+- **Contas**: email e senha, amigos com presença online, loja de skins (16, só moedas). Cada conta começa com 9999 moedas (coluna `coins`, criada sozinha no arranque); comprar desconta o preço e sem saldo dá "Moedas insuficientes". Ainda não há forma de ganhar moedas.
+- **Administrador**: botão dourado com coroa no menu (só para a conta do dono; no código fica só o hash SHA-256 do email em `ADMIN_HASHES`, `accounts.js`; `ADMIN_EMAILS` no Render acrescenta mais). Painel para ver o saldo, dar e tirar moedas pelo nome do jogador (`/api/admin/lookup`, `/api/admin/coins`; nunca abaixo de 0); o jogador vê o saldo atualizar na hora, mudar de nome em Opções; login/logout em Opções.
 - **Menu**: skin e nome, **Jogar** (Sala Geral) e **Extra** (2 colunas lado a lado): entrar com código de 4 dígitos, lista de salas públicas, criar sala pública (aparece na lista) ou privada (só por código), com bots e nível dos bots.
 - **Salas** vazias há 30 min são apagadas (`ROOM_IDLE_MS` em `server.js`); a Sala Geral nunca. Sala Geral sempre em nível Normal.
 - **Nível dos bots** Fácil/Normal/Difícil (`LEVELS` em `engine.js`); muda-se ao criar a sala, em Opções e no painel do anfitrião.

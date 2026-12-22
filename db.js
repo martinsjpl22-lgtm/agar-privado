@@ -1,7 +1,7 @@
 'use strict';
 // Camada de dados. Com DATABASE_URL usa PostgreSQL (ex.: Neon); sem ela usa um ficheiro JSON local.
 const fs = require('fs'), path = require('path');
-const START_COINS = 9999;
+const START_COINS = 9999, MAX_COINS = 999999999;
 class DbError extends Error { constructor(code) { super(code); this.code = code; } }
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
@@ -40,6 +40,10 @@ class FileDb {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
     const c = u.coins ?? START_COINS; if (c < price) return null;
     u.coins = c - price; u.owned = owned.slice(); this.save(); return clone(u);
+  }
+  async addCoins(id, delta) {
+    const u = this.d.users.find(x => x.id === id); if (!u) return null;
+    u.coins = Math.min(MAX_COINS, Math.max(0, (u.coins ?? START_COINS) + delta)); this.save(); return clone(u);
   }
   async listFriendships(id) { return this.d.fr.filter(r => r.a === id || r.b === id).map(r => ({ other: r.a === id ? r.b : r.a, requester: r.requester, status: r.status })); }
   async getFriendship(x, y) { const [a, b] = pair(x, y); const r = this.d.fr.find(r => r.a === a && r.b === b); return r ? { requester: r.requester, status: r.status } : null; }
@@ -98,6 +102,7 @@ class PgDb {
   async buy(id, price, owned) {
     return this.one('UPDATE users SET coins=coins-$1, owned=$2 WHERE id=$3 AND coins>=$1 RETURNING *', [price, owned.join(','), id]);
   }
+  addCoins(id, delta) { return this.one('UPDATE users SET coins=LEAST($2::int, GREATEST(0, coins+$1::int)) WHERE id=$3 RETURNING *', [delta, MAX_COINS, id]); }
   async listFriendships(id) {
     const r = await this.pool.query('SELECT * FROM friendships WHERE a=$1 OR b=$1', [id]);
     return r.rows.map(x => ({ other: x.a === id ? x.b : x.a, requester: x.requester, status: x.status }));
@@ -125,4 +130,4 @@ async function openDb() {
   } else { db = new FileDb(process.env.DATA_FILE || path.join(__dirname, 'data.json')); kind = 'ficheiro local (os dados perdem-se no Render gratuito!)'; }
   await db.init(); db.kind = kind; return db;
 }
-module.exports = { openDb, FileDb, PgDb, DbError, START_COINS };
+module.exports = { openDb, FileDb, PgDb, DbError, START_COINS, MAX_COINS };

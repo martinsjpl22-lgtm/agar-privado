@@ -2,7 +2,7 @@
 // Testes de contas, skins, amigos e presença: node test-accounts.js
 const assert = require('assert'), os = require('os'), path = require('path'), fs = require('fs');
 const tmp = path.join(os.tmpdir(), 'agar-test-' + process.pid + '.json');
-process.env.DATA_FILE = tmp; process.env.SESSION_SECRET = 'teste-secreto'; delete process.env.DATABASE_URL;
+process.env.DATA_FILE = tmp; process.env.SESSION_SECRET = 'teste-secreto'; process.env.ADMIN_EMAILS = 'chefe@ex.pt'; delete process.env.DATABASE_URL;
 const { FileDb, PgDb } = require('./db');
 let n = 0; const ok = m => { n++; console.log('  ✔', m); };
 
@@ -57,6 +57,15 @@ async function dbContract(name, db) {
     assert.strictEqual(r.d.user.coins, 9999 - 19 * 500); assert.strictEqual(r.d.user.inv.rede, 19);
     r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz); assert(r.s === 400 && /insuficientes/.test(r.d.error));
     r = await call('/api/me', 'GET', null, tz); assert(r.d.user.coins === 499 && r.d.user.inv.rede === 19); ok('sem moedas suficientes → 400, nada muda'); }
+  { const tc = (await call('/api/register', 'POST', { email: 'chefe@ex.pt', username: 'Chefe', password: 'senha-do-chefe-4' })).d.token;
+    r = await call('/api/me', 'GET', null, tc); assert.strictEqual(r.d.user.admin, true); r = await call('/api/me', 'GET', null, tr); assert(!r.d.user.admin); ok('só o administrador recebe admin: true');
+    r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: 1000 }, tr); assert.strictEqual(r.s, 403); ok('jogador normal não pode dar moedas → 403');
+    r = await call('/api/admin/lookup', 'POST', { username: 'zeca' }, tc); assert.deepStrictEqual(r.d.player, { username: 'Zeca', coins: 499 }); ok('administrador vê o saldo de um jogador');
+    r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: 1000 }, tc); assert.strictEqual(r.d.player.coins, 1499);
+    r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: -200 }, tc); assert.strictEqual(r.d.player.coins, 1299);
+    r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: -999999 }, tc); assert.strictEqual(r.d.player.coins, 0); ok('dar e tirar moedas (nunca abaixo de 0)');
+    for (const a of [0, 1.5, 'x', 99999999]) { r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: a }, tc); assert.strictEqual(r.s, 400); }
+    r = await call('/api/admin/coins', 'POST', { username: 'Fantasma', amount: 5 }, tc); assert.strictEqual(r.s, 404); ok('quantidade inválida → 400, jogador inexistente → 404'); }
 
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.d.status, 'sent');
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.s, 409);

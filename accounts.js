@@ -6,6 +6,10 @@ const { SKINS, POWERS, POWER_IDS, skinById, byId, parseOwned, packOwned } = requ
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.SESSION_SECRET) console.warn('AVISO: SESSION_SECRET não definido; as sessões terminam sempre que o servidor reinicia.');
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+// Administradores: hash SHA-256 do email (minúsculas), para o email não ficar no código. ADMIN_EMAILS (opcional) acrescenta mais, separados por vírgulas.
+const ADMIN_HASHES = new Set(['0dfcae5f57d731dd4f93bcf9afd986f32e35fd35b5b9313a519a837b19e82620',
+  ...String(process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean).map(e => crypto.createHash('sha256').update(e).digest('hex'))]);
+const isAdmin = u => !!u && ADMIN_HASHES.has(crypto.createHash('sha256').update(String(u.email).toLowerCase()).digest('hex'));
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
 
 const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 32, (e, k) => (e ? rej(e) : res(k))));
@@ -40,7 +44,7 @@ function readBody(req) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999 });
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, ...(isAdmin(u) ? { admin: true } : {}) });
 
 function createApi(db, hooks) {
   async function listFriends(me) {
@@ -122,6 +126,21 @@ function createApi(db, hooks) {
         return send(200, { user: pub(u) });
       }
 
+      if (route.startsWith('POST /api/admin/')) {
+        if (!isAdmin(me)) return fail(403, 'Só para administradores.');
+        const t = await db.findByName(String(body.username || '').trim());
+        if (!t) return fail(404, 'Jogador não encontrado (só contas registadas têm moedas).');
+        const info = u => ({ username: u.username, coins: u.coins ?? 9999 });
+        if (route === 'POST /api/admin/lookup') return send(200, { player: info(t) });
+        if (route === 'POST /api/admin/coins') {
+          const amount = Number(body.amount);
+          if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 10000000) return fail(400, 'Quantidade inválida (número inteiro entre -10 000 000 e 10 000 000, diferente de 0).');
+          const u = await db.addCoins(t.id, amount);
+          hooks.userChanged(t.id, { coins: u.coins }); console.log('admin', me.id, 'moedas', amount, '->', t.id);
+          return send(200, { player: info(u) });
+        }
+        return fail(404, 'Não encontrado.');
+      }
       if (route === 'GET /api/friends') return send(200, await listFriends(me));
       if (route.startsWith('POST /api/friends/')) {
         if (limited('fr:' + me.id, 40, 60000)) return fail(429, 'Calma! Demasiados pedidos.');
@@ -147,4 +166,4 @@ function createApi(db, hooks) {
   }
   return { handle, verify };
 }
-module.exports = { createApi, verify, sign };
+module.exports = { createApi, verify, sign, isAdmin };
