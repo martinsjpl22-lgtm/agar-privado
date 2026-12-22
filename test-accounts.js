@@ -57,7 +57,7 @@ async function dbContract(name, db) {
     assert.strictEqual(r.d.user.coins, 9999 - 19 * 500); assert.strictEqual(r.d.user.inv.rede, 19);
     r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz); assert(r.s === 400 && /insuficientes/.test(r.d.error));
     r = await call('/api/me', 'GET', null, tz); assert(r.d.user.coins === 499 && r.d.user.inv.rede === 19); ok('sem moedas suficientes → 400, nada muda'); }
-  { const tc = (await call('/api/register', 'POST', { email: 'chefe@ex.pt', username: 'Chefe', password: 'senha-do-chefe-4' })).d.token;
+  let tcAdm; { const tc = tcAdm = (await call('/api/register', 'POST', { email: 'chefe@ex.pt', username: 'Chefe', password: 'senha-do-chefe-4' })).d.token;
     r = await call('/api/me', 'GET', null, tc); assert.strictEqual(r.d.user.admin, true); r = await call('/api/me', 'GET', null, tr); assert(!r.d.user.admin); ok('só o administrador recebe admin: true');
     r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: 1000 }, tr); assert.strictEqual(r.s, 403); ok('jogador normal não pode dar moedas → 403');
     r = await call('/api/admin/lookup', 'POST', { username: 'zeca' }, tc); assert.deepStrictEqual(r.d.player, { username: 'Zeca', coins: 499 }); ok('administrador vê o saldo de um jogador');
@@ -65,7 +65,11 @@ async function dbContract(name, db) {
     r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: -200 }, tc); assert.strictEqual(r.d.player.coins, 1299);
     r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: -999999 }, tc); assert.strictEqual(r.d.player.coins, 0); ok('dar e tirar moedas (nunca abaixo de 0)');
     for (const a of [0, 1.5, 'x', 99999999]) { r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: a }, tc); assert.strictEqual(r.s, 400); }
-    r = await call('/api/admin/coins', 'POST', { username: 'Fantasma', amount: 5 }, tc); assert.strictEqual(r.s, 404); ok('quantidade inválida → 400, jogador inexistente → 404'); }
+    r = await call('/api/admin/coins', 'POST', { username: 'Fantasma', amount: 5 }, tc); assert.strictEqual(r.s, 404); ok('quantidade inválida → 400, jogador inexistente → 404');
+    r = await call('/api/admin/users', 'GET', null, tr); assert.strictEqual(r.s, 403);
+    r = await call('/api/admin/users', 'GET', null, tc); assert(['Ana', 'Chefe', 'Rui', 'Zeca'].every(n => r.d.users.includes(n))); ok('lista de nomes só para o administrador');
+    r = await call('/api/admin/stats', 'POST', { username: 'Zeca' }, tr); assert.strictEqual(r.s, 403);
+    r = await call('/api/admin/stats', 'POST', { username: 'Zeca' }, tc); assert(r.s === 200 && r.d.stats.games === 0 && r.d.stats.powers.rede === 19 && r.d.stats.created > 0 && r.d.stats.online === false); ok('estatísticas de um jogador (só administrador)'); }
 
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.d.status, 'sent');
   r = await call('/api/friends/add', 'POST', { username: 'Rui' }, ta); assert.strictEqual(r.s, 409);
@@ -99,6 +103,13 @@ async function dbContract(name, db) {
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); await wait(300); assert(get(wa, 'inv').pop().inv.rede === 1); ok('poder comprado funciona em jogo (alvo automático), gasta 1 unidade e envia a recarga');
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
   wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
+  { const rm = rooms.get(initR.code), pr = rm.players.get(initR.id); pr.born = Date.now() - 65000; pr.eaten = 3; pr.peak = 812.6; rm.die(pr, Date.now()); pr.cells = [];
+    await wait(200); let st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats;
+    assert(st.games === 1 && st.deaths === 1 && st.eaten === 3 && st.best === 812 && st.play_secs >= 65 && st.last_seen > 0 && st.online === true && st.room === initR.code);
+    rm.spawn(pr); pr.born = Date.now() - 10000; pr.peak = 300; wr.send(JSON.stringify({ t: 'leave' })); await wait(250);
+    st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats; assert(st.games === 2 && st.deaths === 1 && st.best === 812 && st.total_pts === 1112);
+    ok('estatísticas gravadas ao morrer e ao sair da sala');
+    wr.send(JSON.stringify({ t: 'join', room: initR.code, name: '' })); await wait(250); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.send(JSON.stringify({ t: 'join', create: true, pub: true, bots: 0, name: 'P' })); pr.send(JSON.stringify({ t: 'join', create: true, pub: false, bots: 0, name: 'R' })); await wait(300);
     const cu = get(pu, 'init')[0], cr = get(pr, 'init')[0]; assert(/^\d{4}$/.test(cu.code) && /^\d{4}$/.test(cr.code) && cu.pub === true && cr.pub === false);

@@ -122,6 +122,7 @@ class Client {
         db.findById(id).then(u => {
           if (!u || this.closed) return;
           this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv }); this.send('{"t":"authok"}', true); this.pres();
+          db.touch(u.id).catch(e => console.error('touch', e.message));
         }).catch(e => console.error('auth', e.message));
         break;
       }
@@ -138,6 +139,7 @@ class Client {
         }
         if (r.humans() >= MAX_HUMANS) return this.err('Sala cheia.');
         this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name || (this.user && this.user.username), this.user ? this.user.skin : '');
+        this.p.onEnd = st => { const u = this.user; if (u && db) db.addGame(u.id, st).catch(e => console.error('stats', e.message)); };
         this.pres(); break;
       }
       case 'pw': {

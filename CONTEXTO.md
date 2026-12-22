@@ -18,7 +18,7 @@ Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `acc
 
 ## O que o jogo tem
 - **Contas**: email e senha, amigos com presença online, loja de skins (16, só moedas). Cada conta começa com 9999 moedas (coluna `coins`, criada sozinha no arranque); comprar desconta o preço e sem saldo dá "Moedas insuficientes". Ainda não há forma de ganhar moedas.
-- **Administrador**: botão dourado com coroa no menu (só para a conta do dono; no código fica só o hash SHA-256 do email em `ADMIN_HASHES`, `accounts.js`; `ADMIN_EMAILS` no Render acrescenta mais). Painel para ver o saldo, dar e tirar moedas pelo nome do jogador (`/api/admin/lookup`, `/api/admin/coins`; nunca abaixo de 0); o jogador vê o saldo atualizar na hora, mudar de nome em Opções; login/logout em Opções.
+- **Administrador**: botão dourado com coroa no menu (só para a conta do dono; no código fica só o hash SHA-256 do email em `ADMIN_HASHES`, `accounts.js`; `ADMIN_EMAILS` no Render acrescenta mais). Painel com lista (drop-down) de todos os jogadores (`/api/admin/users`) e 2 separadores: **Moedas** (ver saldo, dar e tirar; `/api/admin/lookup`, `/api/admin/coins`; nunca abaixo de 0; o jogador vê o saldo atualizar na hora) e **Estatísticas** (`/api/admin/stats`: estado online/sala, moedas, partidas, mortes, tempo a jogar, pessoas comidas, melhor pontuação, média, skins, amigos, poderes, última vez, conta criada). As estatísticas gravam-se em colunas de `users` (`games`, `deaths`, `play_secs`, `eaten`, `best`, `total_pts`, `last_seen`) no fim de cada vida (morrer, sair da sala, recomeçar; `endLife` em `engine.js`) e contam a partir de 22/12/2026, mudar de nome em Opções; login/logout em Opções.
 - **Menu**: skin e nome, **Jogar** (Sala Geral) e **Extra** (2 colunas lado a lado): entrar com código de 4 dígitos, lista de salas públicas, criar sala pública (aparece na lista) ou privada (só por código), com bots e nível dos bots.
 - **Salas** vazias há 30 min são apagadas (`ROOM_IDLE_MS` em `server.js`); a Sala Geral nunca. Sala Geral sempre em nível Normal.
 - **Nível dos bots** Fácil/Normal/Difícil (`LEVELS` em `engine.js`); muda-se ao criar a sala, em Opções e no painel do anfitrião.
@@ -35,7 +35,7 @@ Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `acc
 | Concha do cardume | 600 | 60 s | 100 peixinhos na hora (preço e recarga são palpites) |
 
 - **Interface**: botão ⚡ abre grelha só com ícones e quantidades (fecha em 5 s ou ao tocar fora; teclas 1–5 no PC). Pausa: caixa pequena por baixo do botão de pausa com Continuar/Sair da sala (fecha em 5 s ou ao tocar fora). Botões Dividir e Bolha com ícones, cinzentos quando indisponíveis; manter a bolha premida solta continuamente. Bolhas e espinhos disparados vão mais longe (`EJ_SPEED` 1200, `V_SHOOT` 1400). Classificação top 5, fecha sozinha. Avisos pequenos e discretos. HUD só com ícones e números. Ao morrer: tempo vivo, pessoas comidas, pontos.
-- **Mobile**: a app inteira só em horizontal (aviso "Roda o telemóvel" na vertical). Ícone de ecrã principal do iPhone (peixe-palhaço).
+- **Mobile**: o canvas confirma o tamanho em cada imagem e volta a medir-se depois de rodar (o iPhone dava imagem esticada/desfocada). A app inteira só em horizontal (aviso "Roda o telemóvel" na vertical). Ícone de ecrã principal do iPhone (peixe-palhaço).
 
 ## Por testar / pendente
 - No iPhone/Safari reais: menu Extra com o teclado aberto; botão ⚡ junto dos botões de dividir e bolha.

@@ -67,6 +67,7 @@ class Room {
   }
   removePlayer(id) {
     const p = this.players.get(id); if (!p) return;
+    if (p.alive) this.endLife(p, Date.now(), false);
     this.players.delete(id); this.bc({ t: 'rm', id });
     if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ t: 'room', host: this.hostId, bots: this.botTarget }); }
     if (this.humans() === 0) this.emptySince = Date.now();
@@ -84,7 +85,8 @@ class Room {
   }
   restart() {
     this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = [];
-    for (const p of this.players.values()) { p.cells = []; p.alive = false; this.spawn(p); }
+    const now = Date.now();
+    for (const p of this.players.values()) { if (p.alive) this.endLife(p, now, false); p.cells = []; p.alive = false; this.spawn(p); }
     this.bc({ t: 'restart' });
   }
   spawn(p, now = Date.now()) {
@@ -100,7 +102,13 @@ class Room {
   die(p, now) {
     p.alive = false;
     if (p.bot) p.respawnAt = now + 3000 + Math.random() * 4000;
-    else this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0 });
+    else { this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0 }); this.endLife(p, now, true); }
+  }
+  // Fim de uma vida (morte, sair da sala, recomeçar): avisa quem estiver à escuta (estatísticas da conta).
+  endLife(p, now, died) {
+    if (p.bot || !p.onEnd || !p.born) return;
+    const st = { died, secs: Math.round((now - p.born) / 1000), eaten: p.eaten || 0, peak: Math.floor(p.peak || 0) }; p.born = 0;
+    try { p.onEnd(st); } catch (e) { console.error('onEnd', e.message); }
   }
   split(p, now) {
     if (!p.alive || now < p.fx.net || now - p.lastSplit < 150) return; p.lastSplit = now;

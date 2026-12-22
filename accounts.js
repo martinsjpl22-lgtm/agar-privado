@@ -126,12 +126,21 @@ function createApi(db, hooks) {
         return send(200, { user: pub(u) });
       }
 
+      if (route === 'GET /api/admin/users') {
+        if (!isAdmin(me)) return fail(403, 'Só para administradores.');
+        return send(200, { users: (await db.listUsers()).map(u => u.username).sort((a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base' })) });
+      }
       if (route.startsWith('POST /api/admin/')) {
         if (!isAdmin(me)) return fail(403, 'Só para administradores.');
         const t = await db.findByName(String(body.username || '').trim());
         if (!t) return fail(404, 'Jogador não encontrado (só contas registadas têm moedas).');
         const info = u => ({ username: u.username, coins: u.coins ?? 9999 });
         if (route === 'POST /api/admin/lookup') return send(200, { player: info(t) });
+        if (route === 'POST /api/admin/stats') {
+          const s = await db.getStats(t.id), on = hooks.info(t.id), fr = await db.listFriendships(t.id);
+          return send(200, { player: info(t), stats: { ...s, created: t.created || 0, online: on.online, room: on.room,
+            skins: owned(t).length, powers: invOf(t), friends: fr.filter(r => r.status === 'accepted').length } });
+        }
         if (route === 'POST /api/admin/coins') {
           const amount = Number(body.amount);
           if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 10000000) return fail(400, 'Quantidade inválida (número inteiro entre -10 000 000 e 10 000 000, diferente de 0).');

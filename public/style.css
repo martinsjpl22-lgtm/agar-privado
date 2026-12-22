@@ -289,3 +289,12 @@ small{color:rgba(11,90,115,.7)}
 .adm .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.adm .quick .btn{flex:1;min-width:70px}
 .adm .addrow .q{flex:none;width:auto;padding:0 14px;min-width:70px}
 .adm .who{margin:8px 0 0;font-size:18px;min-height:24px}.adm .err{min-height:20px;margin:6px 0 0}
+.admsel{flex:1;width:100%;height:48px;border-radius:14px;border:1.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.65);color:var(--ink);font:600 18px var(--f),sans-serif;padding:0 12px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,#0b5a73 50%),linear-gradient(135deg,#0b5a73 50%,transparent 50%);background-position:calc(100% - 22px) 21px,calc(100% - 15px) 21px;background-size:7px 7px;background-repeat:no-repeat}
+.adm .tabs{margin:0}#mbody .tabs + .addrow{margin-bottom:2px}
+.astats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.ast{background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.75);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ast .sl{font-size:12px;opacity:.7}.ast b{font-size:16px;color:var(--ink);overflow-wrap:anywhere}
+.anote{font-size:12px;opacity:.6;margin:8px 0 0}
+.mpanel:has(.adm){width:min(760px,100%)}
+@media (max-height:520px){.mpanel:has(.adm){padding:12px 18px;max-height:94vh}.mpanel:has(.adm) h2{margin:0 0 8px}.mpanel:has(.adm) .tabs .tab{height:38px}}
+@media (max-height:520px){.astats{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-top:8px}.ast{padding:4px 8px}.ast .sl{font-size:11px}.ast b{font-size:14px}.mpanel:has(.adm) .admsel{height:40px;font-size:16px}}

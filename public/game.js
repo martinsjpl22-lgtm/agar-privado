@@ -441,23 +441,56 @@ $('bSet').onclick = () => openModal('settings');
 $('bAdmin').onclick = () => openModal('admin');
 
 // Painel de administrador (só aparece para contas de administrador; o servidor volta a confirmar).
-function renderAdmin() {
-  const body = $('mbody'), name = h('input', { placeholder: 'Nome do jogador', maxlength: 15, autocomplete: 'off', 'aria-label': 'Nome do jogador' });
-  const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Moedas', 'aria-label': 'Quantidade de moedas' });
-  const who = h('p', { class: 'who' }), msg = h('p', { class: 'err', role: 'alert' });
-  const show = p => { who.textContent = p.username + ': ' + p.coins + ' moedas'; };
+const fmtDur = s => { s = +s || 0; const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60); return hh ? hh + ' h ' + mm + ' min' : mm ? mm + ' min ' + (s % 60) + ' s' : (s % 60) + ' s'; };
+const fmtDate = t => { if (!t) return '—'; const d = new Date(+t), dd = Math.floor((Date.now() - d) / 864e5);
+  return d.toLocaleDateString('pt-PT') + ' ' + d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) + (dd === 0 ? ' (hoje)' : dd === 1 ? ' (ontem)' : ' (há ' + dd + ' dias)'); };
+async function renderAdmin(tab) {
+  tab = tab || A.admTab || 'coins'; A.admTab = tab;
+  const body = $('mbody'); body.textContent = '';
+  const sel = h('select', { class: 'admsel', 'aria-label': 'Jogador' }, h('option', { value: '' }, 'A carregar jogadores…'));
+  const tabs = h('div', { class: 'tabs' }, ...[['coins', 'Moedas'], ['stats', 'Estatísticas']].map(([k, t]) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => renderAdmin(k) }, t)));
+  const pane = h('div', { class: 'adm' }), msg = h('p', { class: 'err', role: 'alert' });
+  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, h('div', { class: 'addrow' }, sel), pane, msg);
+  const r = await api('/api/admin/users'); if (A.modal !== 'admin') return;
+  if (!r.ok) { if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.'; return; }
+  sel.textContent = ''; sel.append(h('option', { value: '' }, 'Escolhe um jogador (' + r.d.users.length + ')'), ...r.d.users.map(n => h('option', { value: n }, n)));
+  if (A.admSel && r.d.users.includes(A.admSel)) sel.value = A.admSel;
   const call = async (path, data) => {
-    msg.textContent = ''; if (!name.value.trim()) { msg.textContent = 'Escreve o nome do jogador.'; return; }
-    const r = await api(path, 'POST', { username: name.value.trim(), ...data });
-    if (r.ok) { show(r.d.player); if (A.user && r.d.player.username === A.user.username) { A.user.coins = r.d.player.coins; renderProfile(); } return true; }
-    if (r.status === 401) { logout(true); return; } msg.textContent = r.d.error || 'Erro.'; who.textContent = '';
+    msg.textContent = ''; if (!sel.value) { msg.textContent = 'Escolhe um jogador.'; return null; }
+    const x = await api(path, 'POST', { username: sel.value, ...data }); if (x.ok) return x.d;
+    if (x.status === 401) logout(true); else msg.textContent = x.d.error || 'Erro.'; return null;
   };
-  const give = sign => { const n = Math.round(Math.abs(+amt.value)); if (!n) { msg.textContent = 'Escreve quantas moedas.'; return; } call('/api/admin/coins', { amount: sign * n }).then(ok => { if (ok) toast((sign > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas.'); }); };
-  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), h('div', { class: 'adm' },
-    h('div', { class: 'addrow' }, name, h('button', { class: 'btn blue', onclick: () => call('/api/admin/lookup', {}) }, 'Ver saldo')),
-    h('div', { class: 'addrow' }, amt, ...[100, 1000, 10000].map(n => h('button', { class: 'btn gray q', onclick: () => { amt.value = n; } }, String(n)))),
-    h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => give(-1) }, 'Tirar')),
-    who, msg));
+  if (tab === 'coins') {
+    const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Moedas', 'aria-label': 'Quantidade de moedas' }), who = h('p', { class: 'who' });
+    const show = p => { who.textContent = p.username + ': ' + p.coins + ' moedas'; if (A.user && p.username === A.user.username) { A.user.coins = p.coins; renderProfile(); } };
+    const look = async () => { who.textContent = ''; const d = sel.value && await call('/api/admin/lookup', {}); if (d) show(d.player); };
+    const give = async sign => { const n = Math.round(Math.abs(+amt.value)); if (!n) { msg.textContent = 'Escreve quantas moedas.'; return; }
+      const d = await call('/api/admin/coins', { amount: sign * n }); if (d) { show(d.player); toast((sign > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas a ' + d.player.username + '.'); } };
+    sel.onchange = () => { A.admSel = sel.value; look(); };
+    pane.append(h('div', { class: 'addrow' }, amt, ...[100, 1000, 10000].map(n => h('button', { class: 'btn gray q', onclick: () => { amt.value = n; } }, String(n)))),
+      h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => give(-1) }, 'Tirar')), who);
+    look();
+  } else {
+    const grid = h('div', { class: 'astats' });
+    const load = async () => {
+      grid.textContent = ''; if (!sel.value) return;
+      const d = await call('/api/admin/stats', {}); if (!d || A.modal !== 'admin') return; const s = d.stats;
+      const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
+      const items = [
+        ['Estado', s.online ? (s.room ? 'Online · sala ' + (s.room === 'GERAL' ? 'Geral' : s.room) : 'Online · no menu') : 'Offline'],
+        ['Moedas', d.player.coins], ['Partidas', s.games], ['Mortes', s.deaths],
+        ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
+        ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0],
+        ['Skins', s.skins], ['Amigos', s.friends],
+        ['Poderes', pw.length ? pw.map(([k, n]) => pe(k) + ' ' + n).join('  ') : 'Nenhum'],
+        ['Última vez', fmtDate(s.last_seen)], ['Conta criada', fmtDate(s.created)],
+      ];
+      grid.append(...items.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v)))));
+    };
+    sel.onchange = () => { A.admSel = sel.value; load(); };
+    pane.append(grid, h('p', { class: 'anote' }, 'Partidas, mortes, tempo, comidas e pontos contam a partir de 22/12/2026.'));
+    if (!A.powers) api('/api/skins').then(x => { if (x.ok) { A.skins = x.d.skins; A.powers = x.d.powers; } load(); }); else load();
+  }
 }
 
 // ---------- Extra: entrar com código, salas públicas, criar sala ----------
@@ -606,8 +639,21 @@ $('bEject').addEventListener('touchstart', ejStart, { passive: false });
 $('bEject').addEventListener('mousedown', ejStart); addEventListener('mouseup', ejStop); addEventListener('blur', ejStop);
 setInterval(() => { if (S.inRoom && S.alive && !menuOpen()) send({ t: 'm', x: cam.x + (mouse.x - vw / 2) / cam.s, y: cam.y + (mouse.y - vh / 2) / cam.s }); }, 40);
 function sendView() { send({ t: 'v', w: vw, h: vh }); }
-function resize() { dpr = Math.min(devicePixelRatio || 1, matchMedia("(pointer:coarse)").matches ? 2 : 1.25); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; sendView(); }
-addEventListener('resize', resize); resize();
+// Tamanho do canvas. No iPhone, ao rodar, o evento 'resize' chega muitas vezes antes de as medidas mudarem;
+// por isso mede-se o próprio canvas (tamanho real no ecrã), repete-se a medição pouco depois de rodar
+// e cada imagem confirma que o canvas ainda tem o tamanho certo (senão a imagem fica esticada e desfocada).
+function resize() {
+  const r = cv.getBoundingClientRect(), w = Math.round(r.width) || innerWidth, hh = Math.round(r.height) || innerHeight;
+  const d = Math.min(devicePixelRatio || 1, matchMedia("(pointer:coarse)").matches ? 2 : 1.25);
+  if (w === vw && hh === vh && d === dpr && cv.width === Math.round(w * d)) return;
+  dpr = d; vw = w; vh = hh; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); sendView();
+}
+let resizeT = [];
+function resizeSoon() { resize(); for (const t of resizeT) clearTimeout(t); resizeT = [60, 200, 450, 900].map(ms => setTimeout(resize, ms)); }
+addEventListener('resize', resizeSoon); addEventListener('orientationchange', resizeSoon);
+if (window.visualViewport) visualViewport.addEventListener('resize', resizeSoon);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', resizeSoon);
+resize();
 
 // ---------- desenho ----------
 const col = (hue, l) => 'hsl(' + hue + ',90%,' + l + '%)';
@@ -664,6 +710,7 @@ function frame(now) {
   { const pl = S.inRoom && !menuOpen(); if (pl !== wasPlaying) { wasPlaying = pl; document.body.classList.toggle('playing', pl); if (pl) lockLandscape(); } }
 lockLandscape();
 
+  if (cv.clientWidth !== vw || cv.clientHeight !== vh || cv.width !== Math.round(vw * dpr)) resize(); // rodou e o tamanho mudou
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, '#dff8ff'); bg.addColorStop(1, '#a4e4f1'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
   ctx.fillStyle = 'rgba(255,255,255,.15)'; // raios de luz vindos da superfície
