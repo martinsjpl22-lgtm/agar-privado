@@ -13,7 +13,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Bots escalados com a área da arena (×2,3 desde 7000²): defeito 18, máximo 115.
 const MAX_BOTS = 115;
 // Bots do administrador ("servos"): jogam com as mesmas regras dos outros (comem comida e bolhas, podem ser comidos),
-// mas nunca comem o dono nem uns aos outros, e obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
+// mas nunca comem o dono nem uns aos outros, e obedecem ao dono. feed: giram onde estão a soltar massa até ficarem vazios e saem;
 // track: vão ter com o dono e dividem-se para dentro dele (se o dono for pequeno, primeiro dão-lhe comida); shooter: alimentam um vírus para o disparar contra quem está perto;
 // farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
 // Nascem em sítios aleatórios de toda a arena e há sempre 40: quando um morre ou sai, entra outro.
@@ -30,7 +30,7 @@ class Room {
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
-    this.viruses = []; this.ejects = []; this.all = [];
+    this.viruses = []; this.ejects = []; this.all = []; this.vTarget = CFG.VIRUSES; // número de vírus, sempre igual
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
     this.fill(); this.setBots(this.botTarget, true);
   }
@@ -231,7 +231,8 @@ class Room {
           if (v.m >= CFG.V_MAX) {
             v.m = CFG.V_MASS; let d = Math.hypot(e.bx, e.by) || 1; let ux = e.bx / d, uy = e.by / d;
             if (!e.bx && !e.by) { const a = Math.random() * 6.28; ux = Math.cos(a); uy = Math.sin(a); }
-            this.addVirus(v.x, v.y, ux * CFG.V_SHOOT, uy * CFG.V_SHOOT);
+            // para o número de vírus não mudar: se já há os vírus todos, é o próprio vírus alimentado que é disparado
+            if (this.viruses.length < this.vTarget) this.addVirus(v.x, v.y, ux * CFG.V_SHOOT, uy * CFG.V_SHOOT); else { v.bx = ux * CFG.V_SHOOT; v.by = uy * CFG.V_SHOOT; }
           }
           break;
         }
@@ -339,7 +340,7 @@ class Room {
     }
     // reposição
     for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
-    if (this.viruses.length < CFG.VIRUSES && this.tickN % 50 === 0) this.addVirus();
+    while (this.viruses.length < this.vTarget) this.addVirus(); // explodiu um → aparece logo outro
   }
   // ---------- bots do administrador ----------
   minionsOf(id) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === id && !p.gone) n++; return n; }
@@ -396,8 +397,7 @@ class Room {
     p.hold = false;
     if (p.mode === 'feed') {
       if (L.m < CFG.MIN_EJECT) { p.gone = true; return; } // ficou sem comida: sai da sala
-      if (!oc) { this.seekFood(p, L); return; }
-      if (Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 320) { aim(oc.x, oc.y); return; }
+      // gira e solta comida onde está (não precisa de ir ter com o dono)
       p.hold = true; p.ang = (p.ang || 0) + 0.8; aim(L.x + Math.cos(p.ang) * 300, L.y + Math.sin(p.ang) * 300); if (now >= (p.nextEj || 0)) { p.nextEj = now + 250; this.eject(p, now); } return;
     }
     if (p.mode === 'track') {

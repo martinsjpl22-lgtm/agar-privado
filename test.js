@@ -4,7 +4,7 @@ const assert = require('assert');
 const { Room, CFG } = require('./engine');
 const rad = m => 10 * Math.sqrt(m);
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('  ✔', n); };
-const mk = (bots = 0) => { const r = new Room('T', { bots }); r.fill(); r.pCount = 0; r.grid.clear(); r.viruses = []; return r; };
+const mk = (bots = 0) => { const r = new Room('T', { bots }); r.fill(); r.pCount = 0; r.grid.clear(); r.viruses = []; r.vTarget = 0; return r; };
 const human = (r, name) => r.addHuman(() => true, name);
 const place = (p, x, y, m) => { p.cells.length = 1; Object.assign(p.cells[0], { x, y, m, bx: 0, by: 0, merge: 0 }); p.tx = x; p.ty = y; p.cx = x; p.cy = y; };
 const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
@@ -82,7 +82,13 @@ t('ejetar massa (W): perde 16, cria bola de 12 e fica a mover-se', () => {
 t('alimentar vírus 7x cria novo vírus', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 100, 100, 20); r.addVirus(3000, 3000);
   for (let i = 0; i < 7; i++) r.ejects.push({ id: 700 + i, x: 3000, y: 2900, m: 12, bx: 0, by: 400, hue: 1, born: 0, o: 99, dead: false });
-  tick(r, 2); assert.strictEqual(r.viruses.length, 2, 'novo vírus'); 
+  r.vTarget = 2; tick(r, 2); assert.strictEqual(r.viruses.length, 2, 'novo vírus (havia menos do que o número fixo)');
+});
+t('número de vírus fixo: explode um → aparece outro; alimentado no máximo → o próprio vírus é disparado', () => {
+  const r = mk(); r.vTarget = 3; tick(r); assert.strictEqual(r.viruses.length, 3);
+  const a = human(r, 'A'); const v = r.viruses[0]; place(a, v.x, v.y, 400); tick(r); assert.strictEqual(r.viruses.length, 3, 'reposto logo'); assert(!r.viruses.includes(v));
+  const w = r.viruses[0]; for (let i = 0; i < 7; i++) r.ejects.push({ id: 900 + i, x: w.x, y: w.y - 100, m: 12, bx: 0, by: 400, hue: 1, born: 0, o: 99, dead: false });
+  tick(r, 2); assert.strictEqual(r.viruses.length, 3, 'continua igual'); assert(r.viruses.includes(w) && (w.bx || w.by), 'o vírus alimentado foi disparado');
 });
 t('vírus explode célula grande em várias', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 400); r.addVirus(3000, 3000); tick(r);
@@ -142,11 +148,11 @@ t('servos comem comida e podem ser comidos por outros', () => {
   const before = m.cells[0].m; runFake(r, 100); assert(m.cells.reduce((s, c) => s + c.m, 0) > before + 2, 'comeu comida');
   place(b, m.cells[0].x + 50, m.cells[0].y, 600); runFake(r, 3); assert(!r.players.has(m.id), 'foi comido por B');
 });
-t('servos feed: giram a soltar massa até ficarem sem e saem; a comida não é deles', () => {
+t('servos feed: giram onde estão a soltar massa até ficarem sem e saem', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 1000); r.setMinions(a, true, 'feed'); const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
-  for (const m of mins(r, a)) place(m, 5000 + 450, 5000, 200);
+  for (const m of mins(r, a)) place(m, 9000, 9000, 200);
   const m0 = mins(r, a)[0], dirs = new Set(), m0start = 200; let ej = 0; const oe = r.eject.bind(r); r.eject = (p, now) => { if (p === m0) { ej++; dirs.add(Math.round(Math.atan2(p.ty - p.cells[0].y, p.tx - p.cells[0].x) * 2)); } return oe(p, now); };
-  runFake(r, 25); assert(ej >= 3 && dirs.size >= 3, 'deve girar a soltar massa'); assert(m0.cells[0].m < m0start - 30 && m0.hold);
+  runFake(r, 25); assert(ej >= 3 && dirs.size >= 3, 'deve girar a soltar massa'); assert(m0.cells[0].m < m0start - 30 && m0.hold); assert(Math.hypot(m0.cells[0].x - 9000, m0.cells[0].y - 9000) < 30, 'fica onde está, longe do dono');
   runFake(r, 300); assert.strictEqual(mins(r, a).length, 40); assert(!r.players.has(m0.id), 'o primeiro ficou vazio e saiu (foi substituído)');
 });
 t('servos farm: atiram-se ao vírus e explodem', () => {
