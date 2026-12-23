@@ -34,7 +34,7 @@ Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `acc
 | Íman de plâncton | 250 | 30 s | Alcance de plâncton ×2,2, 8 s |
 | Concha do cardume | 600 | 60 s | 100 peixinhos na hora (preço e recarga são palpites) |
 
-- **Arena**: 10 600 × 10 600 (`CFG.W/H` em `engine.js`), para que a célula no máximo (22 500 de massa, raio 1500) ocupe 1/16 da área. Comida (3200) e vírus (41) escalados com a área (antes 7000², 1400 e 18).
+- **Arena**: 10 600 × 10 600 (`CFG.W/H` em `engine.js`), para que a célula no máximo (22 500 de massa, raio 1500) ocupe 1/16 da área. Comida (3200) e vírus (41) escalados com a área (antes 7000², 1400 e 18). Bots também ×2,3: Sala Geral 23 (`DEFAULT_BOTS`, antes 10), salas novas 23 no Extra (18 por defeito no servidor), máximo 115 (`MAX_BOTS`, antes 50).
 - **Interface**: botão ⚡ abre grelha só com ícones e quantidades (fecha em 5 s ou ao tocar fora; teclas 1–5 no PC). Pausa: caixa pequena por baixo do botão de pausa com Continuar/Sair da sala (fecha em 5 s ou ao tocar fora). Botões Dividir e Bolha com ícones, cinzentos quando indisponíveis; manter a bolha premida solta continuamente. Bolhas e espinhos disparados vão mais longe (`EJ_SPEED` 1200, `V_SHOOT` 1400). Classificação top 5, fecha sozinha. Avisos pequenos e discretos. HUD só com ícones e números. Ao morrer: tempo vivo, pessoas comidas, pontos.
 - **Mobile**: o canvas confirma o tamanho em cada imagem e volta a medir-se depois de rodar (o iPhone dava imagem esticada/desfocada). A app inteira só em horizontal (aviso "Roda o telemóvel" na vertical). Ícone de ecrã principal do iPhone (peixe-palhaço).
 

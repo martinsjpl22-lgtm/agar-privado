@@ -10,7 +10,7 @@ Jogo multiplayer privado do fundo do mar: tu és uma criatura marinha que cresce
 ## Variáveis de ambiente
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
 - `SESSION_SECRET`: texto aleatório longo que assina as sessões. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
-- `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 10).
+- `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23).
 
 ## Render
 Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`

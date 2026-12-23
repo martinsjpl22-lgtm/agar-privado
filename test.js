@@ -110,14 +110,14 @@ t('respawn após morrer', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 100); place(b, 1005, 1000, 50); tick(r); assert(!b.alive);
   r.spawn(b); assert(b.alive && b.cells.length === 1);
 });
-t('configurar bots 0..50 e reiniciar', () => {
-  const r = mk(); human(r, 'A'); r.setBots(50); assert.strictEqual([...r.players.values()].filter(p => p.bot).length, 50);
-  r.setBots(0); assert.strictEqual(r.players.size, 1); r.setBots(999); assert.strictEqual(r.botTarget, 50); r.setBots(5); r.restart();
+t('configurar bots 0..115 e reiniciar', () => {
+  const r = mk(); human(r, 'A'); r.setBots(115); assert.strictEqual([...r.players.values()].filter(p => p.bot).length, 115);
+  r.setBots(0); assert.strictEqual(r.players.size, 1); r.setBots(999); assert.strictEqual(r.botTarget, 115); r.setBots(5); r.restart();
   assert(r.pCount > 1300 && r.viruses.length === CFG.VIRUSES);
 });
 
-console.log('Simulação com 50 bots + 10 humanos (60 s de jogo):');
-const r = new Room('S', { bots: 50 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
+console.log('Simulação com 115 bots + 10 humanos (60 s de jogo):');
+const r = new Room('S', { bots: 115 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
 hs.forEach((h, i) => { h.w = 1920; h.h = 1080; });
 const realNow = Date.now; let fake = realNow(); Date.now = () => fake;
 let max = 0, sum = 0, bytes = 0, N = 1500; const t0 = process.hrtime.bigint();
@@ -128,7 +128,7 @@ for (let i = 0; i < N; i++) {
 }
 const alive = [...r.players.values()].filter(p => p.alive && p.bot); const masses = alive.map(p => p.cells.reduce((s, c) => s + c.m, 0)).sort((a, b) => b - a);
 console.log(`  tick médio ${(sum / N).toFixed(2)} ms, máx ${max.toFixed(1)} ms (orçamento 40 ms); tráfego ~${(bytes / (N / 25) / 10 / 1024).toFixed(1)} KB/s por cliente`);
-console.log(`  bots vivos ${alive.length}/50, maior massa ${masses[0] | 0}, mediana ${masses[masses.length >> 1] | 0}, pellets ${r.pCount}, vírus ${r.viruses.length}`);
+console.log(`  bots vivos ${alive.length}/115, maior massa ${masses[0] | 0}, mediana ${masses[masses.length >> 1] | 0}, pellets ${r.pCount}, vírus ${r.viruses.length}`);
 Date.now = realNow; assert(sum / N < 20, 'tick demasiado lento'); assert(masses[0] > 60, 'bots devem crescer'); ok++;
 
 console.log('Rede (WebSocket real):');

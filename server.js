@@ -12,7 +12,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 const SKIN_IDS = SKINS.map(s => s.id);
 
 const rooms = new Map();
-rooms.set('GERAL', new Room('GERAL', { isDefault: true, skins: SKIN_IDS, bots: process.env.DEFAULT_BOTS === undefined ? 10 : +process.env.DEFAULT_BOTS }));
+rooms.set('GERAL', new Room('GERAL', { isDefault: true, skins: SKIN_IDS, bots: process.env.DEFAULT_BOTS === undefined ? 23 : +process.env.DEFAULT_BOTS }));
 const genCode = () => { let c; do { c = String((Math.random() * 10000) | 0).padStart(4, '0'); } while (rooms.has(c)); return c; }; // código de 4 dígitos
 
 // ---------- contas e presença (quem está online) ----------

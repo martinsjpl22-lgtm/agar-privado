@@ -10,6 +10,8 @@ const GS = 200;
 const rad = m => 10 * Math.sqrt(m);
 const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// Bots escalados com a área da arena (×2,3 desde 7000²): defeito 18, máximo 115.
+const MAX_BOTS = 115;
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
 const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
@@ -20,7 +22,7 @@ const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slic
 class Room {
   constructor(code, o = {}) {
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
-    this.botTarget = clamp(Math.floor(o.bots == null ? 8 : o.bots), 0, 50);
+    this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = [];
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
@@ -75,7 +77,7 @@ class Room {
     if (this.humans() === 0) this.emptySince = Date.now();
   }
   setBots(n, silent) {
-    this.botTarget = clamp(Math.floor(+n || 0), 0, 50);
+    this.botTarget = clamp(Math.floor(+n || 0), 0, MAX_BOTS);
     let bots = [...this.players.values()].filter(p => p.bot);
     while (bots.length < this.botTarget) {
       const sk = this.skins.length && Math.random() < 0.6 ? this.skins[(Math.random() * this.skins.length) | 0] : '';

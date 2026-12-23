@@ -508,7 +508,7 @@ function renderExtra() {
   const enter = () => { if (!/^\d{4}$/.test(code.value)) { msg.textContent = 'O c\u00f3digo tem 4 d\u00edgitos.'; return; } msg.textContent = ''; joinRoom(false, code.value); };
   code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
   const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (store.get('agar_lvl') || 'normal') }, t)));
-  const bots = h('input', { type: 'range', min: 0, max: 50, value: 10 }), bv = h('b', null, '10'); bots.oninput = () => (bv.textContent = bots.value);
+  const bots = h('input', { type: 'range', min: 0, max: 115, value: 23 }), bv = h('b', null, '23'); bots.oninput = () => (bv.textContent = bots.value);
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
