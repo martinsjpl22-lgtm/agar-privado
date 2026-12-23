@@ -116,8 +116,8 @@ const mins = (r, o) => [...r.players.values()].filter(p => p.minion && p.owner =
 t('servos: ligar 40, não contam como bots nem na classificação, desligar', () => {
   const r = mk(5); const a = human(r, 'A'); place(a, 5000, 5000, 500);
   const st = r.setMinions(a, true, 'track'); assert.deepStrictEqual(st, { on: true, mode: 'track', n: 40 }); assert.strictEqual(mins(r, a).length, 40);
-  assert(mins(r, a).every(m => m.cells[0].m === 200 && m.hue === a.hue)); r.setBots(5); assert.strictEqual([...r.players.values()].filter(p => p.bot && !p.minion).length, 5);
-  r.dropMinion(mins(r, a)[0], true); assert.deepStrictEqual(r.setMinions(a, null, 'farm'), { on: true, mode: 'farm', n: 39 }); assert(mins(r, a).every(m => m.mode === 'farm'));
+  assert(mins(r, a).every(m => m.cells[0].m === 100 && m.hue === a.hue)); r.setBots(5); assert.strictEqual([...r.players.values()].filter(p => p.bot && !p.minion).length, 5);
+  r.dropMinion(mins(r, a)[0], true); assert.deepStrictEqual(r.setMinions(a, null, 'farm'), { on: true, mode: 'farm', n: 39 }); r.dropMinion(mins(r, a)[0]); assert.strictEqual(mins(r, a).length, 39, 'renova: saiu 1, entrou 1'); assert(mins(r, a).every(m => m.mode === 'farm'));
   r.setMinions(a, true, 'farm'); assert.strictEqual(mins(r, a).length, 40);
   runFake(r, 25); assert(!r.lbMsg.lb.some(x => x[1] === 'Bot'));
   assert.deepStrictEqual(r.setMinions(a, false), { on: false, mode: 'farm', n: 0 }); assert.strictEqual(mins(r, a).length, 0);
@@ -125,26 +125,33 @@ t('servos: ligar 40, não contam como bots nem na classificação, desligar', ()
 t('servos track: vão ter com o dono e entram nele (mesmo sendo maiores)', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 40); r.setMinions(a, true, 'track');
   for (const m of mins(r, a)) place(m, 5000 + 300 + Math.random() * 300, 5000 + Math.random() * 300, 200);
-  runFake(r, 150); assert.strictEqual(mins(r, a).length, 0); assert(a.alive && a.cells.reduce((s, c) => s + c.m, 0) > 40 * 200 * 0.9);
+  const ids0 = new Set(mins(r, a).map(m => m.id)); runFake(r, 150);
+  assert.strictEqual(mins(r, a).length, 40, 'há sempre 40'); assert(mins(r, a).filter(m => ids0.has(m.id)).length <= 2, 'os primeiros entraram no dono'); assert(a.cells.reduce((s, c) => s + c.m, 0) > 40 + 38 * 200 * 0.9);
 });
 t('servos feed: giram a soltar massa até ficarem sem e saem; a comida não é deles', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 1000); r.setMinions(a, true, 'feed'); const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
   for (const m of mins(r, a)) place(m, 5000 + 450, 5000, 200);
   const m0 = mins(r, a)[0], dirs = new Set(), m0start = 200; let ej = 0; const oe = r.eject.bind(r); r.eject = (p, now) => { if (p === m0) { ej++; dirs.add(Math.round(Math.atan2(p.ty - p.cells[0].y, p.tx - p.cells[0].x) * 2)); } return oe(p, now); };
   runFake(r, 25); assert(ej >= 3 && dirs.size >= 3, 'deve girar a soltar massa'); assert(m0.cells[0].m < m0start - 30 && m0.hold);
-  runFake(r, 300); assert.strictEqual(mins(r, a).length, 0); assert(msgs.some(m => m.t === 'minions' && m.on === false));
+  runFake(r, 300); assert.strictEqual(mins(r, a).length, 40); assert(!r.players.has(m0.id), 'o primeiro ficou vazio e saiu (foi substituído)');
 });
 t('servos farm: atiram-se ao vírus e explodem', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 2000, 2000, 300); r.setMinions(a, true, 'farm');
-  const ms = mins(r, a).slice(1); for (const m of ms) r.dropMinion(m, true); const m = mins(r, a)[0]; place(m, 5000, 5000, 200); r.addVirus(5400, 5000); const v0 = r.viruses[0];
-  runFake(r, 60); assert(m.cells.length >= 4, 'explodiu em pedaços'); assert(!r.viruses.includes(v0), 'o vírus foi usado');
+  const ms = mins(r, a).slice(1); for (const m of ms) r.dropMinion(m, true); a.minionsOn = false; const m = mins(r, a)[0]; place(m, 5000, 5000, 100); r.addVirus(5400, 5000); const v0 = r.viruses[0];
+  runFake(r, 60); assert(m.cells.length >= 3, 'explodiu em pedaços (mesmo com 100 de massa)'); assert(!r.viruses.includes(v0), 'o vírus foi usado');
 });
 t('servos shooter: alimentam o vírus e disparam-no contra quem está ao lado', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 4000, 5000, 300); const b = human(r, 'B'); r.addVirus(5000, 5000); place(b, 5000, 5000 + 100 + rad(2000) + 120, 2000);
-  r.setMinions(a, true, 'shooter'); for (const [i, m] of mins(r, a).entries()) place(m, 4600 + (i % 5) * 20, 4500 + (i / 5 | 0) * 20, 200);
+  r.setMinions(a, true, 'shooter'); for (const [i, m] of mins(r, a).entries()) place(m, 4600 + (i % 5) * 20, 4500 + (i / 5 | 0) * 20, 100);
   const b0 = b.cells.length; let popped = false; const real = Date.now; let f = real(); Date.now = () => f;
   try { for (let i = 0; i < 400 && !popped; i++) { f += 40; b.tx = b.cells[0].x; b.ty = b.cells[0].y; r.step(0.04); if (b.cells.length > b0) popped = true; } } finally { Date.now = real; }
   assert(popped, 'B deve ter explodido com o vírus disparado');
+});
+t('servos nascem dentro do ecrã do dono', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 100); a.w = 1920; a.h = 1080; r.setMinions(a, true, 'track');
+  const sc = Math.pow(64 / rad(100), 0.4), hw = 960 / sc, hh = 540 / sc;
+  assert(mins(r, a).every(m => Math.abs(m.cells[0].x - 5000) <= hw && Math.abs(m.cells[0].y - 5000) <= hh));
+  const xs = mins(r, a).map(m => m.cells[0].x); assert(Math.max(...xs) - Math.min(...xs) > hw, 'espalhados');
 });
 t('servos: saem quando o dono sai da sala; reiniciar limpa-os', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); r.setMinions(a, true); r.setMinions(b, true); assert.strictEqual(r.players.size, 82);

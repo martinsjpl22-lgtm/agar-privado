@@ -15,7 +15,8 @@ const MAX_BOTS = 115;
 // Bots do administrador ("servos"): obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
 // track: vão ter com o dono e entram nele; shooter: alimentam um vírus para o disparar contra quem está perto;
 // farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
-const MINION = { N: 40, MASS: 200, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
+// Nascem em sítios aleatórios do ecrã do dono e há sempre 40: quando um morre ou sai, entra outro.
+const MINION = { N: 40, MASS: 100, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
 const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
@@ -247,7 +248,7 @@ class Room {
       if (v.bx || v.by) { v.x = clamp(v.x + v.bx * dt, 100, W - 100); v.y = clamp(v.y + v.by * dt, 100, H - 100); v.bx *= f; v.by *= f; if (Math.abs(v.bx) + Math.abs(v.by) < 8) v.bx = v.by = 0; }
       const vr = rad(v.m);
       for (const c of all) {
-        if (c.dead || c.m <= v.m * 1.33) continue;
+        if (c.dead || (c.m <= v.m * 1.33 && !(c.p.minion && c.p.mode === 'farm' && c.m >= MINION.MASS * 0.8))) continue;
         const lim = rad(c.m) - vr * 0.4, dx = c.x - v.x, dy = c.y - v.y;
         if (lim > 0 && dx * dx + dy * dy < lim * lim) { this.pop(c, v, now); v.dead = true; break; }
       }
@@ -353,23 +354,28 @@ class Room {
     if (MINION.MODES.includes(mode)) o.minionMode = mode;
     const md = o.minionMode || 'feed';
     if (on === null) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === o.id && !p.gone) { p.mode = md; p.hold = false; n++; } return { on: n > 0, mode: md, n }; } // só muda o modo
-    if (!on) { for (const p of [...this.players.values()]) if (p.minion && p.owner === o.id) this.dropMinion(p, true); return { on: false, mode: md, n: 0 }; }
+    if (!on) { o.minionsOn = false; for (const p of [...this.players.values()]) if (p.minion && p.owner === o.id) this.dropMinion(p, true); return { on: false, mode: md, n: 0 }; }
+    o.minionsOn = true;
     let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === o.id && !p.gone) { p.mode = md; p.hold = false; n++; }
-    let cx = o.cx, cy = o.cy; if (o.alive && o.cells.length) { let L = o.cells[0]; for (const c of o.cells) if (c.m > L.m) L = c; cx = L.x; cy = L.y; }
-    for (; n < MINION.N; n++) {
-      const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = md; p.ang = Math.random() * 6.28;
-      const a = Math.random() * 6.28, d = 500 + Math.random() * 900, x = clamp(cx + Math.cos(a) * d, 200, CFG.W - 200), y = clamp(cy + Math.sin(a) * d, 200, CFG.H - 200);
-      p.cells = []; const c = this.newCell(p, x, y, MINION.MASS); p.alive = true; p.tx = x; p.ty = y; p.cx = x; p.cy = y; p.peak = MINION.MASS; p.born = Date.now(); this.all.push(c);
-      this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] });
-    }
+    for (; n < MINION.N; n++) this.spawnMinion(o);
     return { on: true, mode: md, n };
+  }
+  // Um servo novo num sítio aleatório do ecrã do dono.
+  spawnMinion(o) {
+    const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = o.minionMode || 'feed'; p.ang = Math.random() * 6.28;
+    let cx = o.cx, cy = o.cy, sumR = 0;
+    if (o.alive && o.cells.length) { let sx = 0, sy = 0; for (const c of o.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } cx = sx / o.cells.length; cy = sy / o.cells.length; }
+    const sc = Math.pow(Math.min(64 / Math.max(sumR, 1), 1), 0.4) * Math.max(o.w / 1920, o.h / 1080), hw = o.w / 2 / sc * 0.92, hh = o.h / 2 / sc * 0.92;
+    const x = clamp(cx + (Math.random() * 2 - 1) * hw, 100, CFG.W - 100), y = clamp(cy + (Math.random() * 2 - 1) * hh, 100, CFG.H - 100);
+    p.cells = []; const c = this.newCell(p, x, y, MINION.MASS); p.alive = true; p.tx = x; p.ty = y; p.cx = x; p.cy = y; p.peak = MINION.MASS; p.born = Date.now(); this.all.push(c);
+    this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); return p;
   }
   dropMinion(p, quiet) {
     if (!this.players.has(p.id)) return;
     for (const c of p.cells) c.dead = true; p.cells = []; p.alive = false;
     this.players.delete(p.id); this.bc({ t: 'rm', id: p.id });
     const o = this.players.get(p.owner);
-    if (!quiet && o && !this.minionsOf(o.id)) this.ctl(o, { t: 'minions', on: false, mode: o.minionMode || 'feed', n: 0 });
+    if (!quiet && o && o.minionsOn && this.minionsOf(o.id) < MINION.N) this.spawnMinion(o); // morreu/saiu um → entra outro
   }
   // Plano do modo "shooter" (um por dono, recalculado de 300 em 300 ms): o vírus com alguém grande mesmo ao lado.
   shootPlan(o, x, y, now) {
@@ -398,7 +404,7 @@ class Room {
     }
     if (p.mode === 'track') { if (oc) aim(oc.x, oc.y); else p.hold = true; return; }
     if (p.mode === 'farm') {
-      if (L.m > CFG.V_MASS * 1.33) {
+      if (L.m >= MINION.MASS * 0.8) {
         let nv = null, nd = 1e9; for (const v of this.viruses) { const d = Math.hypot(v.x - L.x, v.y - L.y); if (d < nd) { nd = d; nv = v; } }
         if (nv) { aim(nv.x, nv.y); return; }
       }

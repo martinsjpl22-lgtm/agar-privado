@@ -310,7 +310,7 @@ function onMsg(m) {
     case 'ev': onEvent(m); break;
     case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
-    case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); if (!m.on && m.mode === 'feed' && !$('mnBox').classList.contains('hidden')) toast('Os bots deram toda a comida e saíram.'); break;
+    case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); break;
     case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + d + ' moedas!'); } break;
   }
 }
