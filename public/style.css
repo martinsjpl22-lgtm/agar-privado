@@ -7,7 +7,7 @@ button{font-family:inherit}
 
 /* ---------- HUD de jogo ---------- */
 #hud div,#hud h3,#hud span{pointer-events:none}
-#hud button,#hud input{pointer-events:auto}
+#hud button,#hud input,#hud select,#hud label,#mnBox,#mnBox *{pointer-events:auto}
 .sq{width:56px;height:56px;border:0;border-radius:10px;background:rgba(0,0,0,.14);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .sq:hover{background:rgba(0,0,0,.2)}
 .sq svg{width:30px;height:30px;fill:#8d98a1}
@@ -312,6 +312,6 @@ small{color:rgba(11,90,115,.7)}
 .mninfo.on{background:#0b5a73;color:#fff}
 .mnlist{list-style:none;margin:8px 2px 2px;padding:0;font-size:12.5px;line-height:1.35;display:flex;flex-direction:column;gap:4px}
 .mnlist li{padding:3px 6px;border-radius:8px}.mnlist li.sel{background:rgba(255,255,255,.8)}
-/* no telemóvel: por cima do botão Dividir (centro a 136px da direita), painel à esquerda */
-@media (pointer:coarse){#mnBtn{bottom:102px;right:110px;width:52px;height:52px}#mnBox{right:176px;bottom:90px}}
+/* no telemóvel: por cima do botão Bolha/feed (centro a 50px da direita), painel à esquerda do botão */
+@media (pointer:coarse){#mnBtn{bottom:102px;right:24px;width:52px;height:52px}#mnBox{right:86px;bottom:98px}}
 

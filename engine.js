@@ -16,7 +16,7 @@ const MAX_BOTS = 115;
 // mas nunca comem o dono nem uns aos outros, e obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
 // track: vão ter com o dono e dividem-se para dentro dele (se o dono for pequeno, primeiro dão-lhe comida); shooter: alimentam um vírus para o disparar contra quem está perto;
 // farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
-// Nascem em sítios aleatórios do ecrã do dono e há sempre 40: quando um morre ou sai, entra outro.
+// Nascem em sítios aleatórios de toda a arena e há sempre 40: quando um morre ou sai, entra outro.
 const MINION = { N: 40, MASS: 100, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
@@ -354,14 +354,10 @@ class Room {
     for (; n < MINION.N; n++) this.spawnMinion(o);
     return { on: true, mode: md, n };
   }
-  // Um servo novo num sítio aleatório do ecrã do dono.
+  // Um servo novo num sítio aleatório da arena (como os outros jogadores: longe de células grandes).
   spawnMinion(o) {
     const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = o.minionMode || 'feed'; p.ang = Math.random() * 6.28;
-    let cx = o.cx, cy = o.cy, sumR = 0;
-    if (o.alive && o.cells.length) { let sx = 0, sy = 0; for (const c of o.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } cx = sx / o.cells.length; cy = sy / o.cells.length; }
-    const sc = Math.pow(Math.min(64 / Math.max(sumR, 1), 1), 0.4) * Math.max(o.w / 1920, o.h / 1080), hw = o.w / 2 / sc * 0.92, hh = o.h / 2 / sc * 0.92;
-    const x = clamp(cx + (Math.random() * 2 - 1) * hw, 100, CFG.W - 100), y = clamp(cy + (Math.random() * 2 - 1) * hh, 100, CFG.H - 100);
-    p.cells = []; const c = this.newCell(p, x, y, MINION.MASS); p.alive = true; p.tx = x; p.ty = y; p.cx = x; p.cy = y; p.peak = MINION.MASS; p.born = Date.now(); this.all.push(c);
+    this.spawn(p); p.cells[0].m = MINION.MASS; p.peak = MINION.MASS;
     this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); return p;
   }
   dropMinion(p, quiet) {

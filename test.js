@@ -161,11 +161,11 @@ t('servos shooter: alimentam o vírus e disparam-no contra quem está ao lado', 
   try { for (let i = 0; i < 400 && !popped; i++) { f += 40; b.tx = b.cells[0].x; b.ty = b.cells[0].y; r.step(0.04); if (b.cells.length > b0) popped = true; } } finally { Date.now = real; }
   assert(popped, 'B deve ter explodido com o vírus disparado');
 });
-t('servos nascem dentro do ecrã do dono', () => {
-  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 100); a.w = 1920; a.h = 1080; r.setMinions(a, true, 'track');
-  const sc = Math.pow(64 / rad(100), 0.4), hw = 960 / sc, hh = 540 / sc;
-  assert(mins(r, a).every(m => Math.abs(m.cells[0].x - 5000) <= hw && Math.abs(m.cells[0].y - 5000) <= hh));
-  const xs = mins(r, a).map(m => m.cells[0].x); assert(Math.max(...xs) - Math.min(...xs) > hw, 'espalhados');
+t('servos nascem espalhados por toda a arena', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 100); r.setMinions(a, true, 'track');
+  const xs = mins(r, a).map(m => m.cells[0].x), ys = mins(r, a).map(m => m.cells[0].y);
+  assert(Math.max(...xs) - Math.min(...xs) > CFG.W * 0.5 && Math.max(...ys) - Math.min(...ys) > CFG.H * 0.5, 'espalhados pela arena');
+  assert(mins(r, a).every(m => m.cells[0].m === 100));
 });
 t('servos: saem quando o dono sai da sala; reiniciar limpa-os', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); r.setMinions(a, true); r.setMinions(b, true); assert.strictEqual(r.players.size, 82);
