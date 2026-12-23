@@ -222,17 +222,21 @@ const pbarShow = on => { $('pbar').classList.toggle('hidden', !on); clearTimeout
 $('pwBtn').onclick = () => pbarShow($('pbar').classList.contains('hidden'));
 $('pbar').addEventListener('pointerdown', () => pbarShow(true));
 // ---------- bots do administrador (40 bots que obedecem ao dono) ----------
-var MN_MODES = [['feed', '🍽️', 'Feed', 'Giram a soltar comida e saem'], ['track', '🧲', 'Track', 'Vêm ter contigo e entram'], ['shooter', '🎯', 'Shooter', 'Disparam o espinho em quem está perto'], ['farm', '💥', 'Farm', 'Explodem nos espinhos']];
+var MN_MODES = [['feed', '🍽️', 'Feed', 'Giram a soltar comida até ficarem vazios'], ['track', '🧲', 'Track', 'Vêm ter contigo e dividem-se para dentro de ti'], ['shooter', '🎯', 'Shooter', 'Disparam o espinho em quem está perto'], ['farm', '💥', 'Farm', 'Explodem nos espinhos']];
 var MN = { on: false, mode: 'feed', n: 0 }; try { const m = localStorage.getItem('agar_mn'); if (MN_MODES.some(x => x[0] === m)) MN.mode = m; } catch (e) {}
 function renderMinions() {
   if (!MN) return; // ainda a carregar
   const adm = !!(A.user && A.user.admin && S.inRoom), btn = $('mnBtn'), box = $('mnBox');
   btn.classList.toggle('hidden', !adm); btn.classList.toggle('on', MN.on); $('mnN').textContent = MN.on ? MN.n : '';
   if (!adm) { box.classList.add('hidden'); return; }
-  box.textContent = '';
-  box.append(h('div', { class: 'mnhead' }, h('b', null, 'Bots'), h('button', { class: 'mnsw' + (MN.on ? ' on' : ''), role: 'switch', 'aria-checked': MN.on ? 'true' : 'false', onclick: () => send({ t: 'minions', on: !MN.on, mode: MN.mode }) }, h('span'), MN.on ? 'Ligados (' + MN.n + ')' : 'Ligar 40')),
-    h('div', { class: 'mngrid' }, ...MN_MODES.map(([k, e, n, d]) => h('button', { class: 'mnm' + (MN.mode === k ? ' sel' : ''), 'aria-pressed': MN.mode === k ? 'true' : 'false', title: d,
-      onclick: () => { MN.mode = k; try { localStorage.setItem('agar_mn', k); } catch (x) {} if (MN.on) send({ t: 'minions', mode: k }); renderMinions(); } }, h('span', { class: 'pe' }, e), h('span', null, h('b', null, n), h('small', null, d))))));
+  box.textContent = ''; box.classList.toggle('info', !!MN.info);
+  const sel = h('select', { class: 'mnsel', 'aria-label': 'Modo dos bots', onchange: e => { MN.mode = e.target.value; try { localStorage.setItem('agar_mn', MN.mode); } catch (x) {} if (MN.on) send({ t: 'minions', mode: MN.mode }); renderMinions(); } },
+    ...MN_MODES.map(([k, e, n]) => h('option', { value: k, selected: MN.mode === k }, e + ' ' + n)));
+  box.append(h('div', { class: 'mnrow' },
+    h('button', { class: 'mnact' + (MN.on ? ' on' : ''), onclick: () => send({ t: 'minions', on: !MN.on, mode: MN.mode }) }, MN.on ? 'Desativar' : 'Ativar'),
+    sel,
+    h('button', { class: 'mninfo' + (MN.info ? ' on' : ''), 'aria-label': 'Informações dos modos', 'aria-expanded': MN.info ? 'true' : 'false', onclick: () => { MN.info = !MN.info; renderMinions(); } }, 'i')));
+  if (MN.info) box.append(h('ul', { class: 'mnlist' }, ...MN_MODES.map(([k, e, n, d]) => h('li', { class: MN.mode === k ? 'sel' : '' }, h('b', null, e + ' ' + n + ': '), d))));
 }
 const mnShow = on => { $('mnBox').classList.toggle('hidden', !on); $('mnBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { pbarShow(false); renderMinions(); } };
 $('mnBtn').onclick = () => mnShow($('mnBox').classList.contains('hidden'));
