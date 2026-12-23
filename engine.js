@@ -231,8 +231,8 @@ class Room {
           if (v.m >= CFG.V_MAX) {
             v.m = CFG.V_MASS; let d = Math.hypot(e.bx, e.by) || 1; let ux = e.bx / d, uy = e.by / d;
             if (!e.bx && !e.by) { const a = Math.random() * 6.28; ux = Math.cos(a); uy = Math.sin(a); }
-            // para o número de vírus não mudar: se já há os vírus todos, é o próprio vírus alimentado que é disparado
-            if (this.viruses.length < this.vTarget) this.addVirus(v.x, v.y, ux * CFG.V_SHOOT, uy * CFG.V_SHOOT); else { v.bx = ux * CFG.V_SHOOT; v.by = uy * CFG.V_SHOOT; }
+            // o vírus alimentado fica e sai um vírus novo, que conta para o total (pode passar de vTarget; só se repõem vírus quando há menos)
+            this.addVirus(v.x, v.y, ux * CFG.V_SHOOT, uy * CFG.V_SHOOT);
           }
           break;
         }

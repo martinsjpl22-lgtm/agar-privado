@@ -84,11 +84,12 @@ t('alimentar vírus 7x cria novo vírus', () => {
   for (let i = 0; i < 7; i++) r.ejects.push({ id: 700 + i, x: 3000, y: 2900, m: 12, bx: 0, by: 400, hue: 1, born: 0, o: 99, dead: false });
   r.vTarget = 2; tick(r, 2); assert.strictEqual(r.viruses.length, 2, 'novo vírus (havia menos do que o número fixo)');
 });
-t('número de vírus fixo: explode um → aparece outro; alimentado no máximo → o próprio vírus é disparado', () => {
+t('vírus: explode um → aparece logo outro; alimentado → sai um novo que conta (fica a mais, sem reposição)', () => {
   const r = mk(); r.vTarget = 3; tick(r); assert.strictEqual(r.viruses.length, 3);
   const a = human(r, 'A'); const v = r.viruses[0]; place(a, v.x, v.y, 400); tick(r); assert.strictEqual(r.viruses.length, 3, 'reposto logo'); assert(!r.viruses.includes(v));
   const w = r.viruses[0]; for (let i = 0; i < 7; i++) r.ejects.push({ id: 900 + i, x: w.x, y: w.y - 100, m: 12, bx: 0, by: 400, hue: 1, born: 0, o: 99, dead: false });
-  tick(r, 2); assert.strictEqual(r.viruses.length, 3, 'continua igual'); assert(r.viruses.includes(w) && (w.bx || w.by), 'o vírus alimentado foi disparado');
+  tick(r, 2); assert.strictEqual(r.viruses.length, 4, 'o novo conta: 4'); assert(r.viruses.includes(w) && !w.bx && !w.by, 'o alimentado fica no sítio');
+  const nv = r.viruses.find(x => x !== w && (x.bx || x.by)); assert(nv, 'saiu um vírus novo'); const n0 = r.viruses.length; tick(r, 30); assert.strictEqual(r.viruses.length, n0, 'não aparecem mais enquanto houver vírus a mais');
 });
 t('vírus explode célula grande em várias', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 400); r.addVirus(3000, 3000); tick(r);
