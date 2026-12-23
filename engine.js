@@ -12,6 +12,10 @@ const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Bots escalados com a área da arena (×2,3 desde 7000²): defeito 18, máximo 115.
 const MAX_BOTS = 115;
+// Bots do administrador ("servos"): obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
+// track: vão ter com o dono e entram nele; shooter: alimentam um vírus para o disparar contra quem está perto;
+// farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
+const MINION = { N: 40, MASS: 200, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
 const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
@@ -71,6 +75,7 @@ class Room {
   }
   removePlayer(id) {
     const p = this.players.get(id); if (!p) return;
+    if (!p.bot) for (const q of [...this.players.values()]) if (q.minion && q.owner === id) this.dropMinion(q, true);
     if (p.alive) this.endLife(p, Date.now(), false);
     this.players.delete(id); this.bc({ t: 'rm', id });
     if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ t: 'room', host: this.hostId, bots: this.botTarget }); }
@@ -78,7 +83,7 @@ class Room {
   }
   setBots(n, silent) {
     this.botTarget = clamp(Math.floor(+n || 0), 0, MAX_BOTS);
-    let bots = [...this.players.values()].filter(p => p.bot);
+    let bots = [...this.players.values()].filter(p => p.bot && !p.minion);
     while (bots.length < this.botTarget) {
       const sk = this.skins.length && Math.random() < 0.6 ? this.skins[(Math.random() * this.skins.length) | 0] : '';
       const p = this.makePlayer(NAMES[(Math.random() * NAMES.length) | 0], true, null, sk);
@@ -88,6 +93,7 @@ class Room {
     if (!silent) this.bc({ t: 'room', host: this.hostId, bots: this.botTarget });
   }
   restart() {
+    for (const p of [...this.players.values()]) if (p.minion) this.dropMinion(p, true);
     this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = [];
     const now = Date.now();
     for (const p of this.players.values()) { if (p.alive) this.endLife(p, now, false); p.cells = []; p.alive = false; this.spawn(p); }
@@ -105,6 +111,7 @@ class Room {
   }
   die(p, now) {
     p.alive = false;
+    if (p.minion) { p.gone = true; return; }
     if (p.bot) p.respawnAt = now + 3000 + Math.random() * 4000;
     else { this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0 }); this.endLife(p, now, true); }
   }
@@ -169,6 +176,7 @@ class Room {
     const now = Date.now(), W = CFG.W, H = CFG.H; this.tickN++;
     for (const p of this.players.values()) {
       if (!p.bot) continue;
+      if (p.minion) { if (p.alive && now >= p.nextThink) { p.nextThink = now + MINION.THINK; this.thinkMinion(p, now); } continue; }
       if (!p.alive) { if (now >= p.respawnAt) this.spawn(p, now); }
       else if (now >= p.nextThink) { const lv = LEVELS[this.level]; p.nextThink = now + lv.ev[0] + Math.random() * lv.ev[1]; this.think(p, now); }
     }
@@ -177,7 +185,7 @@ class Room {
       if (!p.alive) continue; const cs = p.cells;
       for (const c of cs) {
         const r = rad(c.m), dx = p.tx - c.x, dy = p.ty - c.y, d = Math.hypot(dx, dy);
-        const frozen = now < p.fx.net; if (frozen) c.bx = c.by = 0;
+        const frozen = now < p.fx.net || p.hold; if (frozen) c.bx = c.by = 0;
         if (d > 1 && !frozen) { const sp = speedOf(r) * Math.min(1, d / 40) * dt * (now < p.fx.turbo ? CFG.TURBO_MULT : 1); c.x += dx / d * sp; c.y += dy / d * sp; }
         if (c.bx || c.by) { c.x += c.bx * dt; c.y += c.by * dt; c.bx *= f; c.by *= f; if (Math.abs(c.bx) + Math.abs(c.by) < 8) c.bx = c.by = 0; }
         if (c.m > 22) c.m -= c.m * 0.002 * dt;
@@ -204,7 +212,7 @@ class Room {
     }
     // pellets
     for (const c of all) {
-      if (c.dead) continue; const r = (rad(c.m) - 4) * (now < c.p.fx.magnet ? CFG.MAGNET_MULT : 1), r2 = r * r;
+      if (c.dead || c.p.minion) continue; const r = (rad(c.m) - 4) * (now < c.p.fx.magnet ? CFG.MAGNET_MULT : 1), r2 = r * r;
       this.eachPellet(c.x - r, c.y - r, c.x + r, c.y + r, (pe, s) => {
         const dx = pe.x - c.x, dy = pe.y - c.y;
         if (dx * dx + dy * dy < r2) { s.delete(pe); this.pCount--; c.m = Math.min(CFG.MAX_MASS, c.m + 1); }
@@ -228,7 +236,7 @@ class Room {
       }
       if (e.dead) continue;
       for (const c of all) {
-        if (c.dead || c.m < e.m * 1.25 || (c.p.id === e.o && now - e.born < 250)) continue;
+        if (c.dead || c.p.minion || c.m < e.m * 1.25 || (c.p.id === e.o && now - e.born < 250)) continue;
         const r = rad(c.m) - 10, dx = e.x - c.x, dy = e.y - c.y;
         if (r > 0 && dx * dx + dy * dy < r * r) { c.m = Math.min(CFG.MAX_MASS, c.m + e.m); e.dead = true; break; }
       }
@@ -251,6 +259,15 @@ class Room {
       const a = all[i]; if (a.dead) continue;
       for (let j = i + 1; j < n; j++) {
         const b = all[j]; if (b.dead || a.p === b.p) continue;
+        if (a.p.minion || b.p.minion) { // servos: não comem o dono nem uns aos outros; em "track" o dono absorve-os ao tocar
+          if (a.p.minion && b.p.minion && a.p.owner === b.p.owner) continue;
+          const mn = a.p.minion && a.p.owner === b.p.id ? a : b.p.minion && b.p.owner === a.p.id ? b : null;
+          if (mn) {
+            const own = mn === a ? b : a, dx = a.x - b.x, dy = a.y - b.y, lim = rad(own.m) + rad(mn.m) * 0.3;
+            if ((mn.p.mode === 'track' || own.m > mn.m * 1.25) && dx * dx + dy * dy < lim * lim) { own.m = Math.min(CFG.MAX_MASS, own.m + mn.m); mn.dead = true; if (mn === a) break; }
+            continue;
+          }
+        }
         const big = b.m > a.m ? b : a, sm = big === a ? b : a;
         if (big.m <= sm.m * 1.25 || now < sm.p.fx.shield) continue;
         const dx = a.x - b.x, dy = a.y - b.y, lim = rad(big.m) - rad(sm.m) * 0.4;
@@ -266,8 +283,9 @@ class Room {
       p.cells = p.cells.filter(c => !c.dead);
       if (!p.cells.length) { this.die(p, now); continue; }
       let tot = 0; for (const c of p.cells) { all.push(c); tot += c.m; }
-      if (tot > p.peak) p.peak = tot; if (needLb) rows.push([p.id, p.name, Math.floor(tot)]);
+      if (tot > p.peak) p.peak = tot; if (needLb && !p.minion) rows.push([p.id, p.name, Math.floor(tot)]);
     }
+    for (const p of [...this.players.values()]) if (p.gone) this.dropMinion(p);
     if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
     // ---------- redes lançadas ----------
     if (this.nets.length) {
@@ -327,6 +345,79 @@ class Room {
     // reposição
     for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
     if (this.viruses.length < CFG.VIRUSES && this.tickN % 50 === 0) this.addVirus();
+  }
+  // ---------- bots do administrador ----------
+  minionsOf(id) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === id && !p.gone) n++; return n; }
+  // Liga/desliga e muda o modo dos servos de um dono. Devolve o estado para enviar ao dono.
+  setMinions(o, on, mode) {
+    if (MINION.MODES.includes(mode)) o.minionMode = mode;
+    const md = o.minionMode || 'feed';
+    if (on === null) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === o.id && !p.gone) { p.mode = md; p.hold = false; n++; } return { on: n > 0, mode: md, n }; } // só muda o modo
+    if (!on) { for (const p of [...this.players.values()]) if (p.minion && p.owner === o.id) this.dropMinion(p, true); return { on: false, mode: md, n: 0 }; }
+    let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === o.id && !p.gone) { p.mode = md; p.hold = false; n++; }
+    let cx = o.cx, cy = o.cy; if (o.alive && o.cells.length) { let L = o.cells[0]; for (const c of o.cells) if (c.m > L.m) L = c; cx = L.x; cy = L.y; }
+    for (; n < MINION.N; n++) {
+      const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = md; p.ang = Math.random() * 6.28;
+      const a = Math.random() * 6.28, d = 500 + Math.random() * 900, x = clamp(cx + Math.cos(a) * d, 200, CFG.W - 200), y = clamp(cy + Math.sin(a) * d, 200, CFG.H - 200);
+      p.cells = []; const c = this.newCell(p, x, y, MINION.MASS); p.alive = true; p.tx = x; p.ty = y; p.cx = x; p.cy = y; p.peak = MINION.MASS; p.born = Date.now(); this.all.push(c);
+      this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] });
+    }
+    return { on: true, mode: md, n };
+  }
+  dropMinion(p, quiet) {
+    if (!this.players.has(p.id)) return;
+    for (const c of p.cells) c.dead = true; p.cells = []; p.alive = false;
+    this.players.delete(p.id); this.bc({ t: 'rm', id: p.id });
+    const o = this.players.get(p.owner);
+    if (!quiet && o && !this.minionsOf(o.id)) this.ctl(o, { t: 'minions', on: false, mode: o.minionMode || 'feed', n: 0 });
+  }
+  // Plano do modo "shooter" (um por dono, recalculado de 300 em 300 ms): o vírus com alguém grande mesmo ao lado.
+  shootPlan(o, x, y, now) {
+    if (o.plan && now < o.plan.at) return o.plan;
+    let best = null, bs = 1e9;
+    for (const v of this.viruses) {
+      if (v.bx || v.by || Math.hypot(v.x - x, v.y - y) > 3000) continue; const vr = rad(v.m);
+      for (const c of this.all) {
+        if (c.dead || c.p.id === o.id || c.p.minion || c.m <= CFG.V_MASS * 1.33) continue;
+        const d = Math.hypot(c.x - v.x, c.y - v.y) - rad(c.m) - vr; if (d > 280 || d >= bs) continue; bs = d; best = { v, t: c };
+      }
+    }
+    o.plan = { v: best && best.v, t: best && best.t, at: now + 300 }; return o.plan;
+  }
+  thinkMinion(p, now) {
+    const o = this.players.get(p.owner); if (!o) { p.gone = true; return; }
+    const cs = p.cells; if (!cs.length) return;
+    let L = cs[0], tot = 0; for (const c of cs) { tot += c.m; if (c.m > L.m) L = c; }
+    let oc = null; if (o.alive) for (const c of o.cells) if (!oc || c.m > oc.m) oc = c;
+    const aim = (x, y) => { p.tx = clamp(x, 0, CFG.W); p.ty = clamp(y, 0, CFG.H); }, r = rad(L.m);
+    p.hold = false;
+    if (p.mode === 'feed') {
+      if (L.m < CFG.MIN_EJECT) { p.gone = true; return; } // ficou sem comida: sai da sala
+      if (oc && Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 320) { aim(oc.x, oc.y); return; }
+      p.hold = true; p.ang = (p.ang || 0) + 0.8; aim(L.x + Math.cos(p.ang) * 300, L.y + Math.sin(p.ang) * 300); if (now >= (p.nextEj || 0)) { p.nextEj = now + 250; this.eject(p, now); } return;
+    }
+    if (p.mode === 'track') { if (oc) aim(oc.x, oc.y); else p.hold = true; return; }
+    if (p.mode === 'farm') {
+      if (L.m > CFG.V_MASS * 1.33) {
+        let nv = null, nd = 1e9; for (const v of this.viruses) { const d = Math.hypot(v.x - L.x, v.y - L.y); if (d < nd) { nd = d; nv = v; } }
+        if (nv) { aim(nv.x, nv.y); return; }
+      }
+      if (oc) aim(oc.x, oc.y); else p.hold = true; return; // pedaços pequenos vão ter com o dono
+    }
+    // shooter
+    const plan = this.shootPlan(o, oc ? oc.x : L.x, oc ? oc.y : L.y, now), v = plan.v, t = plan.t;
+    if (!v || !t || t.dead || !this.viruses.includes(v)) { if (oc && Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 500) aim(oc.x, oc.y); else p.hold = true; return; }
+    const vr = rad(v.m); let ux = t.x - v.x, uy = t.y - v.y; const ud = Math.hypot(ux, uy) || 1; ux /= ud; uy /= ud;
+    const sx = v.x - ux * (vr + r + 90), sy = v.y - uy * (vr + r + 90), dv = Math.hypot(L.x - v.x, L.y - v.y);
+    if (dv < vr + r + 30) { aim(L.x + (L.x - v.x), L.y + (L.y - v.y)); return; } // perto demais do vírus: afasta-se
+    if (Math.hypot(sx - L.x, sy - L.y) > 70) {
+      // contorna o vírus se o caminho passar por cima dele
+      const mx = sx - L.x, my = sy - L.y, ml = Math.hypot(mx, my) || 1, k = clamp(((v.x - L.x) * mx + (v.y - L.y) * my) / (ml * ml), 0, 1);
+      const px = L.x + mx * k - v.x, py = L.y + my * k - v.y, pd = Math.hypot(px, py) || 1;
+      if (pd < vr + r + 40 && k > 0 && k < 1) aim(v.x + px / pd * (vr + r + 160), v.y + py / pd * (vr + r + 160)); else aim(sx, sy);
+      return;
+    }
+    p.hold = true; aim(v.x, v.y); if (L.m >= CFG.MIN_EJECT) this.eject(p, now);
   }
   // ---------- IA dos bots ----------
   think(p, now) {
@@ -393,4 +484,4 @@ class Room {
     }
   }
 }
-module.exports = { Room, CFG, clean };
+module.exports = { Room, CFG, clean, MINION };

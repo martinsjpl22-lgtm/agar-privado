@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Room } = require('./engine');
 const { openDb } = require('./db');
-const { createApi } = require('./accounts');
+const { createApi, isAdmin } = require('./accounts');
 const { SKINS, POWER_IDS, parseOwned, packOwned } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
@@ -121,12 +121,12 @@ class Client {
         if (!id) return this.send('{"t":"autherr"}', true);
         db.findById(id).then(u => {
           if (!u || this.closed) return;
-          this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv }); this.send('{"t":"authok"}', true); this.pres();
+          this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv }); this.admin = isAdmin(u); this.send('{"t":"authok"}', true); this.pres();
           db.touch(u.id).catch(e => console.error('touch', e.message));
         }).catch(e => console.error('auth', e.message));
         break;
       }
-      case 'logout': { const u = this.user; this.setUser(null); if (u) presenceChanged(u.id); break; }
+      case 'logout': { const u = this.user; this.setUser(null); if (this.admin && p) room.setMinions(p, false); this.admin = false; if (u) presenceChanged(u.id); break; }
       case 'join': {
         if (p) return;
         let r;
@@ -161,6 +161,7 @@ class Client {
       case 'respawn': if (p && !p.alive) { const { clean } = require('./engine'); const n = clean(m.name); if (n && n !== p.name) { p.name = n; room.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); } room.spawn(p, now); } break;
       case 'cfg': if (p && room.hostId === p.id && !room.isDefault) { if (m.bots !== undefined) room.setBots(m.bots); if (m.level) room.setLevel(String(m.level)); } break;
       case 'restart': if (p && room.hostId === p.id) room.restart(); break;
+      case 'minions': if (p && this.admin) this.send(JSON.stringify({ t: 'minions', ...room.setMinions(p, m.on === undefined ? null : !!m.on, String(m.mode || '')) }), true); break;
       case 'leave': if (p) { room.removePlayer(p.id); this.p = null; this.room = null; this.pres(); } break;
     }
   }

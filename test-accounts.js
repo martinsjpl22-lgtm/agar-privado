@@ -110,6 +110,12 @@ async function dbContract(name, db) {
     st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats; assert(st.games === 2 && st.deaths === 1 && st.best === 812 && st.total_pts === 1112);
     ok('estatísticas gravadas ao morrer e ao sair da sala');
     wr.send(JSON.stringify({ t: 'join', room: initR.code, name: '' })); await wait(250); }
+  { const rm = rooms.get(initR.code), cnt = () => [...rm.players.values()].filter(q => q.minion).length;
+    wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'minions', on: true, mode: 'track' })); await wait(200); assert(!get(wa, 'minions').length && cnt() === 0); ok('jogador normal não consegue ligar bots de administrador');
+    const wc = await wsOpen(); wc.send(JSON.stringify({ t: 'auth', token: tcAdm })); await wait(200); wc.send(JSON.stringify({ t: 'join', room: initR.code, name: '' })); await wait(250);
+    wc.send(JSON.stringify({ t: 'minions', on: true, mode: 'shooter' })); await wait(250); assert.deepStrictEqual(get(wc, 'minions').pop(), { t: 'minions', on: true, mode: 'shooter', n: 40 }); assert.strictEqual(cnt(), 40);
+    wc.send(JSON.stringify({ t: 'minions', mode: 'feed' })); await wait(200); assert(get(wc, 'minions').pop().mode === 'feed' && cnt() === 40);
+    wc.close(); await wait(300); assert.strictEqual(cnt(), 0); ok('administrador liga 40 bots, muda o modo, e os bots saem com ele'); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.send(JSON.stringify({ t: 'join', create: true, pub: true, bots: 0, name: 'P' })); pr.send(JSON.stringify({ t: 'join', create: true, pub: false, bots: 0, name: 'R' })); await wait(300);
     const cu = get(pu, 'init')[0], cr = get(pr, 'init')[0]; assert(/^\d{4}$/.test(cu.code) && /^\d{4}$/.test(cr.code) && cu.pub === true && cr.pub === false);

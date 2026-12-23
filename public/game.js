@@ -207,7 +207,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.rem
 const cdEnd = {};
 const invOf = () => (A.user && A.user.inv) || {};
 function renderPowerBar() {
-  const bar = $('pbar'), btn = $('pwBtn'); bar.textContent = '';
+  renderMinions(); const bar = $('pbar'), btn = $('pwBtn'); bar.textContent = '';
   const inv = invOf(), tot = Object.values(inv).reduce((a, n) => a + n, 0);
   btn.classList.toggle('hidden', !(A.user && S.inRoom)); $('pwN').textContent = tot || '';
   if (!A.user || !A.powers) return;
@@ -221,12 +221,28 @@ let pbarT = 0;
 const pbarShow = on => { $('pbar').classList.toggle('hidden', !on); clearTimeout(pbarT); if (on) pbarT = setTimeout(() => pbarShow(false), 5000); };
 $('pwBtn').onclick = () => pbarShow($('pbar').classList.contains('hidden'));
 $('pbar').addEventListener('pointerdown', () => pbarShow(true));
+// ---------- bots do administrador (40 bots que obedecem ao dono) ----------
+var MN_MODES = [['feed', '🍽️', 'Feed', 'Giram a soltar comida e saem'], ['track', '🧲', 'Track', 'Vêm ter contigo e entram'], ['shooter', '🎯', 'Shooter', 'Disparam o espinho em quem está perto'], ['farm', '💥', 'Farm', 'Explodem nos espinhos']];
+var MN = { on: false, mode: 'feed', n: 0 }; try { const m = localStorage.getItem('agar_mn'); if (MN_MODES.some(x => x[0] === m)) MN.mode = m; } catch (e) {}
+function renderMinions() {
+  if (!MN) return; // ainda a carregar
+  const adm = !!(A.user && A.user.admin && S.inRoom), btn = $('mnBtn'), box = $('mnBox');
+  btn.classList.toggle('hidden', !adm); btn.classList.toggle('on', MN.on); $('mnN').textContent = MN.on ? MN.n : '';
+  if (!adm) { box.classList.add('hidden'); return; }
+  box.textContent = '';
+  box.append(h('div', { class: 'mnhead' }, h('b', null, 'Bots'), h('button', { class: 'mnsw' + (MN.on ? ' on' : ''), role: 'switch', 'aria-checked': MN.on ? 'true' : 'false', onclick: () => send({ t: 'minions', on: !MN.on, mode: MN.mode }) }, h('span'), MN.on ? 'Ligados (' + MN.n + ')' : 'Ligar 40')),
+    h('div', { class: 'mngrid' }, ...MN_MODES.map(([k, e, n, d]) => h('button', { class: 'mnm' + (MN.mode === k ? ' sel' : ''), 'aria-pressed': MN.mode === k ? 'true' : 'false', title: d,
+      onclick: () => { MN.mode = k; try { localStorage.setItem('agar_mn', k); } catch (x) {} if (MN.on) send({ t: 'minions', mode: k }); renderMinions(); } }, h('span', { class: 'pe' }, e), h('span', null, h('b', null, n), h('small', null, d))))));
+}
+const mnShow = on => { $('mnBox').classList.toggle('hidden', !on); $('mnBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { pbarShow(false); renderMinions(); } };
+$('mnBtn').onclick = () => mnShow($('mnBox').classList.contains('hidden'));
 // pausa e poderes fecham sozinhos ao fim de 5 s ou ao tocar fora
 let pauseT = 0;
 function pauseWatch() { clearTimeout(pauseT); if ($('menu').classList.contains('pausemode') && !$('menu').classList.contains('hidden')) pauseT = setTimeout(() => { if ($('menu').classList.contains('pausemode') && !$('menu').classList.contains('hidden')) $('play').click(); }, 5000); }
 document.addEventListener('pointerdown', e => {
   const t = e.target;
   if (!$('pbar').classList.contains('hidden') && !t.closest('#pbar') && !t.closest('#pwBtn')) pbarShow(false);
+  if (!$('mnBox').classList.contains('hidden') && !t.closest('#mnBox') && !t.closest('#mnBtn')) mnShow(false);
   const mn = $('menu');
   if (mn.classList.contains('pausemode') && !mn.classList.contains('hidden') && !t.closest('.center') && !t.closest('#pauseBtn') && !t.closest('#modal')) $('play').click();
 }, true);
@@ -274,7 +290,7 @@ function openWs() {
 function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = f; showMsg('A ligar ao servidor...'); openWs(); } }
 function onMsg(m) {
   switch (m.t) {
-    case 'init': for (const k in cdEnd) delete cdEnd[k];
+    case 'init': MN.on = false; MN.n = 0; for (const k in cdEnd) delete cdEnd[k];
       S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.level = m.level || 'normal'; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
@@ -294,6 +310,7 @@ function onMsg(m) {
     case 'ev': onEvent(m); break;
     case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
+    case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); if (!m.on && m.mode === 'feed' && !$('mnBox').classList.contains('hidden')) toast('Os bots deram toda a comida e saíram.'); break;
     case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + d + ' moedas!'); } break;
   }
 }
@@ -397,7 +414,7 @@ if (invite) showMsg('Convite para a sala ' + invite, true);
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
-function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); }
+function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); }
 function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
