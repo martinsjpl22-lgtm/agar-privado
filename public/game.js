@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), TAU = Math.PI * 2;
 const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
-const S = { ws: null, me: 0, inRoom: false, alive: false, W: 7000, H: 7000, host: 0, bots: 0, def: false, code: '', rk: 0 };
+const S = { ws: null, me: 0, inRoom: false, alive: false, W: 10600, H: 10600, host: 0, bots: 0, def: false, code: '', rk: 0 };
 const A = { token: store.get('agar_token'), user: null, skins: null, fr: null, modal: '' };
 const players = new Map(), cells = new Map(), viruses = new Map(), ejects = new Map(), pellets = new Map(), shoal = new Map();
 let gen = 0, lbTimer = null, lb = [], vw = 0, vh = 0, dpr = 1, lastMass = -1, ejTimer = null, retry = 0, wsQueue = null, toastT = null;

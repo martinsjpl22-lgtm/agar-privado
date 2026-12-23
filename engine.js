@@ -1,6 +1,8 @@
 'use strict';
 // Motor de jogo autoritativo (servidor). Uma instância de Room = uma arena.
-const CFG = { W: 7000, H: 7000, PELLETS: 1400, VIRUSES: 18, START: 40, MAX_CELLS: 16,
+// Arena: a célula no máximo (MAX_MASS 22 500 → raio 1500) ocupa 1/16 da área (π·1500² ≈ 10 600² / 16).
+// Comida e vírus escalam com a área (antes: 7000², 1400 e 18) para manter a mesma densidade.
+const CFG = { W: 10600, H: 10600, PELLETS: 3200, VIRUSES: 41, START: 40, MAX_CELLS: 16,
   MIN_SPLIT: 36, MIN_EJECT: 35, EJ_LOSS: 16, EJ_MASS: 12, MAX_MASS: 22500, V_MASS: 100, V_MAX: 150, EJ_SPEED: 1200, V_SHOOT: 1400,
   NET_SPEED: 1100, NET_RANGE: 800, NET_TIME: 5000, TURBO_TIME: 4000, TURBO_MULT: 1.8, SHIELD_TIME: 4000, MAGNET_TIME: 8000, MAGNET_MULT: 2.2,
   SHELL_FIRST: 20, SHELL_EVERY: 60, SHOAL_N: 100, SHOAL_M: 6, SHOAL_LIFE: 40, SHOAL_SPEED: 420 };
