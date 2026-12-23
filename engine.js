@@ -12,8 +12,9 @@ const speedOf = r => 1135 * Math.pow(r, -0.439);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Bots escalados com a área da arena (×2,3 desde 7000²): defeito 18, máximo 115.
 const MAX_BOTS = 115;
-// Bots do administrador ("servos"): obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
-// track: vão ter com o dono e entram nele; shooter: alimentam um vírus para o disparar contra quem está perto;
+// Bots do administrador ("servos"): jogam com as mesmas regras dos outros (comem comida e bolhas, podem ser comidos),
+// mas nunca comem o dono nem uns aos outros, e obedecem ao dono. feed: giram a soltar massa até ficarem vazios e saem;
+// track: vão ter com o dono e dividem-se para dentro dele (se o dono for pequeno, primeiro dão-lhe comida); shooter: alimentam um vírus para o disparar contra quem está perto;
 // farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
 // Nascem em sítios aleatórios do ecrã do dono e há sempre 40: quando um morre ou sai, entra outro.
 const MINION = { N: 40, MASS: 100, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
@@ -213,7 +214,7 @@ class Room {
     }
     // pellets
     for (const c of all) {
-      if (c.dead || c.p.minion) continue; const r = (rad(c.m) - 4) * (now < c.p.fx.magnet ? CFG.MAGNET_MULT : 1), r2 = r * r;
+      if (c.dead) continue; const r = (rad(c.m) - 4) * (now < c.p.fx.magnet ? CFG.MAGNET_MULT : 1), r2 = r * r;
       this.eachPellet(c.x - r, c.y - r, c.x + r, c.y + r, (pe, s) => {
         const dx = pe.x - c.x, dy = pe.y - c.y;
         if (dx * dx + dy * dy < r2) { s.delete(pe); this.pCount--; c.m = Math.min(CFG.MAX_MASS, c.m + 1); }
@@ -237,7 +238,7 @@ class Room {
       }
       if (e.dead) continue;
       for (const c of all) {
-        if (c.dead || c.p.minion || c.m < e.m * 1.25 || (c.p.id === e.o && now - e.born < 250)) continue;
+        if (c.dead || c.m < e.m * 1.25 || (c.p.id === e.o && now - e.born < 250)) continue;
         const r = rad(c.m) - 10, dx = e.x - c.x, dy = e.y - c.y;
         if (r > 0 && dx * dx + dy * dy < r * r) { c.m = Math.min(CFG.MAX_MASS, c.m + e.m); e.dead = true; break; }
       }
@@ -260,16 +261,9 @@ class Room {
       const a = all[i]; if (a.dead) continue;
       for (let j = i + 1; j < n; j++) {
         const b = all[j]; if (b.dead || a.p === b.p) continue;
-        if (a.p.minion || b.p.minion) { // servos: não comem o dono nem uns aos outros; em "track" o dono absorve-os ao tocar
-          if (a.p.minion && b.p.minion && a.p.owner === b.p.owner) continue;
-          const mn = a.p.minion && a.p.owner === b.p.id ? a : b.p.minion && b.p.owner === a.p.id ? b : null;
-          if (mn) {
-            const own = mn === a ? b : a, dx = a.x - b.x, dy = a.y - b.y, lim = rad(own.m) + rad(mn.m) * 0.3;
-            if ((mn.p.mode === 'track' || own.m > mn.m * 1.25) && dx * dx + dy * dy < lim * lim) { own.m = Math.min(CFG.MAX_MASS, own.m + mn.m); mn.dead = true; if (mn === a) break; }
-            continue;
-          }
-        }
         const big = b.m > a.m ? b : a, sm = big === a ? b : a;
+        // servos: nunca comem o dono nem uns aos outros (o dono come-os pelas regras normais)
+        if (big.p.minion && (big.p.owner === sm.p.id || (sm.p.minion && sm.p.owner === big.p.owner))) continue;
         if (big.m <= sm.m * 1.25 || now < sm.p.fx.shield) continue;
         const dx = a.x - b.x, dy = a.y - b.y, lim = rad(big.m) - rad(sm.m) * 0.4;
         if (lim > 0 && dx * dx + dy * dy < lim * lim) {
@@ -390,6 +384,13 @@ class Room {
     }
     o.plan = { v: best && best.v, t: best && best.t, at: now + 300 }; return o.plan;
   }
+  // Vai buscar a comida mais próxima (quando não há ordem para cumprir). Devolve false se não houver.
+  seekFood(p, L) {
+    let bp = null, bd = 1e9;
+    this.eachPellet(L.x - 700, L.y - 700, L.x + 700, L.y + 700, pe => { const d = (pe.x - L.x) ** 2 + (pe.y - L.y) ** 2; if (d < bd) { bd = d; bp = pe; } });
+    if (!bp) { if (!p.wander || Math.hypot(p.wander[0] - L.x, p.wander[1] - L.y) < 100) p.wander = [Math.random() * CFG.W, Math.random() * CFG.H]; p.tx = p.wander[0]; p.ty = p.wander[1]; return false; }
+    p.tx = bp.x; p.ty = bp.y; return true;
+  }
   thinkMinion(p, now) {
     const o = this.players.get(p.owner); if (!o) { p.gone = true; return; }
     const cs = p.cells; if (!cs.length) return;
@@ -399,20 +400,30 @@ class Room {
     p.hold = false;
     if (p.mode === 'feed') {
       if (L.m < CFG.MIN_EJECT) { p.gone = true; return; } // ficou sem comida: sai da sala
-      if (oc && Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 320) { aim(oc.x, oc.y); return; }
+      if (!oc) { this.seekFood(p, L); return; }
+      if (Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 320) { aim(oc.x, oc.y); return; }
       p.hold = true; p.ang = (p.ang || 0) + 0.8; aim(L.x + Math.cos(p.ang) * 300, L.y + Math.sin(p.ang) * 300); if (now >= (p.nextEj || 0)) { p.nextEj = now + 250; this.eject(p, now); } return;
     }
-    if (p.mode === 'track') { if (oc) aim(oc.x, oc.y); else p.hold = true; return; }
+    if (p.mode === 'track') {
+      if (!o.alive || !o.cells.length) { this.seekFood(p, L); return; }
+      let tc = o.cells[0], td = 1e9; for (const c of o.cells) { const d = Math.hypot(c.x - L.x, c.y - L.y); if (d < td) { td = d; tc = c; } } // célula do dono mais perto
+      aim(tc.x, tc.y); const tr = rad(tc.m);
+      if (td > tr + r * 2.4 + 120) return; // ainda longe: aproxima-se
+      if (tc.m > L.m * 1.25) return; // o dono já o come inteiro: entra
+      if (L.m >= CFG.MIN_SPLIT && tc.m > L.m / 2 * 1.25) { if (now - p.lastSplit > 500) this.split(p, now); return; } // divide-se para dentro do dono
+      if (L.m >= CFG.MIN_EJECT) this.eject(p, now); // o dono é pequeno: primeiro dá-lhe comida
+      return;
+    }
     if (p.mode === 'farm') {
       if (L.m >= MINION.MASS * 0.8) {
         let nv = null, nd = 1e9; for (const v of this.viruses) { const d = Math.hypot(v.x - L.x, v.y - L.y); if (d < nd) { nd = d; nv = v; } }
         if (nv) { aim(nv.x, nv.y); return; }
       }
-      if (oc) aim(oc.x, oc.y); else p.hold = true; return; // pedaços pequenos vão ter com o dono
+      if (oc) aim(oc.x, oc.y); else this.seekFood(p, L); return; // pedaços pequenos vão ter com o dono
     }
     // shooter
     const plan = this.shootPlan(o, oc ? oc.x : L.x, oc ? oc.y : L.y, now), v = plan.v, t = plan.t;
-    if (!v || !t || t.dead || !this.viruses.includes(v)) { if (oc && Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 500) aim(oc.x, oc.y); else p.hold = true; return; }
+    if (!v || !t || t.dead || !this.viruses.includes(v)) { if (oc && Math.hypot(oc.x - L.x, oc.y - L.y) > rad(oc.m) + r + 900) aim(oc.x, oc.y); else this.seekFood(p, L); return; } // sem alvo: come perto do dono
     const vr = rad(v.m); let ux = t.x - v.x, uy = t.y - v.y; const ud = Math.hypot(ux, uy) || 1; ux /= ud; uy /= ud;
     const sx = v.x - ux * (vr + r + 90), sy = v.y - uy * (vr + r + 90), dv = Math.hypot(L.x - v.x, L.y - v.y);
     if (dv < vr + r + 30) { aim(L.x + (L.x - v.x), L.y + (L.y - v.y)); return; } // perto demais do vírus: afasta-se

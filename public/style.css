@@ -312,5 +312,6 @@ small{color:rgba(11,90,115,.7)}
 .mnm{display:flex;align-items:center;gap:8px;border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.85);padding:7px 9px;cursor:pointer;text-align:left;color:#0b5a73;font-family:var(--f)}
 .mnm .pe{font-size:22px}.mnm b{display:block;font-size:15px}.mnm small{display:block;font-size:11px;line-height:1.2;opacity:.75}
 .mnm.sel{border-color:#0b5a73;background:#fff}
-@media (pointer:coarse){#mnBtn{bottom:24px;right:250px;width:52px;height:52px}#mnBox{right:250px;bottom:84px}}
+/* no telemóvel: por cima do botão Dividir (centro a 136px da direita), painel à esquerda */
+@media (pointer:coarse){#mnBtn{bottom:102px;right:110px;width:52px;height:52px}#mnBox{right:176px;bottom:90px}}
 @media (max-height:420px){#mnBox{bottom:80px;padding:9px;gap:7px}.mnm{padding:5px 8px}.mnm small{font-size:10px}}

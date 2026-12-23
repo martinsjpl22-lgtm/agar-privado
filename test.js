@@ -122,11 +122,25 @@ t('servos: ligar 40, não contam como bots nem na classificação, desligar', ()
   runFake(r, 25); assert(!r.lbMsg.lb.some(x => x[1] === 'Bot'));
   assert.deepStrictEqual(r.setMinions(a, false), { on: false, mode: 'farm', n: 0 }); assert.strictEqual(mins(r, a).length, 0);
 });
-t('servos track: vão ter com o dono e entram nele (mesmo sendo maiores)', () => {
-  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 40); r.setMinions(a, true, 'track');
-  for (const m of mins(r, a)) place(m, 5000 + 300 + Math.random() * 300, 5000 + Math.random() * 300, 200);
-  const ids0 = new Set(mins(r, a).map(m => m.id)); runFake(r, 150);
-  assert.strictEqual(mins(r, a).length, 40, 'há sempre 40'); assert(mins(r, a).filter(m => ids0.has(m.id)).length <= 2, 'os primeiros entraram no dono'); assert(a.cells.reduce((s, c) => s + c.m, 0) > 40 + 38 * 200 * 0.9);
+t('servos track: dono pequeno → dão-lhe comida, depois dividem-se para dentro dele; nunca o comem', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 40); r.setMinions(a, true, 'track'); a.minionsOn = false;
+  for (const m of mins(r, a)) place(m, 5000 + 400 + Math.random() * 300, 5000 + Math.random() * 300, 100);
+  let ej = 0, sp = 0; const oe = r.eject.bind(r), os = r.split.bind(r); r.eject = (p, n) => { if (p.minion) ej++; return oe(p, n); }; r.split = (p, n) => { if (p.minion) sp++; return os(p, n); };
+  runFake(r, 200); assert(a.alive, 'o dono nunca é comido'); assert(ej > 0 && sp > 0, 'alimentam e dividem-se: ' + ej + '/' + sp);
+  assert(a.cells.reduce((s, c) => s + c.m, 0) > 40 * 100 * 0.6, 'o dono ficou com a massa deles');
+});
+t('servos track: dono grande → entram/dividem-se direto, sem dar comida', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 2000); r.setMinions(a, true, 'track'); a.minionsOn = false;
+  for (const m of mins(r, a)) place(m, 5000 + 800, 5000 + Math.random() * 400, 100);
+  let ej = 0; const oe = r.eject.bind(r); r.eject = (p, n) => { if (p.minion) ej++; return oe(p, n); };
+  runFake(r, 150); assert.strictEqual(ej, 0); assert.strictEqual(mins(r, a).length, 0);
+});
+t('servos comem comida e podem ser comidos por outros', () => {
+  const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 5600, 6000, 50); place(b, 8000, 8000, 50); a.minionsOn = false; r.setMinions(a, true, 'track'); a.minionsOn = false;
+  const m = mins(r, a)[0]; for (const q of mins(r, a).slice(1)) r.dropMinion(q, true); place(m, 6000, 6000, 100); m.mode = 'shooter';
+  for (let i = 0; i < 30; i++) { const x = 6000 + 150 + i * 12, y = 6000, k = Math.floor(x / 200) * 100 + Math.floor(y / 200); let st = r.grid.get(k); if (!st) r.grid.set(k, (st = new Set())); st.add({ id: r.nid++, x, y, col: 0 }); r.pCount++; }
+  const before = m.cells[0].m; runFake(r, 100); assert(m.cells.reduce((s, c) => s + c.m, 0) > before + 2, 'comeu comida');
+  place(b, m.cells[0].x + 50, m.cells[0].y, 600); runFake(r, 3); assert(!r.players.has(m.id), 'foi comido por B');
 });
 t('servos feed: giram a soltar massa até ficarem sem e saem; a comida não é deles', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 1000); r.setMinions(a, true, 'feed'); const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
