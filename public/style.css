@@ -164,7 +164,10 @@ body:has(#menu.deadmode:not(.hidden)) #hud{display:none}
 .scard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 10px 10px;background:#fff;border-radius:18px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .scard.eq{box-shadow:inset 0 0 0 2.5px #16b4d6}
 .scard canvas{width:68px;height:68px;border-radius:50%}
-.scard{position:relative}.scard.rare:not(.eq){box-shadow:inset 0 0 0 2px #f0b429}.rtag{position:absolute;top:9px;left:9px;background:#fff3cf;color:#8a5a00;font-size:12px;font-weight:700;line-height:1;padding:5px 8px 4px;border-radius:8px}
+.mpanel h3.rar{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:17px;line-height:1.2;color:var(--ink)}.mpanel p + h3.rar,.shead + h3.rar{margin-top:0}
+h3.rar::before{content:'';width:11px;height:11px;border-radius:4px;transform:rotate(45deg);background:var(--rc)}h3.rar small{font-weight:600}
+.comum{--rc:#8fb0bd}.rara{--rc:#2f9fe0}.epica{--rc:#9a5be0}.lendaria{--rc:#efa616}
+.rara .scard:not(.eq),.epica .scard:not(.eq),.lendaria .scard:not(.eq){box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rc) 55%,#fff)}
 .sname{font-weight:700;font-size:15px;line-height:1.4}
 .scard .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:auto;padding:0 6px}.scard .btn .ic{width:17px;height:17px;box-shadow:inset 0 0 0 2px #f0a31c}
 .pgrid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.pcard{text-align:center;box-shadow:inset 0 0 0 1.5px var(--line)!important}

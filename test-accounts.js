@@ -48,8 +48,8 @@ async function dbContract(name, db) {
   r = await call('/api/login', 'POST', { login: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('login por nome de utilizador');
   r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
   r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.email, 'ana@ex.pt'); r = await call('/api/me', 'GET', null, ta + 'x'); assert.strictEqual(r.s, 401); r = await call('/api/me'); assert.strictEqual(r.s, 401); ok('sessão válida / adulterada / ausente');
-  r = await call('/api/skins'); assert(r.d.skins.length === 18 && r.d.skins.filter(s => s.rare).length === 2); ok('catálogo com 18 skins (2 raras)');
-  r = await call('/api/skin/buy', 'POST', { id: 'ouroreal' }, tr); assert(r.s === 400 && /insuficientes/.test(r.d.error)); ok('skin rara não se compra com o saldo inicial');
+  r = await call('/api/skins'); assert(r.d.skins.length === 28 && r.d.skins.every(s => ['comum', 'rara', 'epica', 'lendaria'].includes(s.rar)) && new Set(r.d.skins.map(s => s.id)).size === 28); ok('catálogo com 28 skins, todas com raridade');
+  r = await call('/api/skin/buy', 'POST', { id: 'ouroreal' }, tr); assert(r.s === 400 && /insuficientes/.test(r.d.error)); ok('skin lendária não se compra com o saldo inicial');
   r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
   r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert(r.d.user.owned.includes('orca')); r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.skin, 'orca');
   r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin');

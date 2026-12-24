@@ -9,7 +9,7 @@ const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME = { '.woff2': 'font/woff2',  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const SKIN_IDS = SKINS.map(s => s.id);
+const SKIN_IDS = SKINS.filter(s => s.rar === 'comum' || s.rar === 'rara').map(s => s.id); // skins dos bots: épicas e lendárias são só de jogadores
 
 const rooms = new Map();
 rooms.set('GERAL', new Room('GERAL', { isDefault: true, skins: SKIN_IDS, bots: process.env.DEFAULT_BOTS === undefined ? 23 : +process.env.DEFAULT_BOTS }));

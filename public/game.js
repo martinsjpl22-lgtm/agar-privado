@@ -27,6 +27,16 @@ const grad = (x0, y0, x1, y1, ...cs) => { const g = document.createElement('canv
 let ol = '0,40,70'; // cor do contorno da criatura que está a ser desenhada
 const SK = {
   ouroreal: { a: grad(0, -0.62, 0, 0.62, '#a86200', '#f7b718', '#fff3b0', '#ffcf3a', '#e79a08', '#9a5600'), b: '#fffbe0', c: grad(-0.8, 0, 0.9, 0, '#b06a00', '#ffd75a', '#c98100'), p: 'gold', pc: '#ffffff', rare: 'gold', ol: '112,62,0' },
+  limao: { a: '#cfe83a', b: '#fbffd0', c: '#7fb51e', p: 'bands', pc: 'rgba(255,255,255,.45)' },
+  areia: { a: '#ecd3a0', b: '#fff6e0', c: '#c49a5c', p: 'spots', pc: 'rgba(150,104,52,.45)' },
+  zebra: { a: '#fbfbf8', b: '#ffffff', c: '#2b2f38', p: 'stripes', pc: '#2b2f38' },
+  leopardo: { a: '#f2b24c', b: '#ffe9bd', c: '#b8712a', p: 'leo', pc: '#5a3212' },
+  koi: { a: '#fffaf2', b: '#ffffff', c: '#ff7a3c', p: 'koi', pc: '#ff5f2e' },
+  neon: { a: '#171338', b: '#7d6bff', c: '#ff2fa8', p: 'neon', pc: '#2ff3ff', rare: 'neon', ol: '20,8,60' },
+  galaxia: { a: grad(-0.9, -0.4, 0.9, 0.4, '#0d1238', '#3a1a78', '#7a2a9c', '#1c2a78'), b: '#b9a4ff', c: grad(-0.8, 0, 0.9, 0, '#241a66', '#8a3fd0', '#2f46b8'), p: 'galaxy', pc: '#ffffff', rare: 'galaxy', ol: '16,10,60' },
+  aurora: { a: '#10395c', b: '#c8fff0', c: grad(-0.8, 0, 0.9, 0, '#3f63d8', '#27d3a2', '#7a4fe0'), p: 'aurora', pc: '#38f0b0', rare: 'aurora', ol: '6,40,80' },
+  rubi: { a: grad(0, -0.62, 0, 0.62, '#7a0022', '#e3173f', '#ff6b7d', '#e0143c', '#8c0026'), b: '#ffd6dc', c: grad(-0.8, 0, 0.9, 0, '#8c0026', '#ff4a63', '#b00a30'), p: 'gem', pc: '#ffffff', rare: 'gem', ol: '90,0,28' },
+  arcoiris: { a: grad(-0.2, 0, 0.6, 0, '#ff5f8a', '#ffd24d', '#4dd88a', '#4ab4ff'), b: '#ffffff', c: grad(-0.8, 0, 0.9, 0, '#ff4d6d', '#ffb13d', '#ffe94d', '#3ddc84', '#38b6ff', '#a566ff'), p: 'rain', pc: '#ffffff', rare: 'rain', ol: '60,40,110' },
   cristal: { a: 'rgba(196,242,255,.3)', b: 'rgba(255,255,255,.95)', c: 'rgba(128,214,246,.34)', p: 'glass', pc: '#ffffff', rare: 'glass', ol: '10,82,130' },
   dourado: { a: '#ffc93c', b: '#fff1b0', c: '#ff9a1f', p: '' },
   palhaco: { a: '#ff7a1a', b: '#ffd9b0', c: '#e85d04', p: 'bands', pc: '#ffffff' },
@@ -50,15 +60,26 @@ function hueStyle(h) { h = h | 0; let s = hueSt.get(h); if (!s) { s = { a: 'hsl(
 const stOf = (skin, hue) => (skin && SK[skin]) || hueStyle(hue);
 const SHOAL_ST = [{ a: '#ffe27a', b: '#fff', c: '#ffb703', p: '' }, { a: '#9be7ff', b: '#fff', c: '#3a9fd6', p: '' }, { a: '#ffb3c6', b: '#fff', c: '#e0558f', p: '' }];
 
+const RAIN = Array.from({ length: 24 }, (_, i) => 'hsl(' + i * 15 + ',90%,64%)');
 const IRI = grad(-1, -0.6, 1, 0.6, 'rgba(255,170,220,.3)', 'rgba(255,240,170,.16)', 'rgba(150,255,220,.22)', 'rgba(150,200,255,.3)', 'rgba(215,170,255,.32)');
 function pattern(g, st) {
   g.fillStyle = st.pc;
   switch (st.p) {
-    case 'stripes': for (let x = -1.1; x < 1.2; x += 0.42) g.fillRect(x, -1, 0.16, 2); break;
-    case 'bands': g.fillRect(0.3, -1, 0.22, 2); g.fillRect(-0.2, -1, 0.2, 2); g.fillRect(-0.65, -1, 0.13, 2); break;
-    case 'spots': for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(-0.9 + ((i * 0.53) % 1.8), -0.6 + ((i * 0.37) % 1.2), 0.065 + ((i * 7) % 3) * 0.025, 0, TAU); g.fill(); } break;
-    case 'grad': { const gr = g.createLinearGradient(-1, 0, 1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, st.pc); g.fillStyle = gr; g.fillRect(-1.6, -1, 3.2, 2); break; }
+    case 'stripes': for (let x = -1.1; x < 1.2; x += 0.42) g.fillRect(x, -1.3, 0.16, 2.6); break;
+    case 'bands': g.fillRect(0.3, -1.3, 0.22, 2.6); g.fillRect(-0.2, -1.3, 0.2, 2.6); g.fillRect(-0.65, -1.3, 0.13, 2.6); break;
+    case 'spots': for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(-0.95 + ((i * 0.7549 + 0.3) % 1) * 1.9, -0.55 + ((i * 0.5698 + 0.4) % 1) * 1.1, 0.065 + ((i * 7) % 3) * 0.025, 0, TAU); g.fill(); } break;
+    case 'grad': { const gr = g.createLinearGradient(-1, 0, 1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, st.pc); g.fillStyle = gr; g.fillRect(-1.6, -1.3, 3.2, 2.6); break; }
     case 'gold': { const x = (performance.now() / 2600 % 1) * 5 - 2.5; g.globalAlpha = 0.5; for (const [o, w] of [[0, 0.26], [0.42, 0.08]]) { g.beginPath(); g.moveTo(x + o, -1.2); g.lineTo(x + o + w, -1.2); g.lineTo(x + o + w - 0.9, 1.2); g.lineTo(x + o - 0.9, 1.2); g.closePath(); g.fill(); } g.globalAlpha = 1; break; } // reflexo que atravessa o corpo
+    case 'leo': g.lineWidth = 0.06; g.strokeStyle = st.pc; for (let i = 0; i < 18; i++) { const x = -1 + ((i * 0.7549 + 0.3) % 1) * 2, y = -0.6 + ((i * 0.5698 + 0.4) % 1) * 1.2; g.beginPath(); g.arc(x, y, 0.085, i, i + 4.4); g.stroke(); } break; // rosetas abertas
+    case 'koi': for (const [x, y, a, b, r] of [[0.6, 0.05, 0.24, 0.2, 0.3], [0.02, -0.26, 0.3, 0.2, -0.3], [-0.42, 0.18, 0.24, 0.2, 0.5], [0.12, 0.42, 0.16, 0.1, 0]]) { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); } break;
+    case 'neon': { const t = performance.now() / 900; g.lineCap = 'round'; for (const [y, c, v] of [[-0.3, '#ff2fa8', 1], [-0.1, '#2ff3ff', -1.3], [0.12, '#b6ff3d', 1.2], [0.32, '#ff2fa8', -1]]) { g.setLineDash([0.5, 0.28]); g.lineDashOffset = -t * v; g.strokeStyle = c; for (const [w, al] of [[0.13, 0.3], [0.05, 1]]) { g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.moveTo(-1.3, y); g.quadraticCurveTo(0, y * 1.7, 1.3, y * 0.4); g.stroke(); } } g.setLineDash([]); g.globalAlpha = 1; break; }
+    case 'galaxy': { const t = performance.now() / 1000; for (const [x, y, r, c] of [[-0.35, 0.12, 0.42, 'rgba(255,90,190,.28)'], [0.35, -0.14, 0.4, 'rgba(70,150,255,.32)'], [-0.3, 0.1, 0.22, 'rgba(255,190,240,.3)'], [0.38, -0.12, 0.18, 'rgba(170,220,255,.3)']]) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0.5 + t * 0.12, 0, TAU); g.fill(); }
+      g.fillStyle = '#fff'; for (let i = 0; i < 22; i++) { g.globalAlpha = 0.45 + 0.55 * Math.sin(t * 2 + i * 2.4) ** 2; g.beginPath(); g.arc(-1 + ((i * 0.7549) % 1) * 2.05, -0.62 + ((i * 0.5698) % 1) * 1.24, 0.014 + (i % 4) * 0.008, 0, TAU); g.fill(); } g.globalAlpha = 1; break; }
+    case 'aurora': { const t = performance.now() / 1100; for (const [y, c, k] of [[-0.3, 'rgba(56,240,176,.62)', 0], [0.02, 'rgba(70,200,255,.5)', 2], [0.3, 'rgba(170,110,255,.6)', 4]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 12; i++) { const x = -1.5 + i * 0.25; g.lineTo(x, y + Math.sin(x * 3 + t + k) * 0.12); } for (let i = 12; i >= 0; i--) { const x = -1.5 + i * 0.25; g.lineTo(x, y + 0.2 + Math.sin(x * 2.4 + t * 1.3 + k) * 0.13); } g.closePath(); g.fill(); } break; }
+    case 'gem': { const P = [[-1.2, 0], [-0.62, -0.62], [0, -0.66], [0.6, -0.6], [1.2, 0], [0.6, 0.6], [0, 0.66], [-0.62, 0.62]], Q = [[-0.5, 0], [-0.3, -0.2], [0, -0.24], [0.34, -0.18], [0.56, 0], [0.34, 0.18], [0, 0.24], [-0.3, 0.2]], t = performance.now() / 800; // facetas que cintilam
+      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, v = Math.sin(t + i * 2.3); for (const [A, B, C, o] of [[P[i], P[j], Q[j], 0], [P[i], Q[j], Q[i], 1]]) { const w = v * 0.5 + (o ? 0.35 : -0.2); g.fillStyle = w > 0 ? 'rgba(255,225,230,' + (w * 0.42).toFixed(2) + ')' : 'rgba(80,0,30,' + (-w * 0.5).toFixed(2) + ')'; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.closePath(); g.fill(); } }
+      g.fillStyle = 'rgba(255,190,200,.3)'; g.beginPath(); for (const q of Q) g.lineTo(q[0], q[1]); g.closePath(); g.fill(); break; }
+    case 'rain': { const o = performance.now() / 3200 % 1 * RAIN.length, w = 0.14; for (let i = 0; i < 24; i++) { g.fillStyle = RAIN[(i + (o | 0)) % RAIN.length]; const x = -1.65 + (i - o % 1) * w; g.beginPath(); g.moveTo(x, -1.3); g.lineTo(x + w + 0.02, -1.3); g.lineTo(x + w - 0.28, 1.3); g.lineTo(x - 0.3, 1.3); g.closePath(); g.fill(); } break; }
     case 'glass': // vidro: tons de arco-íris muito leves, bolhas por dentro e brilho no bordo
       g.fillStyle = IRI; g.fillRect(-1.6, -1.3, 3.2, 2.6); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 0.025;
       for (const [x, y, r] of [[-0.25, 0.14, 0.07], [-0.05, 0.24, 0.04], [-0.42, -0.08, 0.045], [0.22, 0.1, 0.05]]) { g.beginPath(); g.arc(x, y + Math.sin(performance.now() / 700 + x * 9) * 0.03, r, 0, TAU); g.stroke(); } break;
@@ -182,10 +203,11 @@ const CR = [
     g.fillStyle = '#10202f'; eye(g, 0.74, -0.2, 0.05); eye(g, 0.74, 0.2, 0.05);
   },
 ];
+const STAR = new Set(['gold', 'glass', 'gem', 'rain']);
 function drawCr(g, tier, st, ph) {
   if (st.glow) { g.fillStyle = 'rgba(125,255,236,.2)'; g.beginPath(); g.arc(0, 0, 1.4, 0, TAU); g.fill(); }
   ol = st.ol || '0,40,70'; CR[tier](g, st, ph); ol = '0,40,70';
-  if (st.rare) { // brilhos em estrela
+  if (STAR.has(st.rare)) { // brilhos em estrela (lendárias)
     const t = performance.now() / 1000; g.fillStyle = st.rare === 'gold' ? '#fffbe0' : '#fff';
     for (const [x, y, o, z] of [[0.2, -0.42, 0, 0.2], [-0.45, 0.3, 1.1, 0.15], [0.55, 0.4, 2.1, 0.13]]) { const q = z * Math.max(0, Math.sin(t * 1.9 + o + 1)); if (q < 0.02) continue; const w = q * 0.2; g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + w, y - w); g.lineTo(x + q, y); g.lineTo(x + w, y + w); g.lineTo(x, y + q); g.lineTo(x - w, y + w); g.lineTo(x - q, y); g.lineTo(x - w, y - w); g.closePath(); g.fill(); }
   }
@@ -629,6 +651,9 @@ function renderFriends() {
       h('button', { class: 'btn sm gray', 'aria-label': 'Remover ' + f.username, onclick: () => { if (confirm('Remover ' + f.username + ' dos amigos?')) act('/api/friends/remove', f.username, () => 'Amigo removido.'); } }, '✕'))))));
   if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));
 }
+const RAR = [['lendaria', 'Lendárias'], ['epica', 'Épicas'], ['rara', 'Raras'], ['comum', 'Comuns']];
+// na loja, as skins com efeitos mexem-se (só as que estão à vista)
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(() => { if (A.modal !== 'shop') return; for (const c of document.querySelectorAll('canvas[data-fx]')) { const r = c.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) paintSkin(c, c.dataset.fx); } }, 50);
 async function renderShop() {
   const body = $('mbody'), top = body.querySelector('.sgrid') ? body.scrollTop : 0; body.textContent = '';
   const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins', go = t => () => { A.shopTab = t; body.scrollTop = 0; renderShop(); };
@@ -638,13 +663,14 @@ async function renderShop() {
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
   const upd = async (path, id, ok) => { msg.textContent = ''; const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } toast(r.d.error || 'Erro.'); return false; };
   const card = (s) => {
-    const have = u && u.owned.includes(s.id), eq = u && u.skin === s.id, c = h('canvas', { width: 168, height: 168 }); paintSkin(c, s.id);
+    const have = u && u.owned.includes(s.id), eq = u && u.skin === s.id, c = h('canvas', { width: 168, height: 168 }); paintSkin(c, s.id); if (SK[s.id] && SK[s.id].rare) c.dataset.fx = s.id;
     let btn;
     if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar');
     else if (eq) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Em uso');
     else if (have) btn = h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', s.id, s.name + ' equipada!') }, 'Equipar');
+    else if (u.coins < s.price) btn = h('button', { class: 'btn sm', 'aria-label': s.name + ': ' + s.price + ' moedas', onclick: () => toast('Faltam-te ' + fmtN(s.price - u.coins) + ' moedas') }, icon(s.cur), fmtN(s.price)); // ainda não chega
     else btn = h('button', { class: 'btn sm coral', 'aria-label': 'Comprar ' + s.name + ' por ' + s.price + ' moedas', onclick: async () => { if (await upd('/api/skin/buy', s.id)) upd('/api/skin/equip', s.id, s.name + ' comprada e equipada!'); } }, [icon(s.cur), fmtN(s.price)]);
-    return h('div', { class: 'scard' + (eq ? ' eq' : '') + (s.rare ? ' rare' : '') }, s.rare ? h('span', { class: 'rtag' }, 'Rara') : '', c, h('div', { class: 'sname' }, s.name), btn);
+    return h('div', { class: 'scard' + (eq ? ' eq' : '') }, c, h('div', { class: 'sname' }, s.name), btn);
   };
   const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'),
     !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Em uso') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
@@ -655,7 +681,10 @@ async function renderShop() {
     return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name + (have ? ' \u00d7' + u.inv[p.id] : '')), h('div', { class: 'pdesc' }, p.desc.replace(/\s*Cada compra = 1 uso\.?/, '') + ' Recarga: ' + p.cd + ' s.'), btn);
   };
   body.append(msg);
-  if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
+  if (tab === 'skins') for (const [k, t] of RAR) {
+    const l = A.skins.filter(s => (s.rar || 'comum') === k); if (!l.length) continue;
+    body.append(h('h3', { class: 'rar ' + k }, t, h('small', null, u ? l.filter(s => u.owned.includes(s.id)).length + ' de ' + l.length : String(l.length))), h('div', { class: 'sgrid ' + k }, k === 'comum' ? none : '', l.map(card)));
+  }
   else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   body.scrollTop = top;
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
