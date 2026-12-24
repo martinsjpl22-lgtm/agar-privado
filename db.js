@@ -6,6 +6,7 @@ const START_COINS = 300, OLD_COINS = 9999, MAX_COINS = 999999999;
 // Estatísticas por conta (contam a partir de 22/12/2026).
 const STATS = ['games', 'deaths', 'play_secs', 'eaten', 'best', 'total_pts', 'last_seen'];
 const statsOf = r => Object.fromEntries(STATS.map(k => [k, Number(r[k]) || 0]));
+const daily = require('./daily');
 class DbError extends Error { constructor(code) { super(code); this.code = code; } }
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
@@ -38,6 +39,12 @@ class FileDb {
     if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
     if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice();
     this.save(); return clone(u);
+  }
+  // Recompensa diária: devolve { user, amount } ou null se hoje já foi recebida.
+  async claimDaily(id, today) {
+    const u = this.d.users.find(x => x.id === id); if (!u || (u.dailyDay || 0) >= today) return null;
+    const n = daily.next(u.dailyDay || 0, u.dailyStreak || 0, today);
+    u.dailyDay = today; u.dailyStreak = n.streak; u.coins = Math.min(MAX_COINS, (u.coins ?? OLD_COINS) + n.amount); this.save(); return { user: clone(u), amount: n.amount };
   }
   // Compra atómica: desconta o preço e grava o inventário só se houver moedas suficientes (senão devolve null).
   async buy(id, price, owned) {
@@ -79,9 +86,10 @@ class PgDb {
       a INT NOT NULL, b INT NOT NULL, requester INT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(a,b))`);
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT NOT NULL DEFAULT ${OLD_COINS}`);
     await this.pool.query('ALTER TABLE users ' + STATS.map(k => `ADD COLUMN IF NOT EXISTS ${k} BIGINT NOT NULL DEFAULT 0`).join(', '));
+    await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_day INT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0');
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, created: Number(r.created) || 0 } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0 } : null; }
   async createUser({ email, username, pass }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS]);
@@ -112,6 +120,13 @@ class PgDb {
     if ('skin' in f) await this.pool.query('UPDATE users SET skin=$1 WHERE id=$2', [f.skin, id]);
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
     return this.findById(id);
+  }
+  async claimDaily(id, today) {
+    const u = await this.findById(id); if (!u || u.dailyDay >= today) return null;
+    const n = daily.next(u.dailyDay, u.dailyStreak, today);
+    // 'daily_day=$5' garante que dois pedidos ao mesmo tempo só pagam uma vez
+    const r = await this.one('UPDATE users SET coins=LEAST($6::int, coins+$1::int), daily_day=$2, daily_streak=$3 WHERE id=$4 AND daily_day=$5 RETURNING *', [n.amount, today, n.streak, id, u.dailyDay, MAX_COINS]);
+    return r && { user: r, amount: n.amount };
   }
   async buy(id, price, owned) {
     return this.one('UPDATE users SET coins=coins-$1, owned=$2 WHERE id=$3 AND coins>=$1 RETURNING *', [price, owned.join(','), id]);

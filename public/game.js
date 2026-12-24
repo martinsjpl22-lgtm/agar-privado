@@ -463,16 +463,40 @@ $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').cl
 
 // ---------- conta ----------
 function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); }
-function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
+// ---------- recompensa diária ----------
+let dailyT = 0, dailyShown = false;
+function syncDaily() {
+  const d = A.user && A.user.daily; $('dbadge').classList.toggle('hidden', !(d && d.ready)); clearTimeout(dailyT);
+  if (d && !d.ready) dailyT = setTimeout(loadMe, (d.wait + 5) * 1000); // à meia-noite volta a haver prémio
+}
+async function loadMe() { if (!A.token) return; const r = await api('/api/me'); if (r.ok) setUser(r.d.user); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
+// abre sozinha uma vez por visita, só no menu e se houver prémio
+function offerDaily() { if (dailyShown || invite || S.inRoom || A.modal || !A.user || !A.user.daily.ready) return; dailyShown = true; openModal('daily'); }
+$('bDaily').onclick = () => openModal(A.user ? 'daily' : 'auth');
+function renderDaily() {
+  const body = $('mbody'), d = A.user.daily, msg = h('p', { class: 'phint' }); body.textContent = '';
+  msg.textContent = d.ready ? 'Entra todos os dias para receberes mais. Se falhares um dia, recomeça no dia 1.' : 'Volta amanhã para receberes ' + d.amounts[d.done % 7] + ' moedas.';
+  const claim = async e => {
+    const b = e.currentTarget; b.disabled = true; const r = await api('/api/daily', 'POST', {});
+    if (r.status === 401) return logout(true);
+    if (r.ok) { setUser(r.d.user); toast('+' + r.d.amount + ' moedas'); } else { toast(r.d.error || 'Erro.'); await loadMe(); }
+    if (A.modal === 'daily') renderDaily();
+  };
+  body.append(h('h2', { id: 'mtitle' }, 'Recompensa diária'), msg,
+    h('ol', { class: 'days' }, d.amounts.map((n, i) => h('li', { class: i < d.done ? 'done' : d.ready && i === d.done ? 'now' : '' }, h('span', null, 'Dia ' + (i + 1)), i < d.done ? h('i', { 'aria-label': 'recebido' }, '✓') : icon('coin'), h('b', null, String(n))))),
+    d.ready ? h('button', { class: 'btn green full', onclick: claim }, 'Receber ' + d.amounts[d.done] + ' moedas') : h('button', { class: 'btn full', onclick: closeModal }, 'Fechar'));
+}
+function setUser(u) { A.user = u; syncDaily(); renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
   const r = await api('/api/me');
-  if (r.ok) { setUser(r.d.user); refreshFriends(); if (!$('nick').value) $('nick').value = r.d.user.username; }
+  if (r.ok) { setUser(r.d.user); refreshFriends(); if (!$('nick').value) $('nick').value = r.d.user.username; offerDaily(); }
   else if (r.status === 401) logout(true); else renderProfile();
 }
 function onAuthed(d) {
   A.token = d.token; store.set('agar_token', d.token); setUser(d.user); send({ t: 'auth', token: d.token });
-  if (!$('nick').value) $('nick').value = d.user.username; refreshFriends(); closeModal(); toast('Bem-vindo, ' + d.user.username + '!');
+  if (!$('nick').value) $('nick').value = d.user.username; refreshFriends(); closeModal(); toast('Bem-vindo, ' + d.user.username + '!'); offerDaily();
 }
 function logout(silent) {
   A.token = ''; store.set('agar_token', ''); A.fr = null; setUser(null); send({ t: 'logout' }); renderBadge(); updateFriendsHud();
@@ -496,7 +520,7 @@ setInterval(() => { if (A.token) refreshFriends(); }, 45000);
 function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
-  ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings, admin: renderAdmin })[kind](arg);
+  ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings, admin: renderAdmin, daily: renderDaily })[kind](arg);
   const f = body.querySelector('input,button'); (isTouch ? $('mclose') : f || $('mclose')).focus({ preventScroll: true }); body.scrollTop = 0;
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;

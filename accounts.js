@@ -44,7 +44,8 @@ function readBody(req) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, ...(isAdmin(u) ? { admin: true } : {}) });
+const daily = require('./daily');
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), ...(isAdmin(u) ? { admin: true } : {}) });
 
 function createApi(db, hooks) {
   async function listFriends(me) {
@@ -94,6 +95,10 @@ function createApi(db, hooks) {
       const uid = verify(req.headers.authorization); const me = uid ? await db.findById(uid) : null;
       if (!me) return fail(401, 'Sessão inválida. Entra outra vez.');
       if (route === 'GET /api/me') return send(200, { user: pub(me) });
+      if (route === 'POST /api/daily') {
+        const r = await db.claimDaily(me.id, daily.dayOf()); if (!r) return fail(409, 'Já recebeste a recompensa de hoje.');
+        hooks.userChanged(me.id, { coins: r.user.coins }); return send(200, { user: pub(r.user), amount: r.amount });
+      }
 
       if (route === 'POST /api/username') {
         if (limited('nm:' + me.id, 10, 600000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');

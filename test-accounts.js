@@ -20,6 +20,11 @@ async function dbContract(name, db) {
   assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
   await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
   await db.deleteFriendship(a.id, b.id); assert.strictEqual((await db.listFriendships(a.id)).length, 0); ok('remover amizade');
+  { const c0 = (await db.findById(b.id)).coins, got = []; const T = 20000;
+    for (const day of [T, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 9]) got.push((await db.claimDaily(b.id, day)).amount);
+    assert.deepStrictEqual(got, [10, 15, 20, 25, 30, 40, 75, 10, 10]); assert(!(await db.claimDaily(b.id, T + 9)));
+    const two = await Promise.all([db.claimDaily(b.id, T + 10), db.claimDaily(b.id, T + 10)]); assert.strictEqual(two.filter(Boolean).length, 1);
+    assert.strictEqual((await db.findById(b.id)).coins, c0 + 235 + 15); ok('recompensa diária: sequência, recomeço, falha de um dia e nunca paga duas vezes'); }
 }
 
 (async () => {
@@ -48,6 +53,11 @@ async function dbContract(name, db) {
   r = await call('/api/login', 'POST', { login: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('login por nome de utilizador');
   r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
   r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.email, 'ana@ex.pt'); r = await call('/api/me', 'GET', null, ta + 'x'); assert.strictEqual(r.s, 401); r = await call('/api/me'); assert.strictEqual(r.s, 401); ok('sessão válida / adulterada / ausente');
+  { const D = require('./daily'), day = x => D.dayOf(Date.parse(x));
+    assert.strictEqual(day('2026-07-01T22:59:00Z') + 1, day('2026-07-01T23:01:00Z')); assert.strictEqual(day('2026-12-24T23:59:00Z') + 1, day('2026-12-25T00:01:00Z')); ok('o dia muda à meia-noite de Lisboa (verão e inverno)');
+    const nv = (await call('/api/register', 'POST', { email: 'dia@ex.pt', username: 'Diana', password: 'senha-da-diana' })).d; assert(nv.user.daily.ready && nv.user.daily.done === 0);
+    r = await call('/api/daily', 'POST', {}); assert.strictEqual(r.s, 401); r = await call('/api/daily', 'POST', {}, nv.token); assert(r.d.amount === 10 && r.d.user.coins === 310 && !r.d.user.daily.ready && r.d.user.daily.done === 1);
+    r = await call('/api/daily', 'POST', {}, nv.token); assert.strictEqual(r.s, 409); ok('recompensa diária pela API: 1 vez por dia, só com conta'); }
   r = await call('/api/skins'); assert(r.d.skins.length === 28 && r.d.skins.every(s => ['comum', 'rara', 'epica', 'lendaria'].includes(s.rar)) && new Set(r.d.skins.map(s => s.id)).size === 28); ok('catálogo com 28 skins, todas com raridade');
   r = await call('/api/skin/buy', 'POST', { id: 'ouroreal' }, tr); assert(r.s === 400 && /insuficientes/.test(r.d.error)); ok('skin lendária não se compra com o saldo inicial');
   r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
