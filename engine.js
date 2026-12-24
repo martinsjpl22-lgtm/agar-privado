@@ -25,8 +25,8 @@ const mergeDelay = m => 12000 + m * 20;
 const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];
 const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 15);
 
-// Moedas ganhas numa vida (só na Sala Geral): 1 por cada 25 pontos acima dos 40 iniciais + 5 por peixe comido, até 500.
-const coinsFor = (peak, eaten) => Math.min(500, Math.floor(Math.max(0, (peak || 0) - 40) / 25) + 5 * (eaten || 0));
+// Moedas ganhas numa vida (só na Sala Geral): 1 por cada 100 pontos acima dos 40 iniciais + 1 por peixe comido, até 100.
+const coinsFor = (peak, eaten) => Math.min(100, Math.floor(Math.max(0, (peak || 0) - 40) / 100) + (eaten || 0));
 class Room {
   constructor(code, o = {}) {
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
