@@ -47,7 +47,8 @@ class FileDb {
   async addGame(id, st) {
     const u = this.d.users.find(x => x.id === id); if (!u) return;
     const s = u.stats || (u.stats = statsOf({}));
-    s.games++; s.deaths += st.died ? 1 : 0; s.play_secs += st.secs; s.eaten += st.eaten; s.best = Math.max(s.best, st.peak); s.total_pts += st.peak; s.last_seen = Date.now(); this.save();
+    s.games++; s.deaths += st.died ? 1 : 0; s.play_secs += st.secs; s.eaten += st.eaten; s.best = Math.max(s.best, st.peak); s.total_pts += st.peak; s.last_seen = Date.now();
+    u.coins = Math.min(MAX_COINS, (u.coins ?? START_COINS) + (st.coins || 0)); this.save(); return u.coins;
   }
   async touch(id) { const u = this.d.users.find(x => x.id === id); if (u) { (u.stats || (u.stats = statsOf({}))).last_seen = Date.now(); this.save(); } }
   async listUsers() { return this.d.users.map(u => ({ id: u.id, username: u.username })); }
@@ -115,8 +116,9 @@ class PgDb {
     return this.one('UPDATE users SET coins=coins-$1, owned=$2 WHERE id=$3 AND coins>=$1 RETURNING *', [price, owned.join(','), id]);
   }
   async addGame(id, st) {
-    await this.pool.query('UPDATE users SET games=games+1, deaths=deaths+$2, play_secs=play_secs+$3, eaten=eaten+$4, best=GREATEST(best,$5), total_pts=total_pts+$5, last_seen=$6 WHERE id=$1',
-      [id, st.died ? 1 : 0, st.secs, st.eaten, st.peak, Date.now()]);
+    const r = await this.pool.query('UPDATE users SET games=games+1, deaths=deaths+$2, play_secs=play_secs+$3, eaten=eaten+$4, best=GREATEST(best,$5), total_pts=total_pts+$5, last_seen=$6, coins=LEAST($8::int, coins+$7::int) WHERE id=$1 RETURNING coins',
+      [id, st.died ? 1 : 0, st.secs, st.eaten, st.peak, Date.now(), st.coins || 0, MAX_COINS]);
+    return r.rows[0] ? r.rows[0].coins : null;
   }
   async touch(id) { await this.pool.query('UPDATE users SET last_seen=$2 WHERE id=$1', [id, Date.now()]); }
   async listUsers() { return (await this.pool.query('SELECT id, username FROM users')).rows; }

@@ -26,7 +26,7 @@ async function presenceChanged(id) {
 }
 const userChanged = (id, f) => {
   const s = presence.get(id); if (!s) return;
-  if ('coins' in f) for (const c of s) c.send(JSON.stringify({ t: 'coins', coins: f.coins }), true);
+  if ('coins' in f) for (const c of s) c.send(JSON.stringify({ t: 'coins', coins: f.coins, won: f.won }), true);
   for (const c of s) { if (c.user) Object.assign(c.user, f); if (c.p && c.room) { c.p.skin = c.user.skin; c.room.bc({ t: 'pl', p: [c.p.id, c.p.name, c.p.hue, c.p.skin] }); } }
 };
 const ready = (async function init() {
@@ -139,7 +139,7 @@ class Client {
         }
         if (r.humans() >= MAX_HUMANS) return this.err('Sala cheia.');
         this.room = r; this.p = r.addHuman((s, f) => this.send(s, f), m.name || (this.user && this.user.username), this.user ? this.user.skin : '');
-        this.p.onEnd = st => { const u = this.user; if (u && db) db.addGame(u.id, st).catch(e => console.error('stats', e.message)); };
+        this.p.onEnd = st => { const u = this.user; if (u && db) db.addGame(u.id, st).then(coins => { if (st.coins && coins != null) userChanged(u.id, { coins, won: st.coins }); }).catch(e => console.error('stats', e.message)); };
         this.pres(); break;
       }
       case 'pw': {

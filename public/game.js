@@ -316,7 +316,8 @@ function onMsg(m) {
     case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
     case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); break;
-    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + fmtN(d) + ' moedas!'); } break;
+    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); const w = $('wonN');
+      if (m.won && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(m.won); else if (m.won) toast('Ganhaste ' + fmtN(m.won) + ' moedas'); else if (d > 0) toast('Recebeste ' + fmtN(d) + ' moedas!'); } break;
   }
 }
 let lastSnap = 0, snapT = 0, showMass = !!store.get('agar_mass');
@@ -370,7 +371,9 @@ let invite = (params.get('sala') || '').toUpperCase().slice(0, 12);
 function fmtT(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function showStats(m) {
   const el = $('stats'); el.textContent = ''; el.classList.toggle('hidden', !m);
-  if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Comidos')), h('div', { class: 'st' }, h('b', null, fmtN(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos')));
+  if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Comidos')), h('div', { class: 'st' }, h('b', null, fmtN(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos')),
+    // com conta, o ganho só aparece depois de gravado no servidor
+    h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
 }
 function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
@@ -638,7 +641,7 @@ async function renderShop() {
   };
   body.append(msg);
   if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  else body.append(h('p', { class: 'phint' }, isTouch ? 'Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas a jogar. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas a jogar. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   body.scrollTop = top;
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }

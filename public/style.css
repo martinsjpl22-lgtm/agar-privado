@@ -108,7 +108,7 @@ small{color:var(--ink2);font-size:13px}
 #leave{width:100%;flex:none}
 #stats{display:flex;width:100%}
 #stats .st{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.15}#stats .st + .st{border-left:1px solid var(--line)}
-#stats .st b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}#stats .st .sl{font-size:13px;font-weight:600;color:var(--ink2)}
+#stats .st b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}#stats .won b{color:#c98500}#stats .st .sl{font-size:13px;font-weight:600;color:var(--ink2)}
 .mtr,.mbl,.mbr{position:fixed;display:flex;gap:10px;z-index:2}
 .mtr{top:var(--et);right:var(--er)}.mbl{bottom:var(--eb);left:var(--el)}.mbr{bottom:var(--eb);right:var(--er)}
 .sqb,.shopb,.pill{height:50px;border:0;border-radius:17px;background:var(--panel);box-shadow:var(--sh1)}

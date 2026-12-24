@@ -103,12 +103,15 @@ async function dbContract(name, db) {
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); await wait(300); assert(get(wa, 'inv').pop().inv.rede === 1); ok('poder comprado funciona em jogo (alvo automático), gasta 1 unidade e envia a recarga');
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
   wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
-  { const rm = rooms.get(initR.code), pr = rm.players.get(initR.id); pr.born = Date.now() - 65000; pr.eaten = 3; pr.peak = 812.6; rm.die(pr, Date.now()); pr.cells = [];
+  { const { coinsFor } = require('./engine'); assert.deepStrictEqual([coinsFor(40, 0), coinsFor(812.6, 3), coinsFor(300, 0), coinsFor(22500, 50)], [0, 45, 10, 500]);
+    const c0 = (await call('/api/me', 'GET', null, tr)).d.user.coins; wr.msgs.length = 0;
+    const rm = rooms.get(initR.code), pr = rm.players.get(initR.id); pr.born = Date.now() - 65000; pr.eaten = 3; pr.peak = 812.6; rm.die(pr, Date.now()); pr.cells = [];
     await wait(200); let st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats;
     assert(st.games === 1 && st.deaths === 1 && st.eaten === 3 && st.best === 812 && st.play_secs >= 65 && st.last_seen > 0 && st.online === true && st.room === initR.code);
+    assert.strictEqual(get(wr, 'dead').pop().coins, 45); assert.deepStrictEqual(get(wr, 'coins').pop(), { t: 'coins', coins: c0 + 45, won: 45 });
     rm.spawn(pr); pr.born = Date.now() - 10000; pr.peak = 300; wr.send(JSON.stringify({ t: 'leave' })); await wait(250);
     st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats; assert(st.games === 2 && st.deaths === 1 && st.best === 812 && st.total_pts === 1112);
-    ok('estatísticas gravadas ao morrer e ao sair da sala');
+    assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, c0 + 55 + 5 * pr.eaten); ok('estatísticas e moedas gravadas ao morrer e ao sair da sala');
     wr.send(JSON.stringify({ t: 'join', room: initR.code, name: '' })); await wait(250); }
   { const rm = rooms.get(initR.code), cnt = () => [...rm.players.values()].filter(q => q.minion).length;
     wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'minions', on: true, mode: 'track' })); await wait(200); assert(!get(wa, 'minions').length && cnt() === 0); ok('jogador normal não consegue ligar bots de administrador');

@@ -25,6 +25,8 @@ const mergeDelay = m => 12000 + m * 20;
 const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];
 const clean = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 15);
 
+// Moedas ganhas numa vida: 1 por cada 25 pontos acima dos 40 iniciais + 5 por peixe comido, até 500.
+const coinsFor = (peak, eaten) => Math.min(500, Math.floor(Math.max(0, (peak || 0) - 40) / 25) + 5 * (eaten || 0));
 class Room {
   constructor(code, o = {}) {
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
@@ -115,12 +117,12 @@ class Room {
     p.alive = false;
     if (p.minion) { p.gone = true; return; }
     if (p.bot) p.respawnAt = now + 3000 + Math.random() * 4000;
-    else { this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0 }); this.endLife(p, now, true); }
+    else { this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0, coins: coinsFor(p.peak, p.eaten) }); this.endLife(p, now, true); }
   }
   // Fim de uma vida (morte, sair da sala, recomeçar): avisa quem estiver à escuta (estatísticas da conta).
   endLife(p, now, died) {
     if (p.bot || !p.onEnd || !p.born) return;
-    const st = { died, secs: Math.round((now - p.born) / 1000), eaten: p.eaten || 0, peak: Math.floor(p.peak || 0) }; p.born = 0;
+    const st = { died, secs: Math.round((now - p.born) / 1000), eaten: p.eaten || 0, peak: Math.floor(p.peak || 0), coins: coinsFor(p.peak, p.eaten) }; p.born = 0;
     try { p.onEnd(st); } catch (e) { console.error('onEnd', e.message); }
   }
   split(p, now) {
@@ -497,4 +499,4 @@ class Room {
     }
   }
 }
-module.exports = { Room, CFG, clean, MINION };
+module.exports = { coinsFor, Room, CFG, clean, MINION };
