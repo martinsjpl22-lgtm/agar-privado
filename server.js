@@ -8,7 +8,7 @@ const { SKINS, POWER_IDS, parseOwned, packOwned } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.woff2': 'font/woff2',  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SKIN_IDS = SKINS.map(s => s.id);
 
 const rooms = new Map();
@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); }
-    res.writeHead(200, { ...SEC, 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { ...SEC, 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': file.endsWith('.woff2') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     res.end(data);
   });
 });

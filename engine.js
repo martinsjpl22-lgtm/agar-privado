@@ -68,7 +68,7 @@ class Room {
     this.players.set(p.id, p); return p;
   }
   addHuman(send, name, skin) {
-    const p = this.makePlayer(clean(name) || 'Célula', false, send, skin);
+    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
     this.ctl(p, { t: 'init', id: p.id, code: this.code, pub: this.pub, level: this.level, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
       players: [...this.players.values()].map(q => [q.id, q.name, q.hue, q.skin]) });

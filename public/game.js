@@ -11,6 +11,7 @@ S.shell = null; S.nets = [];
 const cam = { x: 3500, y: 3500, s: 1 }, mouse = { x: 0, y: 0 };
 const params = new URLSearchParams(location.search);
 const rad = m => 10 * Math.sqrt(m);
+const fmtN = n => Math.floor(n).toLocaleString('pt-PT');
 const menuOpen = () => !$('menu').classList.contains('hidden');
 
 const rnd = seed => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -144,8 +145,8 @@ const CR = [
     for (const m of [-1, 1]) {
       g.beginPath(); g.moveTo(0.5, m * 0.35); g.lineTo(0.85, m * 0.62); g.lineWidth = 0.12; g.stroke();
       g.save(); g.translate(1.05, m * (0.62 - s * 0.03 * m)); g.fillStyle = st.a;
-      g.beginPath(); g.ellipse(0.1, 0, 0.3, 0.2, m * 0.4, 0, TAU); g.fill(); g.lineWidth = 0.04; g.strokeStyle = 'rgba(0,40,70,.35)'; g.stroke();
-      g.fillStyle = st.c; g.beginPath(); g.moveTo(0.28, -m * 0.02); g.lineTo(0.62, m * 0.04 * 0 - m * 0.08); g.lineTo(0.5, m * 0.12); g.closePath(); g.fill(); g.restore();
+      g.rotate(-m * 0.35); g.beginPath(); g.moveTo(-0.16, 0); g.bezierCurveTo(-0.12, -0.3, 0.3, -0.34, 0.5, -0.1); g.quadraticCurveTo(0.3, -0.12, 0.16, 0); g.quadraticCurveTo(0.3, 0.1, 0.46, 0.1); g.bezierCurveTo(0.3, 0.3, -0.1, 0.27, -0.16, 0); g.closePath();
+      g.fill(); g.lineWidth = 0.04; g.strokeStyle = 'rgba(0,40,70,.35)'; g.stroke(); g.restore(); g.strokeStyle = st.c;
     }
     paint(g, st, g2 => g2.ellipse(0, 0, 0.72, 0.58, 0, 0, TAU), [0.1, 0.4, 0.25]);
     g.strokeStyle = 'rgba(0,40,70,.25)'; g.lineWidth = 0.04; g.beginPath(); g.arc(0, 0, 0.35, -0.9, 0.9); g.stroke();
@@ -303,8 +304,8 @@ function onMsg(m) {
     case 'pl': players.set(m.p[0], { n: m.p[1], h: m.p[2], s: m.p[3] || '' }); break;
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
-    case 'restart': S.alive = true; for (const k in cdEnd) delete cdEnd[k]; tickBar(); break;
-    case 'dead': S.alive = false; for (const k in cdEnd) delete cdEnd[k]; tickBar(); showMenu('Foste comido por ' + (m.by || 'alguém') + '.'); showStats(m); break;
+    case 'restart': S.alive = true; if ($('menu').classList.contains('deadmode')) $('menu').classList.add('hidden'); for (const k in cdEnd) delete cdEnd[k]; tickBar(); break;
+    case 'dead': S.alive = false; for (const k in cdEnd) delete cdEnd[k]; tickBar(); showMenu('Foste comido por ' + (m.by || 'alguém')); showStats(m); break;
     case 'lvl': S.level = m.level; $('hlvl').value = m.level; break;
     case 'err': if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = m.m; else showMenu(m.m); break;
     case 'rooms': S.rooms = m.list; if (A.modal === 'extra') fillRooms(); break;
@@ -315,10 +316,13 @@ function onMsg(m) {
     case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
     case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); break;
-    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + d + ' moedas!'); } break;
+    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); if (d > 0) toast('Recebeste ' + fmtN(d) + ' moedas!'); } break;
   }
 }
-let lastSnap = 0, snapT = 0;
+let lastSnap = 0, snapT = 0, showMass = !!store.get('agar_mass');
+// efeitos curtos: a comida (e quem é comido) encolhe para dentro de quem o comeu
+const fx = [];
+function eater(x, y, pad, min) { let b = null, bd = 0; for (const c of cells.values()) { if (c.g !== gen || c.r <= min) continue; const d = Math.hypot(c.x - x, c.y - y) - c.r - pad; if (d < bd) { bd = d; b = c; } } return b; }
 const DBG = new URLSearchParams(location.search).has('debug'); const dbg = { iv: [], fr: [], el: null };
 if (DBG) { dbg.el = document.createElement('div'); dbg.el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:12px monospace;background:#000a;color:#0f0;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre'; document.body.append(dbg.el);
   setInterval(() => { const a = dbg.iv.splice(0), f = dbg.fr.splice(0); if (!a.length) return; a.sort((x, y) => x - y); f.sort((x, y) => x - y); const q = (v, p) => v[Math.floor(v.length * p)] | 0;
@@ -333,24 +337,24 @@ function snapshot(m) {
   }
   for (const v of m.v) { let e = viruses.get(v[0]); if (!e) { e = { x: v[1], y: v[2], r: rad(v[3]) }; viruses.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.tr = rad(v[3]); e.g = gen; }
   for (const v of m.e) { let e = ejects.get(v[0]); if (!e) { e = { x: v[1], y: v[2] }; ejects.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.h = v[3]; e.g = gen; }
-  for (const [id, e] of cells) if (e.g !== gen) cells.delete(id);
+  for (const [id, e] of cells) if (e.g !== gen) { cells.delete(id); const t = eater(e.x, e.y, e.r * 0.4, e.r); if (t && fx.length < 80) fx.push({ e, t, x: e.x, y: e.y, a: 0, d: 0.2 }); }
   for (const [id, e] of viruses) if (e.g !== gen) viruses.delete(id);
   for (const [id, e] of ejects) if (e.g !== gen) ejects.delete(id);
   S.shell = m.sl || null; S.nets = m.nt || [];
   for (const f of m.sh || []) { let e = shoal.get(f[0]); if (!e) { e = { x: f[1], y: f[2], ang: 0, lx: f[1], ly: f[2], ph: Math.random() * 6, st: f[0] % 3 }; shoal.set(f[0], e); } e.tx = f[1]; e.ty = f[2]; e.g = gen; }
   for (const [id, e] of shoal) if (e.g !== gen) shoal.delete(id);
   for (const p of m.pa) pellets.set(p[0], p);
-  for (const id of m.pr) pellets.delete(id);
+  for (const id of m.pr) { const p = pellets.get(id); if (!p) continue; pellets.delete(id); if (fx.length < 60) { const t = eater(p[1], p[2], 30, 0); if (t) fx.push({ c: PEL[p[3]], t, x: p[1], y: p[2], a: 0, d: 0.12 }); } }
   if (m.lb) { lb = m.lb; S.rk = m.rk || 0; if ($('lb').classList.contains('open')) renderLb(); setCount(m.n); }
 }
 
 // ---------- classificação retrátil (abre ao clicar, fecha em 5 s) ----------
 function renderLb() {
   const ol = $('lbl'); ol.textContent = '';
-  const add = (txt, cls) => ol.append(h('li', cls ? { class: cls } : null, txt));
+  const add = (pos, name, tot, cls) => ol.append(h('li', cls ? { class: cls } : null, pos ? [h('i', null, String(pos)), h('span', null, name), tot == null ? null : h('em', null, fmtN(tot))] : null));
   let inTop = false;
-  lb.slice(0, 5).forEach((r, i) => { const me = r[0] === S.me; if (me) inTop = true; add((i + 1) + '. ' + (r[1] || 'Uma célula'), me ? 'me' : ''); });
-  if (!inTop && S.alive && S.rk > 0) { add('', 'gap'); const p = players.get(S.me); add(S.rk + '. ' + ((p && p.n) || 'Tu'), 'me'); }
+  lb.slice(0, 5).forEach((r, i) => { const me = r[0] === S.me; if (me) inTop = true; add(i + 1, r[1] || 'Sem nome', r[2], me ? 'me' : ''); });
+  if (!inTop && S.alive && S.rk > 0) { add(0, '', null, 'gap'); const p = players.get(S.me); add(S.rk, (p && p.n) || 'Tu', lastMass, 'me'); }
 }
 function setLb(open) {
   clearTimeout(lbTimer); $('lb').classList.toggle('open', open); $('lbBtn').setAttribute('aria-expanded', open);
@@ -366,13 +370,13 @@ let invite = (params.get('sala') || '').toUpperCase().slice(0, 12);
 function fmtT(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function showStats(m) {
   const el = $('stats'); el.textContent = ''; el.classList.toggle('hidden', !m);
-  if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo vivo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Pessoas comidas')), h('div', { class: 'st' }, h('b', null, String(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos obtidos')));
+  if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Comidos')), h('div', { class: 'st' }, h('b', null, fmtN(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos')));
 }
 function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
-  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); pauseWatch();
+  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom);
 }
 function updateHud() {
@@ -386,7 +390,7 @@ const ICO_FR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentCol
 function setCount(n) { const el = $('count'); el.textContent = ''; el.insertAdjacentHTML('beforeend', ICO_PL); el.append(String(n)); }
 function updateFriendsHud() {
   const el = $('fhud'); if (!A.user || !A.fr) { el.textContent = ''; return; }
-  const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = ''; el.insertAdjacentHTML('beforeend', ICO_FR); el.append(String(n));
+  const n = A.fr.friends.filter(f => f.room && f.room === S.code).length; el.textContent = ''; el.insertAdjacentHTML('beforeend', ICO_FR); if (n) el.append(String(n)); else el.textContent = '';
 }
 const nick = () => { const n = $('nick').value.trim(); store.set('agar_nick', n); return n; };
 function joinRoom(create, code, opts = {}) {
@@ -412,13 +416,13 @@ $('copy').onclick = () => {
   setTimeout(() => ($('copy').textContent = 'Copiar convite'), 1500);
 };
 $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
-for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => toast(A.user ? 'Ainda não há forma de ganhar moedas.' : 'Entra na tua conta para teres moedas.');
+for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => openModal('auth');
 $('nick').value = store.get('agar_nick');
 if (invite) showMsg('Convite para a sala ' + invite, true);
 $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
 
 // ---------- conta ----------
-function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = A.user ? A.user.coins : 0; $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); }
+function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); }
 function setUser(u) { A.user = u; renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 async function loadMe() {
   if (!A.token) { renderProfile(); return; }
@@ -453,7 +457,7 @@ function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
   ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings, admin: renderAdmin })[kind](arg);
-  const f = body.querySelector('input,button'); (f || $('mclose')).focus();
+  const f = body.querySelector('input,button'); (isTouch ? $('mclose') : f || $('mclose')).focus({ preventScroll: true }); body.scrollTop = 0;
 }
 $('mclose').onclick = closeModal; $('mback').onclick = closeModal;
 $('bFriends').onclick = () => { openModal('friends'); refreshFriends(); };
@@ -489,7 +493,7 @@ async function renderAdmin(tab) {
       const d = await call('/api/admin/coins', { amount: sign * n }); if (d) { show(d.player); toast((sign > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas a ' + d.player.username + '.'); } };
     sel.onchange = () => { A.admSel = sel.value; look(); };
     pane.append(h('div', { class: 'addrow' }, amt, ...[100, 1000, 10000].map(n => h('button', { class: 'btn gray q', onclick: () => { amt.value = n; } }, String(n)))),
-      h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => give(-1) }, 'Tirar')), who);
+      h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn red', onclick: () => give(-1) }, 'Tirar')), who);
     look();
   } else {
     const grid = h('div', { class: 'astats' });
@@ -530,23 +534,23 @@ function renderExtra() {
   code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
   const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (store.get('agar_lvl') || 'normal') }, t)));
   const bots = h('input', { type: 'range', min: 0, max: 115, value: 23 }), bv = h('b', null, '23'); bots.oninput = () => (bv.textContent = bots.value);
-  const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, '\u{1F310} P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, '\u{1F512} Privada');
-  const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista de salas p\u00fablicas: qualquer pessoa pode entrar.' : 'N\u00e3o aparece na lista: s\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
+  const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, 'P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, 'Privada');
+  const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista e qualquer pessoa pode entrar.' : 'S\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
   const colA = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
-    h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', style: 'margin-left:8px;width:auto;display:inline-block;padding:4px 12px', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }));
+    h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', onclick: () => send({ t: 'rooms' }) }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }));
   const colB = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Criar sala'), h('div', { class: 'tabs' }, bPub, bPri), hint,
-    h('label', { class: 'row' }, 'Bots: ', bv, bots),
-    h('label', { class: 'row' }, 'N\u00edvel: ', lvl),
+    h('label', { class: 'row' }, 'Bots', bv, bots),
+    h('label', { class: 'row' }, 'N\u00edvel dos bots', lvl),
     h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value, level: lvl.value }) }, 'Criar sala'));
-  body.append(h('h2', { id: 'mtitle' }, 'Jogar com amigos'), msg, h('div', { class: 'xgrid' }, colA, colB));
+  body.append(h('h2', { id: 'mtitle' }, 'Salas'), msg, h('div', { class: 'xgrid' }, colA, colB));
   fillRooms(); send({ t: 'rooms' });
 }
 function renderSettings() {
   const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
-  c.checked = !!store.get('agar_mass'); c.onchange = () => store.set('agar_mass', c.checked ? '1' : '');
+  c.checked = !!store.get('agar_mass'); c.onchange = () => { showMass = c.checked; store.set('agar_mass', showMass ? '1' : ''); };
   const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
   const acc = u
     ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
@@ -564,9 +568,9 @@ function renderSettings() {
   const inRoomHost = S.inRoom && !S.def && S.host === S.me;
   const lvlSel = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (inRoomHost ? S.level : (store.get('agar_lvl') || 'normal')) }, t)));
   lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) send({ t: 'cfg', level: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
-  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots: ', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares em Extra (a Sala Geral é sempre Normal).'));
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar massa dentro das células'),
-    h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
+  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
+    isTouch ? null : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
@@ -608,40 +612,41 @@ function renderFriends() {
   if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));
 }
 async function renderShop() {
-  const body = $('mbody'); body.textContent = '';
-  body.append(h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'bal' }, h('div', { class: 'pill' }, icon('coin'), h('b', null, String(A.user ? A.user.coins : 0)))));
+  const body = $('mbody'), top = body.querySelector('.sgrid') ? body.scrollTop : 0; body.textContent = '';
+  const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins', go = t => () => { A.shopTab = t; body.scrollTop = 0; renderShop(); };
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: go('skins') }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: go('poderes') }, 'Poderes')),
+    h('div', { class: 'pill' }, icon('coin'), h('b', null, fmtN(A.user ? A.user.coins : 0)))));
   if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
   const upd = async (path, id, ok) => { const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } msg.textContent = r.d.error || 'Erro.'; return false; };
   const card = (s) => {
     const have = u && u.owned.includes(s.id), eq = u && u.skin === s.id, c = h('canvas', { width: 168, height: 168 }); paintSkin(c, s.id);
     let btn;
-    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar');
-    else if (eq) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓');
+    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar');
+    else if (eq) btn = h('button', { class: 'btn sm gray', disabled: true }, 'Em uso');
     else if (have) btn = h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', s.id, s.name + ' equipada!') }, 'Equipar');
-    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: async () => { if (await upd('/api/skin/buy', s.id)) upd('/api/skin/equip', s.id, s.name + ' comprada e equipada!'); } }, 'Comprar');
-    return h('div', { class: 'scard' + (eq ? ' eq' : '') }, c, h('div', { class: 'sname' }, s.name), h('div', { class: 'sprice' }, s.price ? [icon(s.cur), s.price] : 'Grátis'), btn);
+    else btn = h('button', { class: 'btn sm coral', 'aria-label': 'Comprar ' + s.name + ' por ' + s.price + ' moedas', onclick: async () => { if (await upd('/api/skin/buy', s.id)) upd('/api/skin/equip', s.id, s.name + ' comprada e equipada!'); } }, [icon(s.cur), fmtN(s.price)]);
+    return h('div', { class: 'scard' + (eq ? ' eq' : '') }, c, h('div', { class: 'sname' }, s.name), btn);
   };
-  const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'), h('div', { class: 'sprice' }, 'Grátis'),
-    !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Equipada ✓') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
+  const none = h('div', { class: 'scard' + (u && !u.skin ? ' eq' : '') }, (() => { const c = h('canvas', { width: 168, height: 168 }); paintSkin(c, ''); return c; })(), h('div', { class: 'sname' }, 'Sem skin'),
+    !u ? h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar') : (!u.skin ? h('button', { class: 'btn sm gray', disabled: true }, 'Em uso') : h('button', { class: 'btn sm green', onclick: () => upd('/api/skin/equip', '', 'Skin removida.') }, 'Equipar')));
   const pcard = p => {
     const have = u && (u.inv || {})[p.id] > 0; let btn;
-    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar para usar');
-    else btn = h('button', { class: 'btn sm orange-b', style: 'background:#f4600c;--sh:#b8430a', onclick: () => upd('/api/skin/buy', p.id, p.name + ' +1!') }, 'Comprar' + (have ? ' (tens ' + u.inv[p.id] + ')' : ''));
-    return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name), h('div', { class: 'pdesc' }, p.desc), h('div', { class: 'sprice' }, [icon(p.cur), p.price, ' \u00b7 recarga ' + p.cd + ' s']), btn);
+    if (!u) btn = h('button', { class: 'btn sm blue', onclick: () => openModal('auth') }, 'Entrar');
+    else btn = h('button', { class: 'btn sm coral', 'aria-label': 'Comprar ' + p.name + ' por ' + p.price + ' moedas', onclick: () => upd('/api/skin/buy', p.id, p.name + ' +1!') }, icon(p.cur), fmtN(p.price));
+    return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name + (have ? ' \u00d7' + u.inv[p.id] : '')), h('div', { class: 'pdesc' }, p.desc.replace(/\s*Cada compra = 1 uso\.?/, '') + ' Recarga: ' + p.cd + ' s.'), btn);
   };
-  const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins';
-  const tabs = h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: () => { A.shopTab = 'skins'; renderShop(); } }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: () => { A.shopTab = 'poderes'; renderShop(); } }, '\u26A1 Poderes'));
-  body.append(tabs, msg);
+  body.append(msg);
   if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  else body.append(h('p', { class: 'phint' }, 'Cada compra dá 1 uso. Durante o jogo, toca no ícone \u26A1 para ver e usar os teus poderes (ou as teclas 1-5).'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, isTouch ? 'Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  body.scrollTop = top;
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
 
 // ---------- entrada (rato, teclado, toque) ----------
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-cv.addEventListener('touchstart', e => { const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: true });
-cv.addEventListener('touchmove', e => { const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; e.preventDefault(); }, { passive: false });
+cv.addEventListener('touchstart', e => { const t = e.targetTouches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: true });
+cv.addEventListener('touchmove', e => { const t = e.targetTouches[0]; mouse.x = t.clientX; mouse.y = t.clientY; e.preventDefault(); }, { passive: false });
 const split = () => send({ t: 'sp' }), eject = () => send({ t: 'w' });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
@@ -678,30 +683,36 @@ resize();
 
 // ---------- desenho ----------
 const col = (hue, l) => 'hsl(' + hue + ',90%,' + l + '%)';
-const PEL = ['#ff8fab', '#ffb703', '#06d6a0', '#4cc9f0', '#b388eb', '#ff9770', '#80ed99', '#f72585', '#ffd60a', '#48cae4', '#ff6b6b', '#2ec4b6'];
-const deco = (() => { const r = rnd(42); return Array.from({ length: 22 }, () => [r(), 0.08 + r() * 0.84, (r() * 360) | 0, 5 + r() * 7]); })();
-const bubbles = (() => { const r = rnd(7); return Array.from({ length: 34 }, () => [r(), r(), 2 + r() * 8, 0.5 + r(), r() * 6]); })();
+const PEL = ['#ff7d92', '#ffb13d', '#22c39a', '#35aee2', '#a486e8', '#ff9266', '#5fcf83', '#ee5c9c', '#f5c52f', '#2fbcd3', '#f56a6a', '#1fae9f'];
+const deco = (() => { const r = rnd(42); return Array.from({ length: 11 }, () => [r(), 0.08 + r() * 0.84, (r() * 360) | 0, 5 + r() * 7]); })();
+const bubbles = (() => { const r = rnd(7); return Array.from({ length: 20 }, () => [r(), r(), 2 + r() * 8, 0.5 + r(), r() * 6]); })();
 function netMesh(g, x, y, r) {
   g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   g.strokeStyle = 'rgba(112,78,36,.95)'; g.lineWidth = Math.max(2, r * 0.045); g.beginPath(); const st = r / 3;
   for (let i = -6; i <= 6; i++) { g.moveTo(x + i * st - r, y - r); g.lineTo(x + i * st + r, y + r); g.moveTo(x + i * st + r, y - r); g.lineTo(x + i * st - r, y + r); }
   g.stroke(); g.restore(); g.lineWidth = Math.max(3, r * 0.06); g.strokeStyle = 'rgba(112,78,36,.95)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
 }
-function drawVirus(x, y, r) { // ouriço-do-mar: rebenta células grandes, como os vírus
-  ctx.save(); ctx.translate(x, y); const n = 26;
-  ctx.fillStyle = '#4b2a85'; ctx.beginPath();
-  for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, rr = i % 2 ? r * 0.82 : r * 1.12; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7b4fc4'; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#a98bec'; ctx.beginPath(); ctx.arc(-r * 0.18, -r * 0.2, r * 0.5, 0, TAU); ctx.fill();
-  ctx.lineWidth = Math.max(3, r * 0.04); ctx.strokeStyle = '#33195f'; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, TAU); ctx.stroke();
-  ctx.restore();
+// ouriço-do-mar: rebenta células grandes, como os vírus (desenhado uma vez e reutilizado)
+const urchin = (() => {
+  const c = document.createElement('canvas'), n = 22, R = 128; c.width = c.height = 320; const g = c.getContext('2d'); g.translate(160, 160); g.lineJoin = 'round';
+  for (const [k, off, colr] of [[1.2, 0.5, '#4a2f86'], [1.16, 0, '#6843b0']]) {
+    g.fillStyle = colr; g.beginPath();
+    for (let i = 0; i < n; i++) { const a = (i + off) * TAU / n, w = TAU / n * 0.42; g.lineTo(Math.cos(a - w) * R * 0.86, Math.sin(a - w) * R * 0.86); g.lineTo(Math.cos(a) * R * k, Math.sin(a) * R * k); g.lineTo(Math.cos(a + w) * R * 0.86, Math.sin(a + w) * R * 0.86); }
+    g.closePath(); g.fill();
+  }
+  const gr = g.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.08, 0, 0, R * 0.92); gr.addColorStop(0, '#b79af2'); gr.addColorStop(0.55, '#8659d2'); gr.addColorStop(1, '#6540ab');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * 0.88, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.22)'; for (let j = 1; j < 3; j++) for (let i = 0; i < j * 6; i++) { const a = i * TAU / (j * 6) + j; g.beginPath(); g.arc(Math.cos(a) * R * 0.29 * j, Math.sin(a) * R * 0.29 * j, 5, 0, TAU); g.fill(); }
+  return c;
+})();
+function drawVirus(x, y, r, T) {
+  const s = r * 2.5 * (1 + Math.sin(T * 1.6 + x) * 0.012); ctx.save(); ctx.translate(x, y); ctx.drawImage(urchin, -s / 2, -s / 2, s, s); ctx.restore();
 }
 function label(text, x, y, fs) {
-  ctx.font = '700 ' + fs + 'px Ubuntu,Helvetica,Arial,sans-serif'; ctx.lineWidth = Math.max(2, fs * 0.12); ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#000'; ctx.strokeText(text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
+  ctx.font = '700 ' + fs + "px 'Baloo 2',system-ui,sans-serif"; ctx.lineWidth = fs * 0.18; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(8,48,68,.82)'; ctx.strokeText(text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
 }
-const list = [];
+const list = [], pelB = PEL.map(() => []);
 let wasPlaying = false, last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -726,20 +737,19 @@ function frame(now) {
     const ts = Math.pow(Math.min(64 / sr, 1), 0.4) * Math.max(vw / 1920, vh / 1080);
     cam.s += (ts - cam.s) * (1 - Math.exp(-dt * 3));
   } else if (!S.inRoom) { cam.x += (S.W / 2 - cam.x) * 0.02; cam.y += (S.H / 2 - cam.y) * 0.02; cam.s += (0.35 * Math.max(vw / 1920, vh / 1080) - cam.s) * 0.02; }
-  const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = m; let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? '\u00b7 ' + TIERS[tierLv(big)][0] : ''; }
+  const m = Math.floor(mass); if (m !== lastMass) { lastMass = m; $('mass').textContent = fmtN(m); let big = 0; for (const c of cells.values()) if (c.o === S.me && c.m > big) big = c.m; $('tier').textContent = big ? TIERS[tierLv(big)][0] : ''; }
   const T = now / 1000;
   { const pl = S.inRoom && !menuOpen(); if (pl !== wasPlaying) { wasPlaying = pl; document.body.classList.toggle('playing', pl); if (pl) lockLandscape(); } }
-lockLandscape();
 
   if (cv.clientWidth !== vw || cv.clientHeight !== vh || cv.width !== Math.round(vw * dpr)) resize(); // rodou e o tamanho mudou
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, '#dff8ff'); bg.addColorStop(1, '#a4e4f1'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
-  ctx.fillStyle = 'rgba(255,255,255,.15)'; // raios de luz vindos da superfície
+  const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, '#e3f7fc'); bg.addColorStop(1, '#aee3ef'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; // raios de luz vindos da superfície
   for (let i = 0; i < 6; i++) {
     const w0 = vw * (0.05 + 0.03 * ((i * 7) % 3)), L = vw + 300, x = ((((i * 0.21 + 0.05) * vw - cam.x * 0.04 + Math.sin(T * 0.15 + i) * 40) % L) + L) % L - 150;
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w0, 0); ctx.lineTo(x + w0 - vh * 0.45, vh); ctx.lineTo(x - vh * 0.45, vh); ctx.fill();
   }
-  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.fillStyle = 'rgba(255,255,255,.14)'; // bolhas
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,' + (S.inRoom ? 0.28 : 0.6) + ')'; ctx.fillStyle = 'rgba(255,255,255,.1)'; // bolhas (discretas a jogar, para não parecerem comida)
   for (const b of bubbles) {
     const Hh = vh + 40, y = ((((b[1] * vh - T * b[3] * 30 - cam.y * 0.05 * b[2]) % Hh) + Hh) % Hh) - 20, x = (((b[0] * vw + Math.sin(T * 0.8 + b[4]) * 16 - cam.x * 0.04 * b[2]) % vw) + vw) % vw;
     ctx.beginPath(); ctx.arc(x, y, b[2], 0, TAU); ctx.fill(); ctx.stroke();
@@ -747,13 +757,15 @@ lockLandscape();
   ctx.save(); ctx.translate(vw / 2, vh / 2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.x, -cam.y);
   const x0 = cam.x - vw / 2 / cam.s, x1 = cam.x + vw / 2 / cam.s, y0 = cam.y - vh / 2 / cam.s, y1 = cam.y + vh / 2 / cam.s;
   ctx.fillStyle = 'rgba(8,88,130,.22)'; ctx.beginPath(); ctx.rect(x0 - 50, y0 - 50, x1 - x0 + 100, y1 - y0 + 100); ctx.rect(0, 0, S.W, S.H); ctx.fill('evenodd');
-  ctx.beginPath(); const step = 80, gx0 = Math.max(0, Math.floor(x0 / step) * step), gx1 = Math.min(S.W, x1), gy0 = Math.max(0, Math.floor(y0 / step) * step), gy1 = Math.min(S.H, y1);
+  ctx.beginPath(); let step = 80; while (step * cam.s < 34) step *= 2; const gx0 = Math.max(0, Math.floor(x0 / step) * step), gx1 = Math.min(S.W, x1), gy0 = Math.max(0, Math.floor(y0 / step) * step), gy1 = Math.min(S.H, y1);
   for (let x = gx0; x <= gx1; x += step) { ctx.moveTo(x, Math.max(0, y0)); ctx.lineTo(x, gy1); }
   for (let y = gy0; y <= gy1; y += step) { ctx.moveTo(Math.max(0, x0), y); ctx.lineTo(gx1, y); }
-  ctx.lineWidth = 1.5 / cam.s; ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.stroke();
-  ctx.lineWidth = 18; ctx.strokeStyle = '#ead9a0'; ctx.strokeRect(0, 0, S.W, S.H);
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,60,90,.22)';
-  for (const p of pellets.values()) { ctx.fillStyle = PEL[p[3]]; ctx.beginPath(); ctx.arc(p[1], p[2], 10, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.lineWidth = 1 / cam.s; ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.stroke();
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(14, 4 / cam.s); ctx.strokeStyle = '#fff'; ctx.strokeRect(0, 0, S.W, S.H); // limite da arena
+  for (const b of pelB) b.length = 0; // comida: um só preenchimento por cor (mais leve do que um por bolinha)
+  for (const p of pellets.values()) pelB[p[3]].push(p);
+  const pr = Math.max(10, 1.7 / cam.s);
+  for (let i = 0; i < pelB.length; i++) { if (!pelB[i].length) continue; ctx.fillStyle = PEL[i]; ctx.beginPath(); for (const p of pelB[i]) { ctx.moveTo(p[1] + pr, p[2]); ctx.arc(p[1], p[2], pr, 0, TAU); } ctx.fill(); }
   for (const n of S.nets) netMesh(ctx, n[0], n[1], 30);
   if (S.shell) drawShell(ctx, S.shell[0], S.shell[1], 1.25 + Math.sin(T * 3) * 0.08, T);
   list.length = 0;
@@ -762,14 +774,22 @@ lockLandscape();
   for (const e of viruses.values()) list.push({ k: 2, e, r: e.r });
   for (const e of shoal.values()) list.push({ k: 3, e, r: 12 });
   list.sort((a, b) => a.r - b.r);
-  const showMass = !!store.get('agar_mass'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(7,70,100,.1)'; // sombra suave por baixo, para dar profundidade
+  for (const it of list) if (it.k === 1 || it.k === 2) { const e = it.e, q = it.k === 2 ? 1 : 0.66; ctx.beginPath(); ctx.ellipse(e.x + e.r * 0.1, e.y + e.r * 0.22, e.r * (it.k === 2 ? 1.05 : 0.95), e.r * q, e.ang || 0, 0, TAU); ctx.fill(); }
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.a += dt / f.d; if (f.a >= 1) { fx.splice(i, 1); continue; }
+    const q = f.a * f.a, x = f.x + (f.t.x - f.x) * q, y = f.y + (f.t.y - f.y) * q, z = 1 - q;
+    if (f.c) { ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(x, y, pr * z, 0, TAU); ctx.fill(); }
+    else { const pl = players.get(f.e.o), s = f.e.r * 1.15 * z; ctx.save(); ctx.globalAlpha = z; ctx.translate(x, y); ctx.rotate(f.e.ang); ctx.scale(s, s); drawCr(ctx, tierOf(f.e.m), stOf(pl && pl.s, pl ? pl.h : 0), f.e.ph); ctx.restore(); }
+  }
   for (const it of list) {
     const e = it.e;
     if (it.k === 0) { // bolha de comida
       ctx.fillStyle = 'hsla(' + e.h + ',85%,72%,.6)'; ctx.beginPath(); ctx.arc(e.x, e.y, 30, 0, TAU); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(e.x - 9, e.y - 10, 7, 0, TAU); ctx.fill();
     }
-    else if (it.k === 2) drawVirus(e.x, e.y, e.r);
+    else if (it.k === 2) drawVirus(e.x, e.y, e.r, T);
     else if (it.k === 3) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang); ctx.scale(14, 14); drawCr(ctx, 0, SHOAL_ST[e.st], e.ph * 2); ctx.restore(); }
     else {
       const pl = players.get(e.o), st = stOf(pl && pl.s, pl ? pl.h : 0), sc = e.r * 1.15;
@@ -780,9 +800,9 @@ lockLandscape();
       if (f & 2) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.22, 0, TAU); ctx.fill(); ctx.lineWidth = Math.max(3, e.r * 0.05); ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke(); ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.05, Math.PI * 1.1, Math.PI * 1.4); ctx.stroke(); }
       if (f & 1) netMesh(ctx, e.x, e.y, e.r * 1.15);
       if (e.r * cam.s > 14) {
-        const fs = Math.max(e.r * 0.3, 14);
+        const fs = Math.max(e.r * 0.3, 11 / cam.s);
         if (pl && pl.n) label(pl.n, e.x, e.y, fs);
-        if (showMass || e.o === S.me) label(Math.floor(e.m), e.x, e.y + (pl && pl.n ? fs * 0.95 : 0), fs * 0.6);
+        if ((showMass || e.o === S.me) && fs * 0.62 * cam.s > 8) label(fmtN(e.m), e.x, e.y + (pl && pl.n ? fs * 0.9 : 0), fs * 0.62);
       }
     }
   }
@@ -800,6 +820,15 @@ lockLandscape();
     ctx.save(); ctx.translate(x, y); ctx.rotate(dir > 0 ? 0 : Math.PI); ctx.scale(s, s); drawCr(ctx, d[3] > 9 ? 1 : 0, hueStyle(d[2]), T * 5 + i); ctx.restore();
   }
 }
+// mini-mapa: a tua posição, o que vês e a concha
+const mp = $('map').getContext('2d');
+setInterval(() => {
+  if (!S.inRoom || menuOpen() && !$('menu').classList.contains('pausemode')) return;
+  const p = 12, w = 120, k = w / S.W, X = v => p + Math.min(S.W, Math.max(0, v)) * k, x0 = X(cam.x - vw / 2 / cam.s), x1 = X(cam.x + vw / 2 / cam.s), y0 = X(cam.y - vh / 2 / cam.s), y1 = X(cam.y + vh / 2 / cam.s);
+  mp.clearRect(0, 0, 144, 144); mp.lineWidth = 3; mp.strokeStyle = 'rgba(11,74,99,.22)'; mp.strokeRect(p, p, w, w); mp.fillStyle = 'rgba(255,255,255,.6)'; mp.beginPath(); mp.roundRect(x0, y0, x1 - x0, y1 - y0, 5); mp.fill();
+  if (S.shell) { mp.fillStyle = '#ee5c9c'; mp.beginPath(); mp.arc(X(S.shell[0]), X(S.shell[1]), 6, 0, TAU); mp.fill(); }
+  mp.fillStyle = '#0b4a63'; mp.beginPath(); mp.arc(X(cam.x), X(cam.y), 7, 0, TAU); mp.fill();
+}, 120);
 requestAnimationFrame(frame);
 showMenu($('msg').textContent); if (invite) showMsg('Convite para a sala ' + invite, true);
 renderProfile(); openWs(); loadMe(); loadCatalog();

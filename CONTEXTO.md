@@ -44,3 +44,10 @@ Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `acc
 - No iPhone/Safari reais: menu Extra com o teclado aberto; botão ⚡ junto dos botões de dividir e bolha.
 - Equilíbrio da escala de tamanhos e dos níveis dos bots a jogar.
 - O lag só acontecia no computador; deixou de ser prioridade (no telemóvel está bem).
+
+## Visual (revisto em 24/12/2026)
+- `public/style.css` foi reescrito do zero: variáveis no topo (`--pri` azul-mar, `--coral` só para compras, `--panel`, `--fill`), uma só letra (Baloo 2, servida de `public/fonts`, sem Google Fonts). Não voltar a empilhar regras no fim: alterar a regra certa.
+- `viewport-fit=cover`: o fundo ocupa a zona do entalhe; os controlos usam `--el/--er/--et/--eb` (margem mínima + área segura).
+- Estados do menu: `pausemode` (caixa pequena) e `deadmode` (resultado + Jogar de novo; esconde o HUD). O botão "Extra" chama-se agora "Salas" (id continua `extra`).
+- Canvas: comida desenhada por cor, ouriço em imagem pronta (`urchin`), sombras, efeito de comer (`fx`), grelha adapta-se ao zoom, mini-mapa (`#map`).
+- Toque: a direção usa `targetTouches` (só dedos no mapa). No telemóvel as janelas não focam o campo sozinhas (não abre o teclado).

@@ -2,10 +2,10 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#bdeaf5">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#c9eef6">
 <title>fish.io</title>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -21,7 +21,8 @@
 
 <div id="hud" class="hidden">
   <button id="pauseBtn" class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
-  <div id="pts">Pontos: <b id="mass">0</b> <span id="tier"></span></div>
+  <div id="pts"><b id="mass" aria-label="Pontos">0</b><span id="tier"></span></div>
+  <canvas id="map" width="144" height="144" aria-hidden="true"></canvas>
   <div id="info">
     <div id="rbox"><b id="rcode"></b> <button id="copy">Copiar convite</button></div>
     <div id="host" class="hidden">
@@ -35,11 +36,11 @@
     <span id="count"></span>
     <button id="lbBtn" class="sq" aria-label="Classificação" aria-expanded="false" aria-controls="lb"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg></button>
   </div>
-  <div id="lb" aria-live="polite"><h3><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="17" rx="1.5"/><rect x="2.5" y="9" width="6" height="11" rx="1.5"/><rect x="15.5" y="12" width="6" height="8" rx="1.5"/></svg>Classificação</h3><ol id="lbl"></ol></div>
-  <button id="pwBtn" class="hidden" aria-label="Poderes"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="#ffd23f" stroke="#b8430a" stroke-width="1.4" stroke-linejoin="round"/></svg><b id="pwN"></b></button>
-  <div id="pbar" class="hidden"></div>
-  <button id="mnBtn" class="hidden" aria-label="Bots de administrador" aria-expanded="false" aria-controls="mnBox"><svg viewBox="0 0 24 24" width="30" height="30"><rect x="11" y="1.5" width="2" height="3.5" rx="1"/><circle cx="12" cy="1.8" r="1.6"/><rect x="4" y="5.5" width="16" height="12" rx="4"/><rect x="1.5" y="9.5" width="2" height="5" rx="1"/><rect x="20.5" y="9.5" width="2" height="5" rx="1"/><circle cx="9" cy="11" r="1.9" fill="#fff"/><circle cx="15" cy="11" r="1.9" fill="#fff"/><rect x="8.5" y="14" width="7" height="1.6" rx=".8" fill="#fff"/><rect x="7" y="18.5" width="10" height="4" rx="1.5"/></svg><b id="mnN"></b></button>
-  <div id="mnBox" class="hidden" role="dialog" aria-label="Bots de administrador"></div>
+  <div id="lb"><h3>Classificação</h3><ol id="lbl"></ol></div>
+  <button id="pwBtn" class="rnd hidden" aria-label="Poderes"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg><b id="pwN"></b></button>
+  <div id="pbar" class="pop hidden"></div>
+  <button id="mnBtn" class="rnd hidden" aria-label="Bots de administrador" aria-expanded="false" aria-controls="mnBox"><svg viewBox="0 0 24 24" width="30" height="30"><rect x="11" y="1.5" width="2" height="3.5" rx="1"/><circle cx="12" cy="1.8" r="1.6"/><rect x="4" y="5.5" width="16" height="12" rx="4"/><rect x="1.5" y="9.5" width="2" height="5" rx="1"/><rect x="20.5" y="9.5" width="2" height="5" rx="1"/><circle cx="9" cy="11" r="1.9" fill="#fff"/><circle cx="15" cy="11" r="1.9" fill="#fff"/><rect x="8.5" y="14" width="7" height="1.6" rx=".8" fill="#fff"/><rect x="7" y="18.5" width="10" height="4" rx="1.5"/></svg><b id="mnN"></b></button>
+  <div id="mnBox" class="pop hidden" role="dialog" aria-label="Bots de administrador"></div>
   <div id="touch">
     <button id="bSplit" aria-label="Dividir"><svg viewBox="0 0 48 48"><circle cx="15" cy="24" r="10"/><circle cx="33" cy="24" r="10"/><path d="M24 6v6M24 18v4M24 26v4M24 36v6" class="dash"/></svg></button>
     <button id="bEject" aria-label="Soltar bolha"><svg viewBox="0 0 48 48"><circle cx="17" cy="28" r="12"/><circle cx="37" cy="13" r="6"/><path d="M12 24a6 6 0 0 1 5-4" class="hl"/></svg></button>
@@ -48,7 +49,7 @@
 
 <div id="menu">
   <div class="mtr">
-    <div class="pill" title="Moedas"><span class="ic ic-coin"></span><b id="coins">0</b><button class="plus" data-plus="1" aria-label="Mais dinheiro">+</button></div>
+    <div class="pill" title="Moedas"><span class="ic ic-coin"></span><b id="coins">0</b><button class="plus" data-plus="1" aria-label="Entrar na conta">Entrar</button></div>
   </div>
 
   <div class="center">
@@ -56,19 +57,19 @@
     <p id="msg" role="status"></p>
     <div id="stats" class="hidden"></div>
     <div class="nickrow">
-      <button id="avatar" class="avatar" aria-label="Escolher skin"><canvas id="avc" width="96" height="96"></canvas><span class="plusb">+</span></button>
-      <div class="inwrap"><input id="nick" maxlength="15" placeholder="Nickname" autocomplete="off" aria-label="Nickname"><button id="clearNick" aria-label="Limpar nickname">&times;</button></div>
+      <button id="avatar" class="avatar" aria-label="Escolher skin"><canvas id="avc" width="96" height="96"></canvas><span class="plusb"><svg viewBox="0 0 12 12"><path d="M8.6.9a1.2 1.2 0 0 1 1.7 0l.8.8a1.2 1.2 0 0 1 0 1.7L4.2 10.3.8 11.2l.9-3.4z"/></svg></span></button>
+      <div class="inwrap"><input id="nick" maxlength="15" placeholder="O teu nome" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="O teu nome"><button id="clearNick" aria-label="Limpar nickname">&times;</button></div>
     </div>
     <div class="bigrow">
       <button id="play" class="big orange">Jogar</button>
-      <button id="extra" class="big blue">Extra</button>
+      <button id="extra" class="big blue">Salas</button>
     </div>
     <button id="leave" class="big gray hidden">Sair da sala</button>
     <small>Rato: mover &middot; Espaço: dividir &middot; W: soltar bolha &middot; Esc: menu</small>
   </div>
 
   <div class="mbl">
-    <button id="bSet" class="sqb cyan" aria-label="Opções"><svg viewBox="0 0 24 24"><path d="M21 7.5a5 5 0 0 1-6.7 4.7L7.6 18.9a2 2 0 0 1-2.8-2.8l6.7-6.7A5 5 0 0 1 16.5 3l-3 3 .7 3 3 .7 3-3c.2.6.3 1.2.3 1.8z"/></svg></button>
+    <button id="bSet" class="sqb cyan" aria-label="Opções"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2h4l.6 2.7 1.7.7L18.700 4l2.8 2.800-1.400 2.400.7 1.700L23.500 11.500v1l-2.700.6-.7 1.700 1.400 2.400-2.800 2.800-2.400-1.400-1.700.7L14 22h-4l-.6-2.700-1.700-.7L5.300 20l-2.800-2.800 1.400-2.400-.7-1.700L.5 12.500v-1l2.700-.6.7-1.700L2.500 6.800 5.300 4l2.400 1.400 1.700-.7zM12 8.200a3.800 3.800 0 1 0 0 7.600 3.800 3.800 0 0 0 0-7.600z"/></svg></button>
     <button id="bFriends" class="sqb blue" aria-label="Amigos"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2.5 19c0-3.6 3-5.6 6.5-5.6s6.5 2 6.5 5.6zM15.8 14c3 0 5.7 1.6 5.7 4.8h-4.2c0-1.8-.6-3.3-1.5-4.8z"/></svg><span id="fbadge" class="badge hidden"></span></button>
     <button id="bAdmin" class="sqb gold hidden" aria-label="Administrador"><svg viewBox="0 0 24 24"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/><rect x="5" y="19.2" width="14" height="2" rx="1"/></svg></button>
   </div>
