@@ -111,10 +111,15 @@ async function dbContract(name, db) {
     const rm = rooms.get(initR.code), pr = rm.players.get(initR.id); pr.born = Date.now() - 65000; pr.eaten = 3; pr.peak = 812.6; rm.die(pr, Date.now()); pr.cells = [];
     await wait(200); let st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats;
     assert(st.games === 1 && st.deaths === 1 && st.eaten === 3 && st.best === 812 && st.play_secs >= 65 && st.last_seen > 0 && st.online === true && st.room === initR.code);
-    assert.strictEqual(get(wr, 'dead').pop().coins, 45); assert.deepStrictEqual(get(wr, 'coins').pop(), { t: 'coins', coins: c0 + 45, won: 45 });
+    assert(!('coins' in get(wr, 'dead').pop()) && !get(wr, 'coins').length);
     rm.spawn(pr); pr.born = Date.now() - 10000; pr.peak = 300; wr.send(JSON.stringify({ t: 'leave' })); await wait(250);
     st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats; assert(st.games === 2 && st.deaths === 1 && st.best === 812 && st.total_pts === 1112);
-    assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, c0 + 55 + 5 * pr.eaten); ok('estatísticas e moedas gravadas ao morrer e ao sair da sala');
+    assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, c0); ok('estatísticas gravadas ao morrer e ao sair da sala; salas criadas não dão moedas');
+    wr.msgs.length = 0; wr.send(JSON.stringify({ t: 'join', room: 'GERAL', name: '' })); await wait(250);
+    const g = rooms.get('GERAL'), pg = g.players.get(get(wr, 'init').pop().id); pg.eaten = 3; pg.peak = 812.6; g.die(pg, Date.now()); pg.cells = []; await wait(200);
+    assert.strictEqual(get(wr, 'dead').pop().coins, 45); assert.deepStrictEqual(get(wr, 'coins').pop(), { t: 'coins', coins: c0 + 45, won: 45 });
+    g.spawn(pg); pg.peak = 300; wr.send(JSON.stringify({ t: 'leave' })); await wait(250);
+    assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, c0 + 55); ok('Sala Geral dá moedas ao morrer e ao sair');
     wr.send(JSON.stringify({ t: 'join', room: initR.code, name: '' })); await wait(250); }
   { const rm = rooms.get(initR.code), cnt = () => [...rm.players.values()].filter(q => q.minion).length;
     wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'minions', on: true, mode: 'track' })); await wait(200); assert(!get(wa, 'minions').length && cnt() === 0); ok('jogador normal não consegue ligar bots de administrador');

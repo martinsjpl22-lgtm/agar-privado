@@ -373,7 +373,7 @@ function showStats(m) {
   const el = $('stats'); el.textContent = ''; el.classList.toggle('hidden', !m);
   if (m) el.append(h('div', { class: 'st' }, h('b', null, fmtT(m.secs || 0)), h('span', { class: 'sl' }, 'Tempo')), h('div', { class: 'st' }, h('b', null, String(m.eaten || 0)), h('span', { class: 'sl' }, 'Comidos')), h('div', { class: 'st' }, h('b', null, fmtN(m.peak || 0)), h('span', { class: 'sl' }, 'Pontos')),
     // com conta, o ganho só aparece depois de gravado no servidor
-    h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
+    m.coins === undefined ? '' : h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
 }
 function showMenu(msg) {
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
@@ -538,7 +538,7 @@ function renderExtra() {
   const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (store.get('agar_lvl') || 'normal') }, t)));
   const bots = h('input', { type: 'range', min: 0, max: 115, value: 23 }), bv = h('b', null, '23'); bots.oninput = () => (bv.textContent = bots.value);
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, 'P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, 'Privada');
-  const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Aparece na lista e qualquer pessoa pode entrar.' : 'S\u00f3 entra quem tiver o c\u00f3digo de 4 d\u00edgitos.'; };
+  const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Entra qualquer pessoa. Não dá moedas.' : 'S\u00f3 entra com c\u00f3digo. Não dá moedas.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
   const colA = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
@@ -641,7 +641,7 @@ async function renderShop() {
   };
   body.append(msg);
   if (tab === 'skins') body.append(h('div', { class: 'sgrid' }, none, A.skins.map(card)));
-  else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas a jogar. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas a jogar. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   body.scrollTop = top;
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }
