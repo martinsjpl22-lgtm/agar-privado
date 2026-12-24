@@ -41,6 +41,9 @@ async function dbContract(name, db) {
   r = await call('/api/register', 'POST', { email: 'x@ex.pt', username: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 409); ok('nome repetido → 409');
   r = await call('/api/register', 'POST', { email: 'mau', username: 'Zé', password: '123' }); assert.strictEqual(r.s, 400); ok('dados inválidos → 400');
   r = await call('/api/register', 'POST', { email: 'rui@ex.pt', username: 'Rui', password: 'outra-senha-2' }); const tr = r.d.token;
+  const tcAdm = (await call('/api/register', 'POST', { email: 'chefe@ex.pt', username: 'Chefe', password: 'senha-do-chefe-4' })).d.token;
+  // contas novas têm 300; os testes de compras precisam de mais (dá 9699 → 9999)
+  const topUp = username => call('/api/admin/coins', 'POST', { username, amount: 9699 }, tcAdm); await topUp('Ana');
   r = await call('/api/login', 'POST', { login: 'ANA@ex.pt', password: 'senha-forte-1' }); assert(r.s === 200 && r.d.user.username === 'Ana'); ok('login por email');
   r = await call('/api/login', 'POST', { login: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('login por nome de utilizador');
   r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
@@ -49,15 +52,15 @@ async function dbContract(name, db) {
   r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
   r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert(r.d.user.owned.includes('orca')); r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.skin, 'orca');
   r = await call('/api/skin/buy', 'POST', { id: 'nao-existe' }, ta); assert.strictEqual(r.s, 404); ok('comprar e equipar skin');
-  r = await call('/api/me', 'GET', null, tr); assert.strictEqual(r.d.user.coins, 9999); ok('conta nova começa com 9999 moedas');
+  r = await call('/api/me', 'GET', null, tr); assert.strictEqual(r.d.user.coins, 300); ok('conta nova começa com 300 moedas');
   r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.coins, 9999 - 400); ok('comprar desconta o preço (Orca 400)');
   r = await call('/api/skin/buy', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.d.user.coins, 9999 - 400); ok('skin já comprada não desconta outra vez');
   { const tz = (await call('/api/register', 'POST', { email: 'ze@ex.pt', username: 'Zeca', password: 'senha-do-ze-3' })).d.token;
-    for (let i = 0; i < 19; i++) r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz);
+    await topUp('Zeca'); for (let i = 0; i < 19; i++) r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz);
     assert.strictEqual(r.d.user.coins, 9999 - 19 * 500); assert.strictEqual(r.d.user.inv.rede, 19);
     r = await call('/api/skin/buy', 'POST', { id: 'rede' }, tz); assert(r.s === 400 && /insuficientes/.test(r.d.error));
     r = await call('/api/me', 'GET', null, tz); assert(r.d.user.coins === 499 && r.d.user.inv.rede === 19); ok('sem moedas suficientes → 400, nada muda'); }
-  let tcAdm; { const tc = tcAdm = (await call('/api/register', 'POST', { email: 'chefe@ex.pt', username: 'Chefe', password: 'senha-do-chefe-4' })).d.token;
+  { const tc = tcAdm;
     r = await call('/api/me', 'GET', null, tc); assert.strictEqual(r.d.user.admin, true); r = await call('/api/me', 'GET', null, tr); assert(!r.d.user.admin); ok('só o administrador recebe admin: true');
     r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: 1000 }, tr); assert.strictEqual(r.s, 403); ok('jogador normal não pode dar moedas → 403');
     r = await call('/api/admin/lookup', 'POST', { username: 'zeca' }, tc); assert.deepStrictEqual(r.d.player, { username: 'Zeca', coins: 499 }); ok('administrador vê o saldo de um jogador');

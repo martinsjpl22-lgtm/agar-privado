@@ -1,7 +1,8 @@
 'use strict';
 // Camada de dados. Com DATABASE_URL usa PostgreSQL (ex.: Neon); sem ela usa um ficheiro JSON local.
 const fs = require('fs'), path = require('path');
-const START_COINS = 9999, MAX_COINS = 999999999;
+// Saldo das contas novas. OLD_COINS é o saldo das contas criadas antes de existirem moedas (não mudar: protege quem já tem conta).
+const START_COINS = 300, OLD_COINS = 9999, MAX_COINS = 999999999;
 // Estatísticas por conta (contam a partir de 22/12/2026).
 const STATS = ['games', 'deaths', 'play_secs', 'eaten', 'best', 'total_pts', 'last_seen'];
 const statsOf = r => Object.fromEntries(STATS.map(k => [k, Number(r[k]) || 0]));
@@ -30,7 +31,7 @@ class FileDb {
   }
   async findByEmail(e) { return clone(this.d.users.find(u => u.email === e)); }
   async findByName(n) { const l = String(n).toLowerCase(); return clone(this.d.users.find(u => u.lc === l)); }
-  async findById(id) { const u = clone(this.d.users.find(u => u.id === id)); if (u && u.coins == null) u.coins = START_COINS; return u; }
+  async findById(id) { const u = clone(this.d.users.find(u => u.id === id)); if (u && u.coins == null) u.coins = OLD_COINS; return u; }
   async findByIds(ids) { const s = new Set(ids); return this.d.users.filter(u => s.has(u.id)).map(clone); }
   async updateUser(id, f) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
@@ -41,21 +42,21 @@ class FileDb {
   // Compra atómica: desconta o preço e grava o inventário só se houver moedas suficientes (senão devolve null).
   async buy(id, price, owned) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
-    const c = u.coins ?? START_COINS; if (c < price) return null;
+    const c = u.coins ?? OLD_COINS; if (c < price) return null;
     u.coins = c - price; u.owned = owned.slice(); this.save(); return clone(u);
   }
   async addGame(id, st) {
     const u = this.d.users.find(x => x.id === id); if (!u) return;
     const s = u.stats || (u.stats = statsOf({}));
     s.games++; s.deaths += st.died ? 1 : 0; s.play_secs += st.secs; s.eaten += st.eaten; s.best = Math.max(s.best, st.peak); s.total_pts += st.peak; s.last_seen = Date.now();
-    u.coins = Math.min(MAX_COINS, (u.coins ?? START_COINS) + (st.coins || 0)); this.save(); return u.coins;
+    u.coins = Math.min(MAX_COINS, (u.coins ?? OLD_COINS) + (st.coins || 0)); this.save(); return u.coins;
   }
   async touch(id) { const u = this.d.users.find(x => x.id === id); if (u) { (u.stats || (u.stats = statsOf({}))).last_seen = Date.now(); this.save(); } }
   async listUsers() { return this.d.users.map(u => ({ id: u.id, username: u.username })); }
   async getStats(id) { const u = this.d.users.find(x => x.id === id); return u ? statsOf(u.stats || {}) : null; }
   async addCoins(id, delta) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
-    u.coins = Math.min(MAX_COINS, Math.max(0, (u.coins ?? START_COINS) + delta)); this.save(); return clone(u);
+    u.coins = Math.min(MAX_COINS, Math.max(0, (u.coins ?? OLD_COINS) + delta)); this.save(); return clone(u);
   }
   async listFriendships(id) { return this.d.fr.filter(r => r.a === id || r.b === id).map(r => ({ other: r.a === id ? r.b : r.a, requester: r.requester, status: r.status })); }
   async getFriendship(x, y) { const [a, b] = pair(x, y); const r = this.d.fr.find(r => r.a === a && r.b === b); return r ? { requester: r.requester, status: r.status } : null; }
@@ -76,14 +77,14 @@ class PgDb {
       CONSTRAINT users_email_key UNIQUE(email), CONSTRAINT users_lc_key UNIQUE(lc))`);
     await this.pool.query(`CREATE TABLE IF NOT EXISTS friendships(
       a INT NOT NULL, b INT NOT NULL, requester INT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(a,b))`);
-    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT NOT NULL DEFAULT ${START_COINS}`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT NOT NULL DEFAULT ${OLD_COINS}`);
     await this.pool.query('ALTER TABLE users ' + STATS.map(k => `ADD COLUMN IF NOT EXISTS ${k} BIGINT NOT NULL DEFAULT 0`).join(', '));
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? START_COINS, created: Number(r.created) || 0 } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, created: Number(r.created) || 0 } : null; }
   async createUser({ email, username, pass }) {
     try {
-      const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created) VALUES($1,$2,$3,$4,$5) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now()]);
+      const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS]);
       return this.row(r.rows[0]);
     } catch (e) {
       if (e.code === '23505') {

@@ -1,6 +1,6 @@
 'use strict';
 // Catálogo de estilos de criaturas marinhas (só metadados; as cores e padrões estão em public/game.js).
-// Cada conta começa com 9999 moedas; comprar desconta o preço.
+// Cada conta começa com 300 moedas (START_COINS em db.js); comprar desconta o preço.
 const SKINS = [
   { id: 'dourado', name: 'Dourado', price: 0, cur: 'coin' },
   { id: 'palhaco', name: 'Palhaço', price: 0, cur: 'coin' },
