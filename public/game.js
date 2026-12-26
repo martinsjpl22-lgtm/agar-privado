@@ -332,7 +332,7 @@ function openWs() {
 function whenOpen(f) { if (S.ws && S.ws.readyState === 1) f(); else { wsQueue = f; showMsg('A ligar ao servidor...'); openWs(); } }
 function onMsg(m) {
   switch (m.t) {
-    case 'init': MN.on = false; MN.n = 0; for (const k in cdEnd) delete cdEnd[k];
+    case 'init': SFX.game(true); SFX.play('start'); mySt.n = 0; MN.on = false; MN.n = 0; for (const k in cdEnd) delete cdEnd[k];
       S.me = m.id; S.W = m.W; S.H = m.H; S.host = m.host; S.bots = m.bots; S.def = m.def; S.pub = m.pub; S.level = m.level || 'normal'; S.code = m.code; S.inRoom = true; S.alive = true; S.rk = 0;
       players.clear(); cells.clear(); viruses.clear(); ejects.clear(); pellets.clear();
       m.players.forEach(p => players.set(p[0], { n: p[1], h: p[2], s: p[3] || '' }));
@@ -342,24 +342,33 @@ function onMsg(m) {
     case 'rm': players.delete(m.id); break;
     case 'room': S.host = m.host; S.bots = m.bots; updateHud(); break;
     case 'restart': S.alive = true; if ($('menu').classList.contains('deadmode')) $('menu').classList.add('hidden'); for (const k in cdEnd) delete cdEnd[k]; tickBar(); break;
-    case 'dead': S.alive = false; for (const k in cdEnd) delete cdEnd[k]; tickBar(); showMenu('Foste comido por ' + (m.by || 'alguém')); showStats(m); break;
+    case 'dead': S.alive = false; SFX.play('dead'); for (const k in cdEnd) delete cdEnd[k]; tickBar(); showMenu('Foste comido por ' + (m.by || 'alguém')); showStats(m); break;
     case 'lvl': S.level = m.level; $('hlvl').value = m.level; break;
     case 'err': if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = m.m; else showMenu(m.m); break;
     case 'rooms': S.rooms = m.list; if (A.modal === 'extra') fillRooms(); break;
     case 'autherr': if (A.token) logout(true); break;
     case 'fchg': refreshFriends(); break;
     case 's': snapshot(m); break;
-    case 'ev': onEvent(m); break;
-    case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
+    case 'ev': SFX.play('event'); onEvent(m); break;
+    case 'pw': if (m.no) { banner('\u{1F578}\uFE0F Sem alvo ao alcance'); break; } SFX.play('power'); cdEnd[m.id] = performance.now() + m.cd; tickBar(); break;
     case 'inv': if (A.user) { A.user.inv = m.inv; renderPowerBar(); } break;
     case 'minions': MN.on = m.on; MN.n = m.n; if (m.mode) MN.mode = m.mode; renderMinions(); break;
-    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; renderProfile(); if (A.modal === 'shop') renderShop(); const w = $('wonN');
+    case 'coins': if (A.user) { const d = m.coins - A.user.coins; A.user.coins = m.coins; if (d > 0) SFX.play('coin'); renderProfile(); if (A.modal === 'shop') renderShop(); const w = $('wonN');
       if (m.won && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(m.won); else if (m.won) toast('Ganhaste ' + fmtN(m.won) + ' moedas'); else if (d > 0) toast('Recebeste ' + fmtN(d) + ' moedas!'); } break;
   }
 }
 let lastSnap = 0, snapT = 0, showMass = !!store.get('agar_mass');
 // efeitos curtos: a comida (e quem é comido) encolhe para dentro de quem o comeu
 const fx = [];
+// sons da tua criatura: dividir, rebentar num espinho e subir de fase
+const mySt = { n: 0, lv: 0 }; let splitAt = -1e9;
+function mySounds() {
+  let n = 0, tot = 0, big = 0; for (const c of cells.values()) if (c.o === S.me) { n++; tot += c.m; if (c.m > big) big = c.m; }
+  const lv = tierLv(big);
+  if (mySt.n && n > mySt.n) SFX.play(performance.now() - splitAt < 600 ? 'split' : 'burst');
+  if (mySt.n && lv > mySt.lv) { SFX.play('level'); mySt.lv = lv; } else if (!mySt.n) mySt.lv = lv;
+  mySt.n = n;
+}
 function eater(x, y, pad, min) { let b = null, bd = 0; for (const c of cells.values()) { if (c.g !== gen || c.r <= min) continue; const d = Math.hypot(c.x - x, c.y - y) - c.r - pad; if (d < bd) { bd = d; b = c; } } return b; }
 const DBG = new URLSearchParams(location.search).has('debug'); const dbg = { iv: [], fr: [], el: null };
 if (DBG) { dbg.el = document.createElement('div'); dbg.el.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;font:12px monospace;background:#000a;color:#0f0;padding:4px 6px;border-radius:4px;pointer-events:none;white-space:pre'; document.body.append(dbg.el);
@@ -375,14 +384,15 @@ function snapshot(m) {
   }
   for (const v of m.v) { let e = viruses.get(v[0]); if (!e) { e = { x: v[1], y: v[2], r: rad(v[3]) }; viruses.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.tr = rad(v[3]); e.g = gen; }
   for (const v of m.e) { let e = ejects.get(v[0]); if (!e) { e = { x: v[1], y: v[2] }; ejects.set(v[0], e); } e.tx = v[1]; e.ty = v[2]; e.h = v[3]; e.g = gen; }
-  for (const [id, e] of cells) if (e.g !== gen) { cells.delete(id); const t = eater(e.x, e.y, e.r * 0.4, e.r); if (t && fx.length < 80) fx.push({ e, t, x: e.x, y: e.y, a: 0, d: 0.2 }); }
+  for (const [id, e] of cells) if (e.g !== gen) { cells.delete(id); const t = eater(e.tx, e.ty, e.r * 0.4, e.r); if (t && t.o === S.me && e.o !== S.me) SFX.play('eat', e.r / 700); else if (t && e.o === S.me && t.o !== S.me) SFX.play('hurt'); if (t && fx.length < 80) fx.push({ e, t, x: e.x, y: e.y, a: 0, d: 0.2 }); }
   for (const [id, e] of viruses) if (e.g !== gen) viruses.delete(id);
   for (const [id, e] of ejects) if (e.g !== gen) ejects.delete(id);
   S.shell = m.sl || null; S.nets = m.nt || [];
   for (const f of m.sh || []) { let e = shoal.get(f[0]); if (!e) { e = { x: f[1], y: f[2], ang: 0, lx: f[1], ly: f[2], ph: Math.random() * 6, st: f[0] % 3 }; shoal.set(f[0], e); } e.tx = f[1]; e.ty = f[2]; e.g = gen; }
   for (const [id, e] of shoal) if (e.g !== gen) shoal.delete(id);
   for (const p of m.pa) pellets.set(p[0], p);
-  for (const id of m.pr) { const p = pellets.get(id); if (!p) continue; pellets.delete(id); if (fx.length < 60) { const t = eater(p[1], p[2], 30, 0); if (t) fx.push({ c: PEL[p[3]], t, x: p[1], y: p[2], a: 0, d: 0.12 }); } }
+  mySounds();
+  for (const id of m.pr) { const p = pellets.get(id); if (!p) continue; pellets.delete(id); if (fx.length < 60) { const t = eater(p[1], p[2], 30, 0); if (t && t.o === S.me) SFX.play('pellet'); if (t) fx.push({ c: PEL[p[3]], t, x: p[1], y: p[2], a: 0, d: 0.12 }); } }
   if (m.lb) { lb = m.lb; S.rk = m.rk || 0; if ($('lb').classList.contains('open')) renderLb(); setCount(m.n); }
 }
 
@@ -412,7 +422,10 @@ function showStats(m) {
     // com conta, o ganho só aparece depois de gravado no servidor
     m.coins === undefined ? '' : h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
 }
+function sndLabel() { $('snd').textContent = SFX.st.mute || !SFX.st.vol ? 'Ligar o som' : 'Desligar o som'; }
+$('snd').onclick = () => { if (SFX.st.mute || !SFX.st.vol) SFX.set('vol', SFX.st.vol || 70); else SFX.set('mute', 1); sndLabel(); };
 function showMenu(msg) {
+  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (invite ? 'Entrar na sala ' + invite : 'Jogar');
@@ -480,7 +493,7 @@ function renderDaily() {
   const claim = async e => {
     const b = e.currentTarget; b.disabled = true; const r = await api('/api/daily', 'POST', {});
     if (r.status === 401) return logout(true);
-    if (r.ok) { setUser(r.d.user); toast('+' + r.d.amount + ' moedas'); } else { toast(r.d.error || 'Erro.'); await loadMe(); }
+    if (r.ok) { SFX.play('coin'); setUser(r.d.user); toast('+' + r.d.amount + ' moedas'); } else { toast(r.d.error || 'Erro.'); await loadMe(); }
     if (A.modal === 'daily') renderDaily();
   };
   body.append(h('h2', { id: 'mtitle' }, 'Recompensa diária'), msg,
@@ -615,6 +628,8 @@ function renderExtra() {
 function renderSettings() {
   const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
   c.checked = !!store.get('agar_mass'); c.onchange = () => { showMass = c.checked; store.set('agar_mass', showMass ? '1' : ''); };
+  const vr = h('input', { type: 'range', min: 0, max: 100, step: 5, value: SFX.st.mute ? 0 : SFX.st.vol, 'aria-label': 'Volume' }), sr = h('input', { type: 'checkbox' });
+  vr.oninput = () => SFX.set('vol', vr.value); vr.onchange = () => SFX.play('coin'); sr.checked = !!SFX.st.sea; sr.onchange = () => SFX.set('sea', sr.checked ? 1 : 0);
   const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
   const acc = u
     ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
@@ -634,7 +649,8 @@ function renderSettings() {
   lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) send({ t: 'cfg', level: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
   const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
   body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
-    isTouch ? null : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
+    h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row' }, 'Volume', vr), h('label', { class: 'chk' }, sr, 'Som do mar durante o jogo'),
+    isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
@@ -685,7 +701,7 @@ async function renderShop() {
     h('div', { class: 'pill' }, icon('coin'), h('b', null, fmtN(A.user ? A.user.coins : 0)))));
   if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
-  const upd = async (path, id, ok) => { msg.textContent = ''; const r = await api(path, 'POST', { id }); if (r.ok) { setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } toast(r.d.error || 'Erro.'); return false; };
+  const upd = async (path, id, ok) => { msg.textContent = ''; const r = await api(path, 'POST', { id }); if (r.ok) { if (path.endsWith('buy')) SFX.play('coin'); setUser(r.d.user); if (ok) toast(ok); renderShop(); return true; } if (r.status === 401) { logout(true); return false; } toast(r.d.error || 'Erro.'); return false; };
   const card = (s) => {
     const have = u && u.owned.includes(s.id), eq = u && u.skin === s.id, c = h('canvas', { width: 168, height: 168 }); paintSkin(c, s.id); if (SK[s.id] && SK[s.id].rare) c.dataset.fx = s.id;
     let btn;
@@ -718,7 +734,7 @@ async function renderShop() {
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 cv.addEventListener('touchstart', e => { const t = e.targetTouches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: true });
 cv.addEventListener('touchmove', e => { const t = e.targetTouches[0]; mouse.x = t.clientX; mouse.y = t.clientY; e.preventDefault(); }, { passive: false });
-const split = () => send({ t: 'sp' }), eject = () => send({ t: 'w' });
+const split = () => { splitAt = performance.now(); send({ t: 'sp' }); }, eject = () => { if (S.inRoom && S.alive && !$('bEject').classList.contains('off')) SFX.play('eject'); send({ t: 'w' }); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
   if (menuOpen() || !S.inRoom) return;

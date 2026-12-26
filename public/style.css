@@ -105,7 +105,7 @@ small{color:var(--ink2);font-size:13px}
 .bigrow{display:flex;gap:12px;width:100%}
 .big{flex:1;height:58px;border:0;border-radius:18px;font-weight:800;font-size:22px;white-space:nowrap;padding:0 16px;background:var(--fill)}
 .big.orange{flex:1.8;background:var(--pri);color:#fff;box-shadow:0 6px 16px rgba(10,147,196,.32)}
-#leave{width:100%;flex:none}
+#leave,#snd{width:100%;flex:none}
 #stats{display:flex;width:100%}
 #stats .st{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.15}#stats .st + .st{border-left:1px solid var(--line)}
 #stats .st b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}#stats .won b{color:#c98500}#stats .st .sl{font-size:13px;font-weight:600;color:var(--ink2)}
