@@ -4,10 +4,11 @@
 const SFX = (() => {
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : +v; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  let ac = null, master, seaG, noise, combo = 0, comboT = 0, inGame = false, bubT = 0;
-  const st = { vol: get('agar_vol', 70), mute: get('agar_mute', 0), sea: get('agar_sea', 1) };
+  let ac = null, master, fxG, bgG, seaG, noise, combo = 0, comboT = 0, inGame = false, demo = false, bubT = 0;
+  // vol: sons de ação; bg: som de fundo (0-100 cada). mute: o ligar/desligar do jogo, vale para os dois.
+  const st = { vol: get('agar_vol', 70), bg: get('agar_bg', get('agar_sea', 1) ? 70 : 0), mute: get('agar_mute', 0) };
   const last = {}, GAP = { pellet: 55, eject: 90, eat: 70, click: 40, hurt: 200 }; // intervalo mínimo entre sons iguais (ms)
-  const level = () => (st.mute ? 0 : Math.pow(st.vol / 100, 1.6));
+  const curve = v => Math.pow(v / 100, 1.6), silent = () => !!st.mute || (!st.vol && !st.bg);
   function mkNoise(c) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
   // nota: frequência f0 → f1, volume v, duração d
   function tone(c, out, t, f0, f1, d, v, type) {
@@ -41,13 +42,13 @@ const SFX = (() => {
   function sea() { // fundo do mar: ruído grave que ondula devagar
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), l = ac.createOscillator(), lg = ac.createGain();
     s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 260; l.frequency.value = 0.09; lg.gain.value = 110; l.connect(lg).connect(f.frequency);
-    seaG = ac.createGain(); seaG.gain.value = 0; s.connect(f).connect(seaG).connect(master); s.start(); l.start();
+    seaG = ac.createGain(); seaG.gain.value = 0; s.connect(f).connect(seaG).connect(bgG); s.start(); l.start();
   }
-  function apply() { if (!ac) return; const t = ac.currentTime; master.gain.setTargetAtTime(level(), t, 0.03); seaG.gain.setTargetAtTime(st.sea && inGame ? 0.14 : 0, t, 0.5); }
+  function apply() { if (!ac) return; const t = ac.currentTime; master.gain.setTargetAtTime(st.mute ? 0 : 1, t, 0.03); fxG.gain.setTargetAtTime(curve(st.vol), t, 0.03); bgG.gain.setTargetAtTime(curve(st.bg), t, 0.05); seaG.gain.setTargetAtTime(inGame || demo ? 0.24 : 0, t, demo ? 0.1 : 0.5); }
   function unlock() {
     if (!ac) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; master = ac.createGain(); master.gain.value = level(); master.connect(comp).connect(ac.destination);
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; master = ac.createGain(); master.connect(comp).connect(ac.destination); fxG = ac.createGain(); bgG = ac.createGain(); fxG.connect(master); bgG.connect(master);
       noise = mkNoise(ac); sea(); apply();
     }
     if (ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
@@ -56,15 +57,17 @@ const SFX = (() => {
   document.addEventListener('visibilitychange', () => { if (!ac) return; (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) play('click'); });
   function play(n, x) {
-    if (!ac || ac.state !== 'running' || !level()) return; const now = performance.now(); if (now - (last[n] || -1e9) < (GAP[n] || 0)) return; last[n] = now;
+    if (!ac || ac.state !== 'running' || st.mute || !st.vol) return; const now = performance.now(); if (now - (last[n] || -1e9) < (GAP[n] || 0)) return; last[n] = now;
     if (n === 'pellet') { combo = now - comboT < 450 ? combo + 1 : 0; comboT = now; x = [0, 2, 4, 7, 9, 12][Math.min(5, combo >> 1)]; }
-    S[n](ac, master, ac.currentTime, x, noise);
+    S[n](ac, fxG, ac.currentTime, x, noise);
   }
   // bolhas soltas do fundo, de vez em quando
-  setInterval(() => { if (!ac || ac.state !== 'running' || !inGame || !st.sea || !level() || --bubT > 0) return; bubT = 4 + Math.random() * 8 | 0; const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const f = 300 + Math.random() * 500; tone(ac, master, ac.currentTime + i * (0.07 + Math.random() * 0.06), f, f * 1.6, 0.08, 0.028); } }, 1000);
+  setInterval(() => { if (!ac || ac.state !== 'running' || !inGame || !st.bg || st.mute || --bubT > 0) return; bubT = 4 + Math.random() * 8 | 0; const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const f = 300 + Math.random() * 500; tone(ac, bgG, ac.currentTime + i * (0.07 + Math.random() * 0.06), f, f * 1.6, 0.08, 0.028); } }, 1000);
   return {
     st, S, mkNoise, play, state: () => (ac ? ac.state : 'none'),
-    game(on) { inGame = on; apply(); },
-    set(k, v) { st[k] = +v; if (k === 'vol' && v > 0) { st.mute = 0; put('agar_mute', 0); } put('agar_' + k, +v); apply(); },
+    silent, game(on) { inGame = on; if (on) demo = false; apply(); },
+    demo(on) { demo = on; apply(); }, // nas Opções: ouvir o fundo enquanto se ajusta
+    set(k, v) { st[k] = +v; put('agar_' + k, +v); if (k !== 'mute' && v > 0 && st.mute) this.set('mute', 0); apply(); },
+    toggle() { if (!silent()) return this.set('mute', 1); this.set('mute', 0); if (silent()) { this.set('vol', 70); this.set('bg', 70); } },
   };
 })();

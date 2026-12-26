@@ -47,7 +47,7 @@ Ficheiros: `server.js` (HTTP + WebSocket), `engine.js` (motor, 25 ticks/s), `acc
 - O lag só acontecia no computador; deixou de ser prioridade (no telemóvel está bem).
 
 ## Som
-- `public/sound.js` (`SFX`): sons sintetizados com Web Audio, sem ficheiros. `SFX.play(nome)`; volume, silêncio e som do mar guardados em `agar_vol`, `agar_mute`, `agar_sea`. Volume nas Opções e botão na pausa. No iPhone o som só arranca depois do primeiro toque, e o interruptor de silêncio do telemóvel também o cala.
+- `public/sound.js` (`SFX`): sons sintetizados com Web Audio, sem ficheiros. `SFX.play(nome)`; dois volumes nas Opções do menu principal, `agar_vol` (sons de ação) e `agar_bg` (som de fundo); durante o jogo só há ligar/desligar na pausa (`agar_mute`, vale para os dois). No iPhone o som só arranca depois do primeiro toque, e o interruptor de silêncio do telemóvel também o cala.
 
 ## Visual (revisto em 24/12/2026)
 - `public/style.css` foi reescrito do zero: variáveis no topo (`--pri` azul-mar, `--coral` só para compras, `--panel`, `--fill`), uma só letra (Baloo 2, servida de `public/fonts`, sem Google Fonts). Não voltar a empilhar regras no fim: alterar a regra certa.

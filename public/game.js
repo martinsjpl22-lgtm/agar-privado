@@ -422,8 +422,8 @@ function showStats(m) {
     // com conta, o ganho só aparece depois de gravado no servidor
     m.coins === undefined ? '' : h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
 }
-function sndLabel() { $('snd').textContent = SFX.st.mute || !SFX.st.vol ? 'Ligar o som' : 'Desligar o som'; }
-$('snd').onclick = () => { if (SFX.st.mute || !SFX.st.vol) SFX.set('vol', SFX.st.vol || 70); else SFX.set('mute', 1); sndLabel(); };
+function sndLabel() { $('snd').textContent = SFX.silent() ? 'Ligar o som' : 'Desligar o som'; }
+$('snd').onclick = () => { SFX.toggle(); sndLabel(); };
 function showMenu(msg) {
   sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
@@ -530,7 +530,7 @@ function renderBadge() {
 setInterval(() => { if (A.token) refreshFriends(); }, 45000);
 
 // ---------- janelas ----------
-function closeModal() { A.modal = ''; $('modal').classList.add('hidden'); }
+function closeModal() { SFX.demo(false); A.modal = ''; $('modal').classList.add('hidden'); }
 function openModal(kind, arg) {
   A.modal = kind; $('modal').classList.remove('hidden'); const body = $('mbody'); body.textContent = '';
   ({ auth: renderAuth, extra: renderExtra, friends: renderFriends, shop: renderShop, settings: renderSettings, admin: renderAdmin, daily: renderDaily })[kind](arg);
@@ -628,8 +628,11 @@ function renderExtra() {
 function renderSettings() {
   const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
   c.checked = !!store.get('agar_mass'); c.onchange = () => { showMass = c.checked; store.set('agar_mass', showMass ? '1' : ''); };
-  const vr = h('input', { type: 'range', min: 0, max: 100, step: 5, value: SFX.st.mute ? 0 : SFX.st.vol, 'aria-label': 'Volume' }), sr = h('input', { type: 'checkbox' });
-  vr.oninput = () => SFX.set('vol', vr.value); vr.onchange = () => SFX.play('coin'); sr.checked = !!SFX.st.sea; sr.onchange = () => SFX.set('sea', sr.checked ? 1 : 0);
+  // dois volumes; se o som foi desligado no jogo aparecem a 0, e mexer num volta a ligar
+  const sl = (k, t) => h('input', { type: 'range', min: 0, max: 100, step: 5, value: SFX.st.mute ? 0 : SFX.st[k], 'aria-label': t }), vr = sl('vol', 'Sons de ação'), br = sl('bg', 'Som de fundo');
+  const move = (k, r, k2) => () => { if (SFX.st.mute && +r.value > 0) SFX.set(k2, 0); SFX.set(k, r.value); };
+  vr.oninput = move('vol', vr, 'bg'); vr.onchange = () => SFX.play('eat', 0.3);
+  br.oninput = () => { move('bg', br, 'vol')(); SFX.demo(true); };
   const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
   const acc = u
     ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
@@ -649,7 +652,7 @@ function renderSettings() {
   lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) send({ t: 'cfg', level: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
   const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
   body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
-    h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row' }, 'Volume', vr), h('label', { class: 'chk' }, sr, 'Som do mar durante o jogo'),
+    h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
     isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
 }
 function renderAuth(mode = 'login') {
