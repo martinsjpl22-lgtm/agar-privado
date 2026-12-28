@@ -15,13 +15,19 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 
 **Regra de versões:** acrescentar campos ou mensagens é compatível (campos desconhecidos são ignorados). Mudar o significado, o tipo ou o número de um campo obriga a subir `VERSAO` em `partilhado/protocolo.js`.
 
-## Limites atuais
+## Limites (anti-trapaça)
 | Limite | Valor |
 |---|---|
-| Mensagem do cliente (bytes) | 16 384 |
+| Mensagem do cliente | 4 096 bytes |
 | Mensagens por segundo e por ligação | 150 (acima disto a ligação é cortada) |
 | Fila por ler antes de cortar a ligação | 1 MB |
 | Fila a partir da qual se saltam estados | 256 KB |
+| Ligações ao mesmo tempo | 16 por endereço (`MAX_LIGACOES_IP`), 500 no total |
+| Salas vazias por endereço | 3 (a criação seguinte apaga a mais antiga) |
+
+Ritmo por tipo (`servidor/gateway/limites.js`), em fichas por segundo e rajada: `entrada` 40/60, `dividir` 25/12, `ejetar` 30/25, `ecra` 10/20, `usarPoder` 5/8, `entrar` 2/4, `listarSalas` 3/6, `ping` 5/10, os restantes juntos 10/20. O excesso é **ignorado**; quem acumula mais de 200 mensagens ignoradas (perdoam-se 20 por segundo) é desligado.
+
+O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos de recarga. A área enviada a cada jogador depende só da proporção do ecrã e da massa (um ecrã "maior" não vê mais mundo).
 
 ## Vantagens da sala e ritmo das ações
 A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoomLivre`, e é o servidor que as aplica. `dividir` e `ejetar` têm um balde de fichas por jogador (uma ficha a cada X ms, até uma rajada): pedidos a mais são ignorados.
@@ -42,7 +48,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `entrada` | `dx`, `dy` (sint32) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
 | `ejetar` | — | Idem. |
-| `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a área normal. |
+| `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a largura e a altura normais. |
 | `usarPoder` | `poder` | Só com o poder no inventário da conta e fora de recarga. |
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
 | `configurarSala` | `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só o anfitrião, nunca na Sala Geral. |

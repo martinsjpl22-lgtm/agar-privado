@@ -1,5 +1,12 @@
 # Registo de alterações
 
+## Etapa 6: anti-trapaça
+- Ritmo máximo por tipo de mensagem, mensagens até 4 KB, ligações e salas vazias limitadas por endereço.
+- Endereço real no Render (`CF-Connecting-IP`); antes os limites do registo e do login podiam ser partilhados por toda a gente.
+- Compras e poderes usados passam por uma fila por conta: já não se perdem nem se duplicam quando acontecem ao mesmo tempo, e um poder não se gasta duas vezes em dois separadores.
+- Nível dos bots e poderes só aceitam valores da lista.
+- Testar: `npm test` (inclui `testes/antitrapaca.test.js`).
+
 ## Etapa 5: API de mods e vantagens controladas pelo anfitrião
 - `window.Game` (`on`, `off`, `send`, `state` só de leitura) e `window.__GAME__`; `?mod=nome` carrega `public/mods/nome.js`. Ver `MODS.md`.
 - O anfitrião de uma sala pode ligar **macros** (D = 2×, F = 4×, E = ejeção rápida; botões no telemóvel) e **zoom livre** (roda ou dois dedos). O servidor confirma e limita o ritmo; a Sala Geral nunca as tem.

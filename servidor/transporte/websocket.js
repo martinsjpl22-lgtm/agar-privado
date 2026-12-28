@@ -7,13 +7,16 @@
 //   ligacao.ip
 // Para trocar por UDP ou WebRTC, basta outro módulo que entregue objetos iguais (descartavel = canal sem garantias).
 import crypto from 'node:crypto';
+import { ipDoCliente } from './ip.js';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 export const LIMITES = {
-  maxMensagem: 16384,          // bytes de uma mensagem vinda do cliente
+  maxMensagem: 4096,           // bytes de uma mensagem vinda do cliente
   maxFragmentos: 32,
   maxPendente: 1024 * 1024,    // respostas por ler: acima disto a ligação é cortada
   maxDescartavel: 256 * 1024,  // cliente lento: acima disto saltam-se os estados
+  maxPorIp: 16,                // ligações ao mesmo tempo por endereço
+  maxLigacoes: 500,            // ligações ao mesmo tempo no total
 };
 
 export function quadro(dados, op) {
@@ -77,17 +80,26 @@ class LigacaoWebSocket {
   }
 }
 
-export function ligarWebSocket(server, { caminho = '/ws', aoLigar, limites = LIMITES, keepAliveMs = 25000 }) {
-  const ligacoes = new Set();
+export function ligarWebSocket(server, { caminho = '/ws', aoLigar, limites = LIMITES, keepAliveMs = 25000, confiarProxy = false }) {
+  const ligacoes = new Set(), porIp = new Map();
   server.on('upgrade', (req, sock) => {
+    sock.on('error', () => sock.destroy()); // uma ligação cortada a meio não pode derrubar o servidor
     const key = req.headers['sec-websocket-key'];
     if ((req.url || '').split('?')[0] !== caminho || !key) return sock.destroy();
-    const ip = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || sock.remoteAddress || '';
+    const { ip, fiavel } = ipDoCliente(req, confiarProxy);
+    if (ligacoes.size >= limites.maxLigacoes || (fiavel && (porIp.get(ip) || 0) >= limites.maxPorIp)) {
+      return sock.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    }
     const aceita = crypto.createHash('sha1').update(key + GUID).digest('base64');
     sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + aceita + '\r\n\r\n');
     const l = new LigacaoWebSocket(sock, ip, limites);
-    ligacoes.add(l); aoLigar(l);
-    const fechar = l.aoFechar; l.aoFechar = () => { ligacoes.delete(l); fechar(); };
+    l.ipFiavel = fiavel;
+    ligacoes.add(l); porIp.set(ip, (porIp.get(ip) || 0) + 1); aoLigar(l);
+    const fechar = l.aoFechar;
+    l.aoFechar = () => {
+      if (ligacoes.delete(l)) { const n = porIp.get(ip) - 1; if (n > 0) porIp.set(ip, n); else porIp.delete(ip); }
+      fechar();
+    };
   });
   const timer = setInterval(() => {
     for (const l of ligacoes) { if (!l.viva) { l.fechar(); continue; } l.viva = false; try { l.sock.write(quadro('', 0x89)); } catch (e) {} }

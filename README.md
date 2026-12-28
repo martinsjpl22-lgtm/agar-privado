@@ -12,6 +12,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 - `SESSION_SECRET`: texto aleatório longo que assina os JWT. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
 - `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador. Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
 - `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
+- `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
 
 ## Render
 Build Command: `npm install` · Start Command: `node servidor/main.js` · Health Check: `/health`

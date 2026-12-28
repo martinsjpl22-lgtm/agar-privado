@@ -12,7 +12,7 @@ export class Room {
     // relógio próprio (ms de jogo) e gerador com semente: a simulação não depende do relógio do servidor
     this.agora = 1e6; this.seed = (o.seed === undefined ? (Math.random() * 4294967296) : o.seed) >>> 0; this.rnd = criarRng(this.seed);
     this.codificar = o.codificar || (m => m); // formato de rede, injetado pelo nó de jogo (nos testes ficam os objetos)
-    this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.skins = o.skins || []; this.pub = !!o.pub; this.level = Object.hasOwn(LEVELS, o.level || '') ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.flags = { macros: !this.isDefault && !!o.macros, zoomLivre: !this.isDefault && !!o.zoomLivre }; // a Geral nunca tem vantagens
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
@@ -20,7 +20,7 @@ export class Room {
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
     this.fill(); this.setBots(this.botTarget, true);
   }
-  setLevel(l) { if (LEVELS[l]) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
+  setLevel(l) { if (Object.hasOwn(LEVELS, l)) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }

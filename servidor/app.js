@@ -8,8 +8,9 @@ import { NoDeJogo } from './jogo/no.js';
 import { Matchmaking } from './salas/matchmaking.js';
 import { Presenca } from './salas/presenca.js';
 import { Sessao } from './gateway/sessao.js';
-import { ligarWebSocket } from './transporte/websocket.js';
+import { ligarWebSocket, LIMITES } from './transporte/websocket.js';
 import { servirFicheiro } from './estatico.js';
+import { ipDoCliente } from './transporte/ip.js';
 import { protocolo } from './protocolo.js';
 
 export function criarServidor(cfg = lerConfig()) {
@@ -32,7 +33,8 @@ export function criarServidor(cfg = lerConfig()) {
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }
   }
-  const ctx = { cfg, matchmaking, presenca, sessoes, presencaMudou, contaMudou, contas: () => contas, db: () => db };
+  const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
+  const ctx = { cfg, matchmaking, presenca, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db };
 
   const server = http.createServer((req, res) => {
     let url = '';
@@ -41,12 +43,11 @@ export function criarServidor(cfg = lerConfig()) {
     if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
     if (url.startsWith('/api/')) {
       if (!contas) { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":"Contas indisponíveis neste momento. Tenta daqui a pouco."}'); }
-      const xf = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
-      return contas.handle(req, res, url, xf || req.socket.remoteAddress);
+      return contas.handle(req, res, url, ipDoCliente(req, cfg.confiarProxy).ip);
     }
     servirFicheiro(url, res);
   });
-  const ws = ligarWebSocket(server, { aoLigar: l => new Sessao(l, ctx) });
+  const ws = ligarWebSocket(server, { aoLigar: l => new Sessao(l, ctx), confiarProxy: cfg.confiarProxy, limites: { ...LIMITES, maxPorIp: cfg.maxPorIp || LIMITES.maxPorIp } });
 
   let parado = false;
   const pronto = (async () => {
@@ -63,5 +64,5 @@ export function criarServidor(cfg = lerConfig()) {
   no.iniciar();
 
   function fechar() { parado = true; no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
-  return { server, no, matchmaking, presenca, pronto, fechar, get db() { return db; } };
+  return { server, no, matchmaking, presenca, contadores, pronto, fechar, get db() { return db; } };
 }

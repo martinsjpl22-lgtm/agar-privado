@@ -18,5 +18,7 @@ export function lerConfig(env = process.env) {
     databaseUrl: env.DATABASE_URL || '',
     dataFile: env.DATA_FILE || '',
     regioes: env.REGIOES || '',
+    confiarProxy: !!env.RENDER || env.TRUST_PROXY === '1', // o Render define RENDER=true
+    maxPorIp: +env.MAX_LIGACOES_IP || 0, // 0 = o valor do transporte
   };
 }

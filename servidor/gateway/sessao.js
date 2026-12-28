@@ -4,6 +4,8 @@ import { clean, ZOOM_MIN } from '../jogo/constantes.js';
 import { parseOwned, packOwned } from '../contas/catalogo.js';
 import { eAdmin } from '../contas/papeis.js';
 import { protocolo, VERSAO } from '../protocolo.js';
+import { Ritmo } from './limites.js';
+import { emFila } from '../contas/fila.js';
 
 const MAX_MSGS_SEG = 150;
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -11,7 +13,7 @@ const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 export class Sessao {
   constructor(ligacao, ctx) {
     this.ligacao = ligacao; this.ctx = ctx; this.sala = null; this.p = null; this.user = null; this.admin = false;
-    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false;
+    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo();
     ligacao.aoMensagem = (dados, binario) => this.receber(dados, binario);
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
@@ -35,11 +37,13 @@ export class Sessao {
     let lista;
     try { if (!binario) throw new Error('texto'); lista = protocolo.lerCliente(dados); } catch (e) { return this.ligacao.fechar(); }
     for (const m of lista) {
-      if (++this.msgs > MAX_MSGS_SEG) return this.ligacao.fechar();
+      if (++this.msgs > MAX_MSGS_SEG) return this.cortar('inundação');
       if (this.fechada) return;
+      if (this.ola && !this.ritmo.permite(m.msg)) { this.ctx.contadores.ignoradas++; if (this.ritmo.abusivo) return this.cortar('ritmo'); continue; }
       try { this.tratar(m); } catch (e) { console.error('sessao', e); }
     }
   }
+  cortar(motivo) { this.ctx.contadores.cortadas++; console.warn('anti-trapaça: ligação fechada (' + motivo + ')', this.user ? 'conta ' + this.user.id : 'convidado'); this.ligacao.fechar(); }
   autenticar(token) {
     const { contas, db } = this.ctx, id = contas() && contas().verificarToken(token);
     if (!id) return this.responder({ sessao: { ok: false } });
@@ -69,7 +73,7 @@ export class Sessao {
         if (p) return;
         let r;
         if (d.criar) {
-          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre });
+          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre, criador: this.ligacao.ipFiavel ? this.ligacao.ip : '' });
           if (!r) return this.erro('Servidor cheio de salas. Tenta mais tarde.');
         } else {
           r = matchmaking.procurar(d.sala);
@@ -85,10 +89,14 @@ export class Sessao {
       case 'ecra': if (p) { p.w = limitar(d.largura || 1920, 320, 4096); p.h = limitar(d.altura || 1080, 240, 4096); p.zoom = limitar((d.zoom || 100) / 100, ZOOM_MIN, 2); } break;
       case 'usarPoder': {
         const id = d.poder, inv = this.user && this.user.inv;
-        if (p && inv && inv[id] > 0 && sala.usePower(p, id)) {
-          inv[id]--; const uid = this.user.id; this.responder({ inventario: { itens: itens(inv) } });
-          db().findById(uid).then(u => { const o = parseOwned(u.owned), cur = Math.max(0, (o.inv[id] || 0) - 1); o.inv[id] = cur; return db().updateUser(uid, { owned: packOwned(o.items, o.inv) }); })
-            .then(u => this.ctx.contaMudou(uid, { inv: parseOwned(u.owned).inv })).catch(e => console.error('pw', e.message));
+        if (p && inv && Object.hasOwn(inv, id) && inv[id] > 0 && sala.usePower(p, id)) {
+          const uid = this.user.id;
+          // desconta já em todos os separadores da conta, para a mesma unidade não se usar duas vezes
+          for (const s of this.ctx.presenca.sessoes(uid)) if (s.user && s.user.inv && s.user.inv[id] > 0) s.user.inv[id]--;
+          this.responder({ inventario: { itens: itens(this.user.inv) } });
+          emFila(uid, () => db().findById(uid)
+            .then(u => { const o = parseOwned(u.owned); o.inv[id] = Math.max(0, (o.inv[id] || 0) - 1); return db().updateUser(uid, { owned: packOwned(o.items, o.inv) }); })
+            .then(u => this.ctx.contaMudou(uid, { inv: parseOwned(u.owned).inv }))).catch(e => console.error('pw', e.message));
         }
         break;
       }

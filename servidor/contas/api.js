@@ -4,6 +4,7 @@ import * as daily from './diaria.js';
 import { assinar, verificar } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
 import { papelDe, eAdmin } from './papeis.js';
+import { emFila } from './fila.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
@@ -108,16 +109,20 @@ export function createApi(db, hooks, { segredo, admins = new Set() }) {
         const have = owned(me);
         if (route.endsWith('equip') && POWER_IDS.has(id)) return fail(400, 'Os poderes usam-se durante o jogo (teclas 1-4), não se equipam.');
         if (route.endsWith('buy')) {
-          const keep = have.filter(x => !FREE.includes(x)), inv = invOf(me);
-          if (POWER_IDS.has(id)) { // poderes compram-se por unidade
-            if ((inv[id] || 0) >= 99) return fail(400, 'Já tens o máximo (99) deste poder.');
-            inv[id] = (inv[id] || 0) + 1;
-          } else { if (have.includes(id)) return send(200, { user: pub(me) }); keep.push(id); }
-          const price = byId.get(id).price;
-          const u = await db.buy(me.id, price, packOwned(keep, inv)); // desconta as moedas (atómico)
-          if (!u) return fail(400, 'Moedas insuficientes.');
-          hooks.userChanged(me.id, { inv: invOf(u) });
-          return send(200, { user: pub(u) });
+          // na fila da conta e com os dados de agora: duas compras, ou uma compra e um poder usado, não se atropelam
+          return await emFila(me.id, async () => {
+            const atual = await db.findById(me.id), ja = owned(atual);
+            const keep = ja.filter(x => !FREE.includes(x)), inv = invOf(atual);
+            if (POWER_IDS.has(id)) { // poderes compram-se por unidade
+              if ((inv[id] || 0) >= 99) return fail(400, 'Já tens o máximo (99) deste poder.');
+              inv[id] = (inv[id] || 0) + 1;
+            } else { if (ja.includes(id)) return send(200, { user: pub(me) }); keep.push(id); }
+            const price = byId.get(id).price;
+            const u = await db.buy(me.id, price, packOwned(keep, inv)); // desconta as moedas (atómico)
+            if (!u) return fail(400, 'Moedas insuficientes.');
+            hooks.userChanged(me.id, { inv: invOf(u) });
+            return send(200, { user: pub(u) });
+          });
         }
         if (!have.includes(id)) return fail(403, 'Ainda não tens esta skin.');
         const u = await db.updateUser(me.id, { skin: id }); hooks.userChanged(me.id, { skin: id });
