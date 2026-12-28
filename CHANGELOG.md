@@ -1,5 +1,11 @@
 # Registo de alterações
 
+## Etapa 7: modos e grupos
+- Modo **Relâmpago**: rondas de 3 minutos (começas com 130 de massa, há o triplo do plâncton); no fim há resultados, 10 s de pausa e nova ronda. Sala pública permanente "Rápida" (botão no menu) e opção ao criar sala. A Sala Geral continua a ser o Clássico e é a única que dá moedas.
+- **Grupos**: código de 6 letras e números, líder, lista em direto e convite `/?grupo=CODIGO`. Quem perde a ligação guarda o lugar 60 s. O líder leva todos para a mesma sala, mesmo a meio de um jogo.
+- O menu de pausa já não se sobrepõe ao painel da sala nem ao minimapa.
+- Testar: `npm test` (inclui `testes/grupos.test.js`); criar um grupo num aparelho e abrir o convite noutro.
+
 ## Etapa 6: anti-trapaça
 - Ritmo máximo por tipo de mensagem, mensagens até 4 KB, ligações e salas vazias limitadas por endereço.
 - Endereço real no Render (`CF-Connecting-IP`); antes os limites do registo e do login podiam ser partilhados por toda a gente.

@@ -243,4 +243,26 @@ t('zoom livre: o servidor só envia uma área maior se a sala o permitir', () =>
   const sem = ve(); r.setFlags({ zoomLivre: true }); const com = ve(); r.setFlags({ zoomLivre: false });
   assert(com > sem * 1.6, 'alcance sem zoom livre ' + sem + ', com ' + com); assert.strictEqual(ve(), sem);
 });
+t('Relâmpago: começa com mais massa e três vezes mais comida; no fim há resultados, pausa e nova partida', () => {
+  const r = new Room('R', { modo: 'relampago', bots: 3, seed: 7 }), msgs = [];
+  assert.strictEqual(r.pCount, CFG.PELLETS * 3);
+  const a = r.addHuman(m => { msgs.push(m); return true; }, 'A');
+  assert.strictEqual(a.cells[0].m, 130); assert.strictEqual(msgs[0].entrou.modo, 'relampago'); assert.strictEqual(msgs[0].entrou.restante, 180);
+  place(a, 1000, 1000, 5000); a.fx.shield = r.agora + 1e9;
+  tick(r, 180 * 25 + 1); const fim = msgs.find(m => m.fimPartida);
+  assert(fim, 'resultados'); assert.strictEqual(fim.fimPartida.posicao, 1); assert.strictEqual(fim.fimPartida.jogadores, 4); assert.strictEqual(fim.fimPartida.intervalo, 10); assert.strictEqual(fim.fimPartida.lugares[0].id, a.id);
+  assert.strictEqual(r.restante(), 0); const x = a.cells[0].x; a.tx = 3000; r.split(a); r.eject(a); tick(r, 10); assert(a.cells.length === 1 && a.cells[0].x === x && !r.ejects.length, 'parado durante os resultados');
+  msgs.length = 0; let passos = 0; while (!msgs.some(m => m.reinicio) && passos++ < 400) tick(r); assert(passos > 200 && passos < 260, 'nova partida ao fim do intervalo: ' + passos); assert.strictEqual(a.cells[0].m, 130); assert.strictEqual(r.restante(), 180);
+});
+t('Relâmpago parado (sem ninguém) recomeça inteiro quando alguém chega; o clássico não tem relógio', () => {
+  const r = new Room('R', { modo: 'relampago', bots: 0 }); r.agora += 500000; human(r, 'A'); assert.strictEqual(r.restante(), 180);
+  const c = new Room('C', { bots: 0 }); assert.strictEqual(c.restante(), null); assert.strictEqual(c.modo, 'classico'); assert.strictEqual(new Room('X', { modo: 'toString', bots: 0 }).modo, 'classico');
+});
+t('sala Rápida é permanente, pública, sem anfitrião nem vantagens, e não dá moedas', () => {
+  const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 5 }), r = mm.procurar('rapida'); assert(r && r.modo === 'relampago' && r.permanente && !r.isDefault);
+  const msgs = [], a = r.addHuman(m => { msgs.push(m); return true; }, 'A'); assert.strictEqual(r.hostId, null); assert(msgs[0].entrou.geral);
+  r.setFlags({ macros: true }); assert(!r.flags.macros); assert(!mm.publicas().some(s => s.codigo === 'RAPIDA'));
+  a.cells[0].m = 5000; a.peak = 5000; const b = r.addHuman(() => true, 'B'); a.cells.length = 0; tick(r, 1); assert.strictEqual(msgs.find(m => m.morte).morte.moedas, undefined);
+  r.emptySince = 0; r.removePlayer(a.id); r.removePlayer(b.id); r.emptySince = 0; mm.limpar(); assert(mm.procurar('RAPIDA'));
+});
 console.log('\nTodos os testes do motor passaram (' + ok + ').'); process.exit(0);

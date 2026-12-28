@@ -15,6 +15,8 @@ import { fillRooms } from './ui/salas.js';
 import { logout, renderProfile } from './ui/conta.js';
 import { refreshFriends } from './ui/amigos.js';
 import { renderShop } from './ui/loja.js';
+import { aoGrupo, erroGrupo, aoLigar } from './ui/grupo.js';
+import { mostrarFim, esconderFim } from './ui/fim.js';
 
 let envioHz = 25;
 const guardar = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
@@ -24,21 +26,25 @@ const ficha = p => players.set(p.id, { n: p.nome, h: p.matiz, s: p.skin });
 function mudarFlags(f) { Object.assign(S.flags, f); if (!S.flags.zoomLivre) reporZoom(); emit('flags', { ...S.flags }); }
 
 const tratadores = {
-  bemVindo(d) { envioHz = d.envioHz || 25; guardar('fish_recarregou', null); },
+  bemVindo(d) { envioHz = d.envioHz || 25; guardar('fish_recarregou', null); aoLigar(); },
+  grupo: aoGrupo,
+  fimPartida(d) { SFX.play(d.posicao === 1 ? 'level' : 'event'); mostrarFim(d); },
   erro(d) {
     if (d.codigo === 'versao') { // o servidor foi atualizado: recarrega uma vez para buscar o cliente novo
       if (!lido('fish_recarregou')) { guardar('fish_recarregou', '1'); return location.reload(); }
     }
+    if (d.codigo === 'grupo') return erroGrupo(d.mensagem);
     if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = d.mensagem; else showMenu(d.mensagem);
   },
   entrou(d) {
     SFX.game(true); SFX.play('start'); MN.on = false; MN.n = 0; esquecerRecargas();
     Object.assign(S, { me: d.id, W: d.largura, H: d.altura, host: d.anfitriao, bots: d.bots, def: d.geral, pub: d.publica, level: d.nivel || 'normal', code: d.sala, inRoom: true, alive: true, rk: 0 });
     mudarFlags({ macros: d.macros, zoomLivre: d.zoomLivre });
+    S.modo = d.modo || 'classico'; S.restante = S.modo === 'classico' ? null : d.restante; esconderFim();
     limparMundo(envioHz); players.clear(); d.jogadores.forEach(ficha);
     closeModal(); renderPowerBar(); convite.sala = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
     const u = new URLSearchParams(location.search); u.set('sala', S.code); history.replaceState(null, '', '?' + u); enviarEcra();
-    emit('sala', { codigo: S.code, geral: S.def, publica: S.pub });
+    emit('sala', { codigo: S.code, geral: S.def, publica: S.pub, modo: S.modo });
   },
   jogador: ficha,
   jogadorSaiu(d) { players.delete(d.id); },
@@ -51,7 +57,7 @@ const tratadores = {
     updateHud();
   },
   instantaneo: receberInstantaneo,
-  reinicio() { S.alive = true; if ($('menu').classList.contains('deadmode')) $('menu').classList.add('hidden'); esquecerRecargas(); tickBar(); },
+  reinicio() { S.alive = true; esconderFim(); if ($('menu').classList.contains('deadmode')) $('menu').classList.add('hidden'); esquecerRecargas(); tickBar(); },
   morte(d) {
     S.alive = false; SFX.play('dead'); esquecerRecargas(); tickBar(); emit('morte', d);
     showMenu('Foste comido por ' + (d.por || 'alguém')); showStats({ secs: d.segundos, eaten: d.comidos, peak: d.pico, coins: d.moedas });
@@ -83,6 +89,7 @@ export const ligacao = {
   ligado: () => showMsg(''),
   fechado() {
     const estava = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');
+    esconderFim();
     if (estava) { S.flags = { macros: false, zoomLivre: false }; limparMundo(envioHz); emit('sala', null); showMenu('Ligação perdida. Tenta novamente.'); }
   },
 };

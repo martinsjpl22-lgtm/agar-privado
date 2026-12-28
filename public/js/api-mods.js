@@ -19,7 +19,7 @@ const passar = (interno, publico, tratar = copia) => ouvir(interno, d => { if (t
 
 const estado = Object.freeze({
   get ligado() { return ligado(); },
-  get sala() { return S.inRoom ? congelar({ codigo: S.code, geral: S.def, publica: S.pub, anfitriao: S.host, souAnfitriao: S.host === S.me, largura: S.W, altura: S.H, flags: { ...S.flags } }) : null; },
+  get sala() { return S.inRoom ? congelar({ codigo: S.code, geral: S.def, publica: S.pub, anfitriao: S.host, souAnfitriao: S.host === S.me, modo: S.modo, restante: S.restante, largura: S.W, altura: S.H, flags: { ...S.flags } }) : null; },
   get eu() { const c = meuCorpo(); return congelar({ id: S.me, vivo: S.alive, massa: c.massa, x: c.x, y: c.y, celulas: c.n, posicao: S.rk }); },
   get celulas() { return congelar([...cells].map(([id, c]) => ({ id, jogador: c.o, nome: (players.get(c.o) || {}).n || '', x: c.x, y: c.y, massa: c.m, raio: c.r, minha: c.o === S.me }))); },
   get virus() { return congelar([...viruses].map(([id, v]) => ({ id, x: v.x, y: v.y, raio: v.r }))); },

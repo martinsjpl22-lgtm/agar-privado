@@ -6,6 +6,7 @@ import { eAdmin } from '../contas/papeis.js';
 import { protocolo, VERSAO } from '../protocolo.js';
 import { Ritmo } from './limites.js';
 import { emFila } from '../contas/fila.js';
+import { RAPIDA } from '../salas/matchmaking.js';
 
 const MAX_MSGS_SEG = 150;
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -13,7 +14,7 @@ const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 export class Sessao {
   constructor(ligacao, ctx) {
     this.ligacao = ligacao; this.ctx = ctx; this.sala = null; this.p = null; this.user = null; this.admin = false;
-    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo();
+    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo(); this.grupo = null;
     ligacao.aoMensagem = (dados, binario) => this.receber(dados, binario);
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
@@ -29,7 +30,7 @@ export class Sessao {
   avisarPresenca() { if (this.user) this.ctx.presencaMudou(this.user.id); }
   encerrar() {
     if (this.fechada) return; this.fechada = true; this.ctx.sessoes.delete(this);
-    this.sairDaSala();
+    this.sairDaSala(); this.ctx.grupos.desligou(this);
     const u = this.user; this.setUser(null); if (u) this.ctx.presencaMudou(u.id);
   }
   sairDaSala() { if (this.sala && this.p) this.sala.removePlayer(this.p.id); this.p = null; this.sala = null; }
@@ -73,7 +74,7 @@ export class Sessao {
         if (p) return;
         let r;
         if (d.criar) {
-          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre, criador: this.ligacao.ipFiavel ? this.ligacao.ip : '' });
+          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre, modo: d.modo, criador: this.criador() });
           if (!r) return this.erro('Servidor cheio de salas. Tenta mais tarde.');
         } else {
           r = matchmaking.procurar(d.sala);
@@ -101,11 +102,35 @@ export class Sessao {
         break;
       }
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
-      case 'configurarSala': if (p && sala.hostId === p.id && !sala.isDefault) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
+      case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
       case 'servos': if (p && this.admin) { const r = sala.setMinions(p, d.ligado === undefined ? null : d.ligado, d.modo); this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } }); } break;
       case 'listarSalas': this.responder({ listaSalas: { salas: matchmaking.publicas() } }); break;
       case 'ping': this.responder({ pong: { n: d.n } }); break;
+      case 'grupoCriar': this.avisoGrupo(this.ctx.grupos.criar(this, d.nome || (this.user && this.user.username))); break;
+      case 'grupoEntrar':
+        // espera pela sessão, para aparecer no grupo com o nome da conta
+        if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
+        this.avisoGrupo(this.ctx.grupos.entrar(this, d.codigo, d.nome || (this.user && this.user.username), d.chave)); break;
+      case 'grupoSair': this.ctx.grupos.sair(this); break;
+      case 'grupoIniciar': this.iniciarGrupo(d); break;
+    }
+  }
+  criador() { return this.ligacao.ipFiavel ? this.ligacao.ip : ''; }
+  avisoGrupo(erro) { if (erro) this.erro(erro, 'grupo'); }
+  // o líder leva o grupo: cada membro presente sai de onde está e entra na mesma sala
+  iniciarGrupo({ modo, privada }) {
+    const { grupos, matchmaking } = this.ctx;
+    if (!grupos.eLider(this)) return this.avisoGrupo('Só o líder pode começar.');
+    const rapida = modo === 'relampago';
+    const sala = privada ? matchmaking.criar({ modo: rapida ? 'relampago' : 'classico', criador: this.criador() }) : matchmaking.procurar(rapida ? RAPIDA : 'GERAL');
+    if (!sala) return this.avisoGrupo('Servidor cheio de salas. Tenta mais tarde.');
+    // o líder entra primeiro, para ser o anfitrião da sala nova
+    const membros = [this.grupo.m, ...this.grupo.grupo.membros.filter(m => m !== this.grupo.m)];
+    for (const m of membros) {
+      const s = m.sessao; if (!s || s.sala === sala) continue;
+      if (matchmaking.cheia(sala)) { s.erro('Sala cheia.', 'grupo'); continue; }
+      s.sairDaSala(); s.entrar(sala, m.nome);
     }
   }
   entrar(sala, nome) {

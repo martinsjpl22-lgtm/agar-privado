@@ -24,6 +24,7 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 | Fila a partir da qual se saltam estados | 256 KB |
 | Ligações ao mesmo tempo | 16 por endereço (`MAX_LIGACOES_IP`), 500 no total |
 | Salas vazias por endereço | 3 (a criação seguinte apaga a mais antiga) |
+| Grupos | 200 ao mesmo tempo, 10 membros cada |
 
 Ritmo por tipo (`servidor/gateway/limites.js`), em fichas por segundo e rajada: `entrada` 40/60, `dividir` 25/12, `ejetar` 30/25, `ecra` 10/20, `usarPoder` 5/8, `entrar` 2/4, `listarSalas` 3/6, `ping` 5/10, os restantes juntos 10/20. O excesso é **ignorado**; quem acumula mais de 200 mensagens ignoradas (perdoam-se 20 por segundo) é desligado.
 
@@ -43,7 +44,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
 | `autenticar` | `token` | Sessão iniciada depois de ligado. |
 | `terminarSessao` | — | Passa a convidado; desliga os bots de administrador. |
-| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre` | Entra numa sala (vazio = `GERAL`) ou cria uma (`criar`; só aí contam `macros` e `zoomLivre`). Resposta: `entrou` ou `erro`. |
+| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre`, `modo` | Entra numa sala (vazio = `GERAL`; `RAPIDA` = Relâmpago aberto a todos) ou cria uma (`criar`; só aí contam `macros`, `zoomLivre` e `modo`: `classico` ou `relampago`). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
 | `entrada` | `dx`, `dy` (sint32) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
@@ -55,6 +56,10 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `reiniciar` | — | Só o anfitrião. |
 | `servos` | `ligado?`, `modo` | Bots de administrador (`feed`, `track`, `shooter`, `farm`). Só com papel `admin`. |
 | `listarSalas` | — | Pede as salas públicas. |
+| `grupoCriar` | `nome` | Cria um grupo (e sai do anterior). Resposta: `grupo`. |
+| `grupoEntrar` | `codigo`, `nome`, `chave` | Entra pelo código. Com a `chave` recebida antes, volta ao mesmo lugar depois de a ligação cair. |
+| `grupoSair` | — | Sai do grupo. |
+| `grupoIniciar` | `modo`, `privada` | Só o líder: leva todos os membros ligados para a mesma sala (nova, ou `GERAL`/`RAPIDA` se `privada` for falso). |
 | `ping` | `n` | Resposta `pong { n }`. |
 
 ## Servidor → cliente
@@ -62,7 +67,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 |---|---|---|
 | `bemVindo` | `versao`, `tickHz`, `envioHz` | Resposta ao `ola`. |
 | `erro` | `mensagem`, `codigo` | Pedido recusado. `codigo = "versao"` obriga a recarregar. |
-| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre` | Entrada na sala. `anfitriao = 0`: ninguém. |
+| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre`, `modo`, `restante` | Entrada na sala (também quando o líder do grupo começa). `anfitriao = 0`: ninguém. `geral` = sala permanente, sem anfitrião. `restante` = segundos que faltam (0 no Clássico). |
 | `jogador` | `id`, `nome`, `matiz`, `skin` | Jogador novo, ou mudou o nome/skin. |
 | `jogadorSaiu` | `id` | |
 | `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. |
@@ -74,7 +79,9 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `inventario` | `itens[] { poder, quantidade }` | Depois de gastar um poder. |
 | `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
 | `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`. |
-| `listaSalas` | `salas[] { codigo, jogadores, bots, maximo }` | |
+| `listaSalas` | `salas[] { codigo, jogadores, bots, maximo, modo }` | |
+| `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, lider, ausente }` | A cada mudança no grupo. `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
+| `fimPartida` | `lugares[]`, `posicao`, `jogadores`, `massa`, `pico`, `comidos`, `intervalo` | Acabou o tempo (Relâmpago). Ao fim de `intervalo` s vem `reinicio`. |
 | `amigosMudaram` | — | Algum amigo mudou de estado: pedir `/api/friends`. |
 | `pong` | `n` | |
 | `instantaneo` | ver abaixo | `envioHz` vezes por segundo. |
@@ -92,6 +99,7 @@ Só o que está perto de cada jogador (área de interesse calculada pelo tamanho
 | `redes[]`, `concha?` | Poderes no mapa (`x`, `y`). |
 | `cardume[]` | Peixes da concha que vêm para este jogador (`id`, `x`, `y`). |
 | `classificacao?` | Uma vez por segundo: `lugares[] { id, nome, massa }` (10 primeiros), `jogadores`, `posicao`. |
+| `restante?` | Só nos modos por tempo: segundos que faltam. |
 
 As posições são inteiros sem sinal (unidades do mundo, 0 a 10 600).
 

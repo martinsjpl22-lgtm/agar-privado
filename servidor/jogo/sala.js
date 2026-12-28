@@ -6,27 +6,33 @@ import { bots } from './bots.js';
 import { servos } from './servos.js';
 import { poderes } from './poderes.js';
 import { vista } from './vista.js';
+import { MODOS, nomeDoModo } from './modos.js';
 
 export class Room {
   constructor(code, o = {}) {
     // relógio próprio (ms de jogo) e gerador com semente: a simulação não depende do relógio do servidor
     this.agora = 1e6; this.seed = (o.seed === undefined ? (Math.random() * 4294967296) : o.seed) >>> 0; this.rnd = criarRng(this.seed);
     this.codificar = o.codificar || (m => m); // formato de rede, injetado pelo nó de jogo (nos testes ficam os objetos)
-    this.skins = o.skins || []; this.pub = !!o.pub; this.level = Object.hasOwn(LEVELS, o.level || '') ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
-    this.flags = { macros: !this.isDefault && !!o.macros, zoomLivre: !this.isDefault && !!o.zoomLivre }; // a Geral nunca tem vantagens
+    this.skins = o.skins || []; this.pub = !!o.pub; this.level = Object.hasOwn(LEVELS, o.level || '') ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.permanente = this.isDefault || !!o.permanente; this.hostId = null;
+    // salas permanentes (Geral e Rápida): sem anfitrião nem vantagens; só a Geral (isDefault) dá moedas
+    this.flags = { macros: !this.permanente && !!o.macros, zoomLivre: !this.permanente && !!o.zoomLivre };
+    this.modo = nomeDoModo(o.modo); this.regras = MODOS[this.modo]; this.fimEm = 0; this.pausaAte = 0; // partidas por tempo
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = []; this.vTarget = CFG.VIRUSES; // número de vírus, sempre igual
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
-    this.fill(); this.setBots(this.botTarget, true);
+    this.fill(); this.setBots(this.botTarget, true); this.acertarRelogio();
   }
+  acertarRelogio() { this.pausaAte = 0; this.fimEm = this.regras.duracao ? this.agora + this.regras.duracao * 1000 : 0; }
+  // segundos que faltam na partida (null nos modos sem fim; 0 durante os resultados)
+  restante(now = this.agora) { if (this.pausaAte) return 0; return this.fimEm ? Math.max(0, Math.ceil((this.fimEm - now) / 1000)) : null; }
   setLevel(l) { if (Object.hasOwn(LEVELS, l)) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
   // vantagens que o anfitrião liga e desliga (nunca na Sala Geral)
   setFlags({ macros, zoomLivre } = {}) {
-    if (this.isDefault) return;
+    if (this.permanente) return;
     if (macros !== undefined) this.flags.macros = !!macros;
     if (zoomLivre !== undefined) this.flags.zoomLivre = !!zoomLivre;
     this.bc({ estadoSala: { macros: this.flags.macros, zoomLivre: this.flags.zoomLivre } });
@@ -47,7 +53,7 @@ export class Room {
   // ---------- mundo ----------
   fill() {
     this.grid.clear(); this.pCount = 0; this.viruses = []; this.ejects = [];
-    for (let i = 0; i < CFG.PELLETS; i++) this.addPellet();
+    for (let i = 0; i < CFG.PELLETS * this.regras.comida; i++) this.addPellet();
     for (let i = 0; i < CFG.VIRUSES; i++) this.addVirus();
   }
   addPellet() {
@@ -74,10 +80,11 @@ export class Room {
     this.players.set(p.id, p); return p;
   }
   addHuman(send, name, skin) {
+    if (this.regras.duracao && !this.humans()) this.novaRonda(); // sala parada: quem chega começa uma partida inteira
     const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin);
-    if (this.hostId === null && !this.isDefault) this.hostId = p.id;
-    this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.isDefault,
-      jogadores: [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre } });
+    if (this.hostId === null && !this.permanente) this.hostId = p.id;
+    this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.permanente,
+      jogadores: [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });
     this.bc({ jogador: this.fichaDe(p) }, p);
     this.spawn(p); return p;
   }
@@ -86,7 +93,7 @@ export class Room {
     if (!p.bot) for (const q of [...this.players.values()]) if (q.minion && q.owner === id) this.dropMinion(q, true);
     if (p.alive) this.endLife(p, this.agora, false);
     this.players.delete(id); this.bc({ jogadorSaiu: { id } });
-    if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } }); }
+    if (this.hostId === id) { this.hostId = null; if (!this.permanente) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } }); }
     if (this.humans() === 0) this.emptySince = Date.now();
   }
   setBots(n, silent) {
@@ -102,10 +109,21 @@ export class Room {
   }
   restart() {
     for (const p of [...this.players.values()]) if (p.minion) this.dropMinion(p, true);
-    this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = [];
+    this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.acertarRelogio();
     const now = this.agora;
     for (const p of this.players.values()) { if (p.alive) this.endLife(p, now, false); p.cells = []; p.alive = false; this.spawn(p); }
     this.bc({ reinicio: {} });
+  }
+  novaRonda() { this.restart(); }
+  // fim do tempo: resultados para todos, pausa, e depois começa outra partida
+  acabarPartida(now) {
+    const linhas = [...this.players.values()].filter(p => !p.minion)
+      .map(p => ({ p, massa: p.alive ? Math.floor(p.cells.reduce((s, c) => s + c.m, 0)) : 0 }))
+      .sort((a, b) => b.massa - a.massa || (b.p.peak || 0) - (a.p.peak || 0));
+    const lugares = linhas.slice(0, 10).map(({ p, massa }) => ({ id: p.id, nome: p.name, massa }));
+    linhas.forEach(({ p, massa }, i) => this.ctl(p, { fimPartida: { lugares, posicao: i + 1, jogadores: linhas.length, massa, pico: Math.floor(p.peak || 0), comidos: p.eaten || 0, intervalo: this.regras.intervalo } }));
+    for (const p of this.players.values()) if (p.alive) this.endLife(p, now, false);
+    this.pausaAte = now + this.regras.intervalo * 1000;
   }
   spawn(p, now = this.agora) {
     let best = null, bd = -1;
@@ -114,8 +132,9 @@ export class Room {
       let md = 1e9; for (const c of this.all) { if (c.dead) continue; const d = Math.hypot(c.x - x, c.y - y) - rad(c.m); if (d < md) md = d; }
       if (md > bd) { bd = md; best = [x, y]; }
     }
-    p.cd = {}; p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], CFG.START);
-    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
+    const m0 = p.minion ? CFG.START : this.regras.massaInicial;
+    p.cd = {}; p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], m0);
+    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = m0; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
   }
   die(p, now) {
     p.alive = false;
@@ -130,7 +149,7 @@ export class Room {
     try { p.onEnd(st); } catch (e) { console.error('onEnd', e.message); }
   }
   split(p, now = this.agora) {
-    if (!p.alive || now < p.fx.net || !this.podeAgir(p, 'dividir', now)) return; p.lastSplit = now;
+    if (this.pausaAte || !p.alive || now < p.fx.net || !this.podeAgir(p, 'dividir', now)) return; p.lastSplit = now;
     for (const c of [...p.cells].sort((a, b) => b.m - a.m)) {
       if (p.cells.length >= CFG.MAX_CELLS) break; if (c.m < CFG.MIN_SPLIT) continue;
       c.m /= 2; let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
@@ -139,7 +158,7 @@ export class Room {
     }
   }
   eject(p, now = this.agora) {
-    if (!p.alive || now < p.fx.net || !this.podeAgir(p, 'ejetar', now)) return; p.lastEject = now;
+    if (this.pausaAte || !p.alive || now < p.fx.net || !this.podeAgir(p, 'ejetar', now)) return; p.lastEject = now;
     for (const c of p.cells) {
       if (c.m < CFG.MIN_EJECT) continue; c.m -= CFG.EJ_LOSS; const r = rad(c.m);
       let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
@@ -160,6 +179,8 @@ export class Room {
   // ---------- simulação ----------
   step(dt) {
     this.agora += dt * 1000; const now = this.agora, W = CFG.W, H = CFG.H; this.tickN++;
+    if (this.pausaAte) { if (now >= this.pausaAte) this.novaRonda(); return; } // resultados no ecrã: tudo parado
+    if (this.fimEm && now >= this.fimEm) return this.acabarPartida(now);
     this.pensarBots(now);
     const all = this.all; all.length = 0; const f = Math.exp(-4.5 * dt);
     for (const p of this.players.values()) {
@@ -265,7 +286,7 @@ export class Room {
     this.passoRedes(dt, all, now);
     this.passoConcha(dt, all, now);
     // reposição
-    for (let k = Math.min(CFG.PELLETS - this.pCount, 10); k > 0; k--) this.addPellet();
+    for (let k = Math.min(CFG.PELLETS * this.regras.comida - this.pCount, 10 * this.regras.comida); k > 0; k--) this.addPellet();
     while (this.viruses.length < this.vTarget) this.addVirus(); // explodiu um → aparece logo outro
   }
 }

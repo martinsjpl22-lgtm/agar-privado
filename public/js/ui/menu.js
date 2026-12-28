@@ -1,6 +1,6 @@
 // Menu principal, menu de pausa e de fim de partida.
 import { $, store, fmtN, fmtT, isTouch } from '../util.js';
-import { S, A, convite } from '../estado.js';
+import { S, A, convite, G } from '../estado.js';
 import { enviar } from '../rede.js';
 import { SFX } from '../som.js';
 import { joinRoom, leaveRoom, nick } from '../jogar.js';
@@ -19,11 +19,11 @@ export function showStats(m) {
 }
 function sndLabel() { $('snd').textContent = SFX.silent() ? 'Ligar o som' : 'Desligar o som'; }
 export function showMenu(msg) {
-  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); if (!S.inRoom) SFX.game(false);
+  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); $('pgrupo').classList.toggle('hidden', !(S.inRoom && S.alive && G.codigo)); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (convite.sala ? 'Entrar na sala ' + convite.sala : 'Jogar');
-  $('extra').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
+  $('extra').classList.toggle('hidden', S.inRoom); $('rapida').classList.toggle('hidden', S.inRoom || !!convite.sala); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom);
 }
 // a pausa fecha sozinha ao fim de 5 s
@@ -45,6 +45,7 @@ export function iniciarMenu() {
     if (S.inRoom) { if (!S.alive) { enviar('reaparecer', { nome: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
     else joinRoom(false, convite.sala || 'GERAL');
   };
+  $('rapida').onclick = () => joinRoom(false, 'RAPIDA');
   $('extra').onclick = () => openModal('extra');
   $('leave').onclick = leaveRoom;
   $('hbots').oninput = e => ($('hbv').textContent = e.target.value);

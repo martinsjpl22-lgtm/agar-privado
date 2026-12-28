@@ -21,6 +21,7 @@ import { iniciarAmigos } from './ui/amigos.js';
 import { iniciarAdmin } from './ui/admin.js';
 import { iniciarSalas } from './ui/salas.js';
 import { iniciarLoja } from './ui/loja.js';
+import { iniciarGrupo } from './ui/grupo.js';
 import { iniciarDepuracao, medirImagem } from './depuracao.js';
 
 const ctx = document.getElementById('cv').getContext('2d');
@@ -41,7 +42,7 @@ function imagem(agora) {
 }
 
 iniciarJanelas(); iniciarPoderes(); iniciarServos(); iniciarHud(); iniciarMinimapa();
-iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja();
+iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja(); iniciarGrupo();
 iniciarCamara(); iniciarEntrada(); iniciarMenu(); iniciarDepuracao();
 requestAnimationFrame(imagem);
 instalarApi();

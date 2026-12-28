@@ -72,7 +72,7 @@ console.log('Anti-trapaça:');
 
   // salas vazias por endereço
   for (let i = 0; i < 6; i++) { const c = await abrir(port); c.enviar({ entrar: { criar: true, nome: 'S' + i } }); await wait(120); c.close(); await wait(80); }
-  const vazias = [...rooms.values()].filter(s => !s.isDefault && !s.humans()).length;
+  const vazias = [...rooms.values()].filter(s => !s.permanente && !s.humans()).length;
   assert(vazias <= 3, 'vazias ' + vazias); feito('criar salas sem parar deixa no máximo 3 vazias');
 
   // conta: duas compras ao mesmo tempo não se atropelam

@@ -10,10 +10,10 @@ export function fillRooms() {
   const ul = $('xrooms'); if (!ul) return; ul.textContent = '';
   const l = S.rooms || [];
   if (!l.length) { ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Ainda não há salas públicas.', h('small', null, 'Cria a primeira ao lado!')))); return; }
-  for (const r of l) ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Sala ' + r.codigo, h('small', null, r.jogadores + (r.jogadores === 1 ? ' jogador' : ' jogadores') + ' \u00b7 ' + r.bots + ' bots')), h('button', { class: 'btn sm green', onclick: () => joinRoom(false, r.codigo) }, 'Entrar')));
+  for (const r of l) ul.append(h('li', { class: 'frow' }, h('span', { class: 'nm' }, 'Sala ' + r.codigo + (r.modo === 'relampago' ? ' \u26a1' : ''), h('small', null, r.jogadores + (r.jogadores === 1 ? ' jogador' : ' jogadores') + ' \u00b7 ' + r.bots + ' bots')), h('button', { class: 'btn sm green', onclick: () => joinRoom(false, r.codigo) }, 'Entrar')));
 }
 function renderExtra() {
-  const body = $('mbody'); let pub = A.xpub !== false;
+  const body = $('mbody'); let pub = A.xpub !== false, modo = A.xmodo || 'classico';
   const msg = h('p', { class: 'err', id: 'xmsg', role: 'alert' });
   const code = h('input', { id: 'xcode', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, placeholder: '0000', autocomplete: 'off', 'aria-label': 'C\u00f3digo da sala (4 d\u00edgitos)' });
   code.oninput = () => { code.value = code.value.replace(/\D/g, '').slice(0, 4); };
@@ -25,15 +25,18 @@ function renderExtra() {
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, 'P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, 'Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Entra qualquer pessoa. Não dá moedas.' : 'S\u00f3 entra com c\u00f3digo. Não dá moedas.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
+  const bCla = h('button', { class: 'tab', type: 'button' }, 'Cl\u00e1ssico'), bRel = h('button', { class: 'tab', type: 'button' }, '\u26a1 3 min');
+  const syncModo = () => { A.xmodo = modo; bCla.classList.toggle('on', modo === 'classico'); bRel.classList.toggle('on', modo === 'relampago'); };
+  bCla.onclick = () => { modo = 'classico'; syncModo(); }; bRel.onclick = () => { modo = 'relampago'; syncModo(); }; syncModo();
   const colA = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
     h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', onclick: () => enviar('listarSalas') }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }));
   const colB = h('div', { class: 'xcol' },
     h('h3', { class: 'shsec' }, 'Criar sala', h('span', { class: 'xflags' }, h('label', { class: 'chk' }, macros, 'Macros'), h('label', { class: 'chk' }, zoom, 'Zoom livre'))),
-    h('div', { class: 'tabs' }, bPub, bPri), hint,
+    h('div', { class: 'tabrow' }, h('div', { class: 'tabs' }, bPub, bPri), h('div', { class: 'tabs' }, bCla, bRel)), hint,
     h('label', { class: 'row' }, 'Bots', bv, bots),
     h('label', { class: 'row' }, 'N\u00edvel dos bots', lvl),
-    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, bots: +bots.value, level: lvl.value, macros: macros.checked, zoomLivre: zoom.checked }) }, 'Criar sala'));
+    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, modo, bots: +bots.value, level: lvl.value, macros: macros.checked, zoomLivre: zoom.checked }) }, 'Criar sala'));
   body.append(h('h2', { id: 'mtitle' }, 'Salas'), msg, h('div', { class: 'xgrid' }, colA, colB));
   fillRooms(); enviar('listarSalas');
 }

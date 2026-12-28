@@ -1,5 +1,5 @@
 // Amigos: pedidos, quem está online e entrar na sala deles.
-import { $ } from '../util.js';
+import { $, nomeDaSala } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { paintSkin } from '../desenho/criaturas.js';
@@ -35,7 +35,7 @@ function renderFriends() {
     h('div', { class: 'addrow' }, h('button', { class: 'btn sm green', onclick: () => act('/api/friends/accept', f.username, () => f.username + ' é agora teu amigo!') }, 'Aceitar'), h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username) }, 'Recusar'))))));
   body.append(h('h3', null, 'Amigos (' + fr.friends.length + ')'));
   if (!fr.friends.length) body.append(h('p', null, 'Ainda não tens amigos. Escreve acima o nome de utilizador de alguém.'));
-  else body.append(h('ul', { class: 'flist' }, fr.friends.map(f => friendRow(f.skin, f.username, f.online ? (f.room ? 'Na sala ' + f.room : 'Online no menu') : 'Offline', f.online,
+  else body.append(h('ul', { class: 'flist' }, fr.friends.map(f => friendRow(f.skin, f.username, f.online ? (f.room ? 'Na sala ' + nomeDaSala(f.room) : 'Online no menu') : 'Offline', f.online,
     h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', onclick: () => { closeModal(); joinRoom(false, f.room); } }, 'Entrar') : null,
       h('button', { class: 'btn sm gray', 'aria-label': 'Remover ' + f.username, onclick: () => { if (confirm('Remover ' + f.username + ' dos amigos?')) act('/api/friends/remove', f.username, () => 'Amigo removido.'); } }, '✕'))))));
   if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));

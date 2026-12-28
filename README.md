@@ -19,6 +19,8 @@ Build Command: `npm install` · Start Command: `node servidor/main.js` · Health
 
 ## Jogar
 - Menu inicial: **Jogar** (Sala Geral) e **Salas** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
+- **Relâmpago**: rondas de 3 minutos com resultados no fim (botão no menu, ou ao criar sala). Não dá moedas.
+- **Grupo** (botão dos três pontos): código de convite ou `/?grupo=CODIGO`; o líder começa a partida para todos.
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
 - Salas próprias: o anfitrião pode ligar **macros** (D, F, E) e **zoom livre** (roda ou dois dedos). Na Sala Geral não existem.
 - Mods: ver [`MODS.md`](MODS.md) (`?mod=exemplo`).

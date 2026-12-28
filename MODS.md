@@ -14,7 +14,7 @@ Devolve uma função que cancela a subscrição (também há `Game.off(evento, f
 |---|---|---|
 | `snapshot` | Cada estado aplicado (25/s) | A mensagem `instantaneo` (ver `PROTOCOLO.md`) |
 | `death` | Foste comido | `{ por, pico, segundos, comidos, moedas? }` |
-| `roomChange` | Entraste numa sala ou saíste | `{ codigo, geral, publica }` ou `null` |
+| `roomChange` | Entraste numa sala ou saíste | `{ codigo, geral, publica, modo }` ou `null` |
 | `flags` | A sala ligou/desligou vantagens | `{ macros, zoomLivre }` |
 | `message` | Qualquer mensagem do servidor | `{ tipo, dados }` |
 | `frame` | Depois de cada imagem | `{ ctx, paraEcra(x, y), escala, agora, dt }`: desenha por cima, em píxeis CSS |
@@ -29,7 +29,7 @@ Envia uma mensagem de `DoCliente`, com os mesmos nomes do protocolo (em camelCas
 Devolve `false` se não houver ligação. O próprio cliente envia `entrada` de 40 em 40 ms, por isso um mod que queira conduzir tem de repetir os seus envios.
 
 ## `Game.state` (só leitura, cópia nova a cada acesso)
-`ligado`, `sala` (`codigo`, `geral`, `publica`, `anfitriao`, `souAnfitriao`, `largura`, `altura`, `flags`; `null` fora de uma sala), `eu` (`id`, `vivo`, `massa`, `x`, `y`, `celulas`, `posicao`), `celulas`, `virus`, `bolhas`, `planton`, `jogadores`, `classificacao`, `camara` (`x`, `y`, `escala`, `zoom`, `largura`, `altura`).
+`ligado`, `sala` (`codigo`, `geral`, `publica`, `anfitriao`, `souAnfitriao`, `modo` (`classico`/`relampago`), `restante` (segundos, `null` no Clássico), `largura`, `altura`, `flags`; `null` fora de uma sala), `eu` (`id`, `vivo`, `massa`, `x`, `y`, `celulas`, `posicao`), `celulas`, `virus`, `bolhas`, `planton`, `jogadores`, `classificacao`, `camara` (`x`, `y`, `escala`, `zoom`, `largura`, `altura`).
 
 Cada acesso faz uma cópia: dentro de `frame`, lê uma vez para uma variável e usa-a.
 

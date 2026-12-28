@@ -23,6 +23,10 @@ message DoCliente {
     Servos servos = 14;
     ListarSalas listar_salas = 15;
     Ping ping = 16;
+    GrupoCriar grupo_criar = 17;
+    GrupoEntrar grupo_entrar = 18;
+    GrupoSair grupo_sair = 19;
+    GrupoIniciar grupo_iniciar = 20;
   }
 }
 
@@ -39,6 +43,7 @@ message Entrar {
   string nivel = 6;
   bool macros = 7;                   // só ao criar
   bool zoom_livre = 8;
+  string modo = 9;                   // só ao criar: classico | relampago
 }
 message Sair {}
 // ponto para onde o jogador aponta, relativo ao centro das suas células (unidades do mundo)
@@ -54,6 +59,11 @@ message Reiniciar {}
 message Servos { optional bool ligado = 1; string modo = 2; }
 message ListarSalas {}
 message Ping { uint32 n = 1; }
+// grupos: juntam-se com um código e o líder leva todos para a mesma sala
+message GrupoCriar { string nome = 1; }
+message GrupoEntrar { string codigo = 1; string nome = 2; string chave = 3; } // chave: volta ao mesmo lugar depois de a ligação cair
+message GrupoSair {}
+message GrupoIniciar { string modo = 1; bool privada = 2; }
 
 // ===================== servidor → cliente =====================
 message DoServidor {
@@ -76,6 +86,8 @@ message DoServidor {
     ListaSalas lista_salas = 16;
     AmigosMudaram amigos_mudaram = 17;
     Pong pong = 18;
+    Grupo grupo = 19;
+    FimPartida fim_partida = 20;
   }
 }
 
@@ -94,6 +106,8 @@ message Entrou {
   repeated Jogador jogadores = 10;
   bool macros = 11;                  // vantagens ligadas pelo anfitrião
   bool zoom_livre = 12;
+  string modo = 13;
+  uint32 restante = 14;              // segundos que faltam (0 nos modos sem fim)
 }
 message Jogador { uint32 id = 1; string nome = 2; uint32 matiz = 3; string skin = 4; }
 message JogadorSaiu { uint32 id = 1; }
@@ -109,9 +123,13 @@ message ItemInventario { string poder = 1; uint32 quantidade = 2; }
 message Moedas { uint32 moedas = 1; uint32 ganhas = 2; }
 message EstadoServos { bool ligado = 1; string modo = 2; uint32 n = 3; }
 message ListaSalas { repeated SalaPublica salas = 1; }
-message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; }
+message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; string modo = 5; }
 message AmigosMudaram {}
 message Pong { uint32 n = 1; }
+// codigo vazio: já não estás num grupo
+message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; }
+message Membro { uint32 id = 1; string nome = 2; bool lider = 3; bool ausente = 4; }
+message FimPartida { repeated Lugar lugares = 1; uint32 posicao = 2; uint32 jogadores = 3; uint32 massa = 4; uint32 pico = 5; uint32 comidos = 6; uint32 intervalo = 7; }
 
 // ---------- estado da partida: só o que está perto de cada jogador ----------
 message Instantaneo {
@@ -126,6 +144,7 @@ message Instantaneo {
   Ponto concha = 9;
   repeated Peixe cardume = 10;       // peixes da concha que vêm para este jogador
   Classificacao classificacao = 11;  // uma vez por segundo
+  optional uint32 restante = 12;     // modos por tempo: segundos que faltam
 }
 message Celula { uint32 id = 1; uint32 jogador = 2; uint32 x = 3; uint32 y = 4; uint32 massa10 = 5; uint32 estados = 6; }
 message Virus { uint32 id = 1; uint32 x = 2; uint32 y = 3; uint32 massa = 4; }

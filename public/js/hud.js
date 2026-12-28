@@ -1,5 +1,5 @@
 // O que aparece por cima do jogo: pontos, classificação, botões de ação, código da sala e amigos.
-import { $, fmtN } from './util.js';
+import { $, fmtN, fmtT } from './util.js';
 import { S, A, players } from './estado.js';
 import { on } from './bus.js';
 import { cells, mundo, meuCorpo } from './mundo.js';
@@ -7,7 +7,15 @@ import { h, banner } from './ui/dom.js';
 import { TIERS, tierLv } from './desenho/criaturas.js';
 
 let lastMass = -1;
+let ultimoT;
+function atualizarTempo() {
+  const t = S.restante; if (t === ultimoT) return; ultimoT = t;
+  const el = $('timer'), ha = t !== null && t !== undefined;
+  el.classList.toggle('hidden', !ha); el.classList.toggle('low', ha && t <= 10); document.body.classList.toggle('timed', ha);
+  if (ha) el.textContent = fmtT(t);
+}
 export function atualizarMassa() {
+  atualizarTempo();
   const c = meuCorpo(), m = Math.floor(c.massa);
   if (m === lastMass) return;
   lastMass = m; $('mass').textContent = fmtN(m); $('tier').textContent = c.maior ? TIERS[tierLv(c.maior)][0] : '';

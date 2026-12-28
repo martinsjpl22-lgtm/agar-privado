@@ -15,7 +15,7 @@ Servidor autoritativo em Node 22 (sem dependências além de `pg`) e cliente em 
    contas/ (HTTP + JWT) ◄─────────┘            ▼              ▼
      api · jwt · senhas · papeis        salas/matchmaking   jogo/no.js (nó de jogo)
      db (Postgres ou ficheiro)          salas/presenca        ├─ ciclo.js  passo fixo 25 Hz
-     catalogo · diaria                                        └─ sala.js (+ bots, servos, poderes, vista)
+     catalogo · diaria                  salas/grupos          └─ sala.js (+ modos, bots, servos, poderes, vista)
 ```
 
 ## Quem decide o quê
@@ -25,7 +25,8 @@ O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar pod
 - `jogo/ciclo.js`: passo fixo de 40 ms. O temporizador corre a cada 8 ms e acumula; se atrasar muito, faz no máximo 5 passos e descarta o resto.
 - Cada sala tem o **seu relógio** (`room.agora`) e o seu gerador com semente (`jogo/rng.js`): mesma semente e mesmas entradas = mesma partida.
 - O envio de estado (`ENVIO_HZ`, 5 a 25) é independente da simulação. Cada jogador recebe só a sua área de interesse (`jogo/vista.js`).
-- Salas sem jogadores ficam em pausa; ao fim de 30 min são apagadas (a Geral nunca).
+- Salas sem jogadores ficam em pausa; ao fim de 30 min são apagadas (a Geral e a Rápida nunca).
+- `jogo/modos.js`: regras por modo (duração, massa inicial, comida, pausa entre rondas). As rondas contam no relógio da sala.
 
 ## Cliente
 | Módulo | Papel |
@@ -38,7 +39,7 @@ O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar pod
 | `entrada.js` | Rato, toque e teclado → pedidos (não desenha) |
 | `camara.js`, `desenho/` | Zoom dinâmico, cena, minimapa, criaturas |
 | `hud.js`, `ui/` | HUD, menus e janelas |
-| `bus.js` | Eventos entre módulos (e, mais tarde, para os mods) |
+| `bus.js`, `api-mods.js` | Eventos entre módulos e API pública dos mods (`MODS.md`) |
 
 **Interpolação:** o mundo é desenhado cerca de 80 ms atrás do servidor, entre dois estados. Se o seguinte se atrasar, extrapola até 100 ms e aumenta a folga (até 200 ms), voltando ao normal quando a rede estabiliza.
 

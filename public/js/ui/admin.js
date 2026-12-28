@@ -1,5 +1,5 @@
 // Painel de administrador (só aparece para contas de administrador; o servidor volta a confirmar).
-import { $, fmtDur, fmtDate } from '../util.js';
+import { $, fmtDur, fmtDate, nomeDaSala } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { renderProfile, logout } from './conta.js';
@@ -39,7 +39,7 @@ async function renderAdmin(tab) {
       const d = await call('/api/admin/stats', {}); if (!d || A.modal !== 'admin') return; const s = d.stats;
       const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
       const items = [
-        ['Estado', s.online ? (s.room ? 'Online · sala ' + (s.room === 'GERAL' ? 'Geral' : s.room) : 'Online · no menu') : 'Offline'],
+        ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
         ['Moedas', d.player.coins], ['Partidas', s.games], ['Mortes', s.deaths],
         ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
         ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0],

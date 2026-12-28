@@ -4,7 +4,7 @@ import { CFG, rad, clamp, POWER_CD } from './constantes.js';
 export const poderes = {
   // ---------- poderes ----------
   usePower(p, id, now = this.agora) {
-    if (!p.alive || !p.cells.length || !Object.hasOwn(POWER_CD, id) || now < (p.cd[id] || 0)) return false;
+    if (this.pausaAte || !p.alive || !p.cells.length || !Object.hasOwn(POWER_CD, id) || now < (p.cd[id] || 0)) return false;
     if (now < p.fx.net && id !== 'bolha') return false; // preso: só o escudo ajuda
     if (id === 'rede') {
       let L = p.cells[0]; for (const c of p.cells) if (c.m > L.m) L = c;

@@ -7,6 +7,7 @@ import { createApi } from './contas/api.js';
 import { NoDeJogo } from './jogo/no.js';
 import { Matchmaking } from './salas/matchmaking.js';
 import { Presenca } from './salas/presenca.js';
+import { Grupos } from './salas/grupos.js';
 import { Sessao } from './gateway/sessao.js';
 import { ligarWebSocket, LIMITES } from './transporte/websocket.js';
 import { servirFicheiro } from './estatico.js';
@@ -18,6 +19,7 @@ export function criarServidor(cfg = lerConfig()) {
   const no = new NoDeJogo({ ...cfg, codificar: protocolo.doServidor });
   const matchmaking = new Matchmaking(no, cfg);
   const presenca = new Presenca();
+  const grupos = new Grupos();
   const sessoes = new Set();
 
   const avisarAmigos = ids => { for (const id of ids) for (const s of presenca.sessoes(id)) s.responder({ amigosMudaram: {} }); };
@@ -34,7 +36,7 @@ export function criarServidor(cfg = lerConfig()) {
     }
   }
   const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
-  const ctx = { cfg, matchmaking, presenca, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db };
+  const ctx = { cfg, matchmaking, presenca, grupos, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db };
 
   const server = http.createServer((req, res) => {
     let url = '';
@@ -59,10 +61,10 @@ export function criarServidor(cfg = lerConfig()) {
     }
   })();
 
-  const timers = [setInterval(() => { for (const s of sessoes) s.msgs = 0; }, 1000), setInterval(() => matchmaking.limpar(), 25000)];
+  const timers = [setInterval(() => { for (const s of sessoes) s.msgs = 0; }, 1000), setInterval(() => { matchmaking.limpar(); grupos.limpar(); }, 25000)];
   for (const t of timers) t.unref();
   no.iniciar();
 
   function fechar() { parado = true; no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
-  return { server, no, matchmaking, presenca, contadores, pronto, fechar, get db() { return db; } };
+  return { server, no, matchmaking, presenca, grupos, contadores, pronto, fechar, get db() { return db; } };
 }

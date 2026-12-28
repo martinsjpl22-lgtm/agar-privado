@@ -67,6 +67,7 @@ function aplicar(s, silencioso) {
   }
   limparAusentes(viruses); limparAusentes(ejects); limparAusentes(shoal);
   mundo.shell = s.concha || null; mundo.nets = s.redes;
+  if (s.restante !== undefined) S.restante = s.restante;
   for (const p of s.plantonNovo) pellets.set(p.id, p);
   if (!silencioso) mySounds();
   for (const id of s.plantonFora) {

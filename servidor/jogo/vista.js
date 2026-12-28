@@ -24,6 +24,7 @@ export const vista = {
       for (const n of this.nets) s.redes.push({ x: Math.round(n.x), y: Math.round(n.y) });
       if (this.shell) s.concha = { x: Math.round(this.shell.x), y: Math.round(this.shell.y) };
       for (const f of this.shoal) if (f.o === p.id) s.cardume.push({ id: f.id, x: Math.round(f.x), y: Math.round(f.y) });
+      if (this.fimEm) s.restante = this.restante(now);
       if (lbm) s.classificacao = { lugares: lbm.lugares, jogadores: lbm.jogadores, posicao: (this.ranks && this.ranks.get(p.id)) || 0 };
       // o plâncton só conta como conhecido se a mensagem seguiu mesmo (um cliente lento salta estados)
       if (p.send(this.codificar({ instantaneo: s }))) { for (const q of s.plantonNovo) p.known.add(q.id); for (const id of s.plantonFora) p.known.delete(id); }
