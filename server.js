@@ -8,6 +8,8 @@ const { SKINS, POWER_IDS, parseOwned, packOwned } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MAX_MSG = 16384, MAX_FRAGS = 32; // tamanho e nº de fragmentos de uma mensagem vinda do cliente
+const MAX_PENDING = 1024 * 1024;       // respostas por ler: acima disto a ligação é cortada
 const MIME = { '.woff2': 'font/woff2',  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SKIN_IDS = SKINS.filter(s => s.rar === 'comum' || s.rar === 'rara').map(s => s.id); // skins dos bots: épicas e lendárias são só de jogadores
 
@@ -40,7 +42,9 @@ const ready = (async function init() {
 
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' };
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url = '';
+  try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) {} // endereço mal formado (ex.: "/%")
+  if (!url || url.includes('\0')) { res.writeHead(400, { 'Content-Type': 'text/plain' }); return res.end('400'); }
   if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
   if (url.startsWith('/api/')) {
     if (!api) { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":"Contas indisponíveis neste momento. Tenta daqui a pouco."}'); }
@@ -66,15 +70,19 @@ function frame(str, op = 0x81) {
 
 class Client {
   constructor(sock) {
-    this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.closed = false; this.alive = true;
+    this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.fragLen = 0; this.closed = false; this.alive = true;
     this.room = null; this.p = null; this.msgs = 0; this.user = null;
     sock.setNoDelay(true);
     sock.on('data', d => this.onData(d)); sock.on('close', () => this.close()); sock.on('error', () => this.close());
   }
   send(s, force) {
-    if (this.closed) return false;
+    if (this.closed || this.flooded()) return false;
     if (!force && this.sock.writableLength > 262144) return false; // cliente lento: salta o snapshot
     this.sock.write(frame(s)); return true;
+  }
+  flooded() { // o cliente não lê o que lhe mandamos: corta antes de a memória crescer
+    if (this.sock.writableLength <= MAX_PENDING) return false;
+    this.sock.destroy(); return true; // o resto da limpeza corre no evento 'close'
   }
   setUser(u) {
     if (this.user) { const s = presence.get(this.user.id); if (s) { s.delete(this); if (!s.size) presence.delete(this.user.id); } }
@@ -94,17 +102,19 @@ class Client {
       const fin = b[0] & 0x80, op = b[0] & 0x0f, masked = b[1] & 0x80; let len = b[1] & 0x7f, off = 2;
       if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
       else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
-      if (len > 16384 || !masked) return this.close();
+      if (len > MAX_MSG || !masked) return this.close();
       if (b.length < off + 4 + len) return;
       const mask = b.subarray(off, off + 4), pl = Buffer.allocUnsafe(len);
       for (let i = 0; i < len; i++) pl[i] = b[off + 4 + i] ^ mask[i & 3];
       this.buf = b.subarray(off + 4 + len);
       if (op === 8) { try { this.sock.write(frame('', 0x88)); } catch (e) {} return this.close(); }
-      if (op === 9) { this.sock.write(frame(pl.toString(), 0x8a)); continue; }
+      if (op === 9) { if (this.flooded()) return; this.sock.write(frame(pl, 0x8a)); continue; }
       if (op === 10) { this.alive = true; continue; }
       if (op === 1 || op === 0) {
-        this.frag.push(pl); if (!fin) continue;
-        const text = Buffer.concat(this.frag).toString(); this.frag = [];
+        this.frag.push(pl); this.fragLen += pl.length;
+        if (this.fragLen > MAX_MSG || this.frag.length > MAX_FRAGS) return this.close(); // mensagem que nunca mais acaba
+        if (!fin) continue;
+        const text = Buffer.concat(this.frag).toString(); this.frag = []; this.fragLen = 0;
         if (++this.msgs > 150) return this.close();
         let m; try { m = JSON.parse(text); } catch (e) { continue; }
         try { this.handle(m); } catch (e) { console.error('handle', e); }
