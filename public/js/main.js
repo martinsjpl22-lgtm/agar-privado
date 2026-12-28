@@ -16,7 +16,7 @@ import { iniciarMenu, lockLandscape } from './ui/menu.js';
 import { iniciarJanelas } from './ui/janelas.js';
 import { iniciarPoderes, loadCatalog } from './ui/poderes.js';
 import { iniciarServos } from './ui/servos.js';
-import { iniciarConta, loadMe, renderProfile } from './ui/conta.js';
+import { iniciarConta, loadMe, renderProfile, voltaDoGoogle } from './ui/conta.js';
 import { iniciarAmigos } from './ui/amigos.js';
 import { iniciarAdmin } from './ui/admin.js';
 import { iniciarSalas } from './ui/salas.js';
@@ -48,7 +48,8 @@ iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja(); 
 iniciarCamara(); iniciarEntrada(); iniciarMenu(); iniciarDepuracao();
 requestAnimationFrame(imagem);
 instalarApi();
-renderProfile(); ligarRede(ligacao); loadMe(); loadCatalog();
+renderProfile(); ligarRede(ligacao); loadCatalog();
+voltaDoGoogle().then(entrou => entrou || loadMe());
 // ?mod=nome carrega public/mods/nome.js (só ficheiros desta pasta)
 const mod = params.get('mod');
 if (mod && /^[a-z0-9-]{1,30}$/.test(mod)) import(`/mods/${mod}.js`).catch(e => console.error('mod', e));

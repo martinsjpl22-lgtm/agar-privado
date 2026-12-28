@@ -5,6 +5,8 @@ import { assinar, verificar, verificarAntigo } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
 import { papelDe, eAdmin } from './papeis.js';
 import { emFila } from './fila.js';
+import crypto from 'node:crypto';
+import { criarGoogle, nomeBase } from './google.js';
 import * as missoes from './missoes.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
@@ -16,14 +18,15 @@ function limited(key, max, win) {
 }
 setInterval(() => { const n = Date.now(); for (const [k, h] of hits) if (n > h.t) hits.delete(k); }, 60000).unref();
 
-function readBody(req) {
+function lerTexto(req, max) {
   return new Promise((res, rej) => {
     let b = '', n = 0, big = false;
-    req.on('data', c => { n += c.length; if (n > 4096) big = true; else b += c; });
-    req.on('end', () => { if (big) return rej(new Error('big')); try { res(b ? JSON.parse(b) : {}); } catch (e) { rej(e); } });
+    req.on('data', c => { n += c.length; if (n > max) big = true; else b += c; });
+    req.on('end', () => (big ? rej(new Error('big')) : res(b)));
     req.on('error', rej);
   });
 }
+const readBody = async req => { const b = await lerTexto(req, 4096); return b ? JSON.parse(b) : {}; };
 // "Europa|;América|wss://outro.exemplo.com": nome e endereço do nó de jogo (vazio = este servidor)
 export function lerRegioes(texto) {
   const l = String(texto || '').split(';').map(t => { const [nome, url = ''] = t.split('|').map(x => x.trim()); return { nome, url: url.replace(/\/+$/, '') }; })
@@ -34,7 +37,8 @@ const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
 const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
 
-export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '' }) {
+export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '', googleClientId = '', googleChaves, urlPublico = '', confiarProxy = false }) {
+  const google = googleClientId ? criarGoogle({ clientId: googleClientId, segredo, chaves: googleChaves }) : null;
   let dummy = null, topo = null, topoAte = 0;
   const listaRegioes = lerRegioes(regioes);
   const sign = id => assinar({ sub: id }, segredo, VALIDADE_SESSAO);
@@ -49,6 +53,38 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     const papel = papelDe(u, admins);
     if (papel !== u.role) { await db.updateUser(u.id, { role: papel }); u.role = papel; }
     return u;
+  }
+  // conta desta pessoa: a já ligada, a que tem o mesmo email (confirmado pela Google) ou uma nova
+  async function contaGoogle(c) {
+    const email = String(c.email).toLowerCase();
+    const ligar = u => db.updateUser(u.id, { google: c.sub });
+    let u = await db.findByGoogle(c.sub); if (u) return u;
+    u = await db.findByEmail(email); if (u) return ligar(u);
+    const base = nomeBase(c.given_name || c.name);
+    for (let i = 1; i < 30; i++) {
+      const username = i === 1 ? base : base + (i < 10 ? i : crypto.randomInt(100, 1000));
+      try { return await db.createUser({ email, username, pass: '', google: c.sub }); }
+      catch (e) {
+        if (e.code === 'name_taken') continue;
+        // dois pedidos ao mesmo tempo: a conta acabou de ser criada pelo outro
+        u = (await db.findByGoogle(c.sub)) || (await db.findByEmail(email)); if (u) return ligar(u);
+        throw e;
+      }
+    }
+    throw new Error('sem nome livre');
+  }
+  // a Google devolve a pessoa aqui com o id_token; segue para o jogo (ou para a app) com um código
+  async function retornoGoogle(req, redirecionar) {
+    const form = new URLSearchParams(await lerTexto(req, 16384));
+    const estado = google.lerEstado(form.get('state'));
+    const voltar = (chave, valor) => redirecionar(303, estado && estado.a ? 'fishio://google?' + chave + '=' + valor : '/#google' + (chave === 'erro' ? '-erro' : '') + '=' + valor);
+    if (!estado) return voltar('erro', 'expirou');
+    if (form.get('error')) return voltar('erro', 'cancelado');
+    try {
+      const dados = await google.validar(form.get('id_token'), estado.n);
+      if (!dados) return voltar('erro', 'recusado');
+      return voltar('codigo', google.novoCodigo((await contaGoogle(dados)).id, estado.d));
+    } catch (e) { console.error('google', e.message); return voltar('erro', 'falhou'); }
   }
   async function listFriends(me) {
     const rows = await db.listFriendships(me.id);
@@ -75,6 +111,19 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         if (!topo || Date.now() > topoAte) { topo = await db.top(10); topoAte = Date.now() + 15000; }
         return send(200, { lugares: topo });
       }
+      if (route === 'GET /api/google') return send(200, { ativo: !!google });
+      if (url.startsWith('/api/google/')) {
+        if (!google) return fail(404, 'Não encontrado.');
+        if (limited('goog:' + ip, 60, 300000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');
+        const redirecionar = (code, destino) => { res.writeHead(code, { Location: destino, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); res.end(); };
+        if (route === 'GET /api/google/inicio') {
+          const q = new URL(req.url, 'http://x').searchParams;
+          const base = urlPublico || (confiarProxy ? 'https://' : 'http://') + req.headers.host;
+          const destino = google.inicio(q.get('desafio') || '', q.get('app') === '1', base + '/api/google/retorno');
+          return destino ? redirecionar(302, destino) : fail(400, 'Pedido inválido.');
+        }
+        if (route === 'POST /api/google/retorno') return await retornoGoogle(req, redirecionar);
+      }
       let body = {};
       if (req.method === 'POST') { try { body = await readBody(req); } catch (e) { return fail(400, 'Pedido inválido.'); } }
 
@@ -97,6 +146,13 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         const u = login.includes('@') ? await db.findByEmail(login.toLowerCase()) : (login ? await db.findByName(login) : null);
         if (!u) { dummy = dummy || await hashPw('x'); await checkPw(pw, dummy); return fail(401, 'Email ou senha incorretos.'); }
         if (!(await checkPw(pw, u.pass))) return fail(401, 'Email ou senha incorretos.');
+        return send(200, { token: sign(u.id), user: pub(await comPapel(u)) });
+      }
+
+      if (route === 'POST /api/google/trocar') {
+        const id = google ? google.trocar(String(body.codigo || ''), body.verificador) : 0;
+        const u = id ? await db.findById(id) : null;
+        if (!u) return fail(400, 'O início de sessão com o Google expirou. Tenta outra vez.');
         return send(200, { token: sign(u.id), user: pub(await comPapel(u)) });
       }
 

@@ -7,7 +7,7 @@ APP=build/Payload/FishIO.app
 rm -rf build && mkdir -p "$APP"
 
 xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
-  -fobjc-arc -Wall -framework Foundation -framework UIKit -framework WebKit main.m FishViewController.m -o "$APP/FishIO"
+  -fobjc-arc -Wall -framework Foundation -framework UIKit -framework WebKit -framework AuthenticationServices main.m FishViewController.m -o "$APP/FishIO"
 
 cp Info.plist "$APP/"
 plutil -lint "$APP/Info.plist"

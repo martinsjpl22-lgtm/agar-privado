@@ -31,20 +31,22 @@ export class FileDb {
   flush() {
     try { const tmp = this.file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(this.d)); fs.renameSync(tmp, this.file); } catch (e) { console.error('db save:', e.message); }
   }
-  async createUser({ email, username, pass }) {
+  async createUser({ email, username, pass, google = '' }) {
+    if (google && this.d.users.some(u => u.google === google)) throw new DbError('google_taken');
     if (this.d.users.some(u => u.email === email)) throw new DbError('email_taken');
     const lc = username.toLowerCase(); if (this.d.users.some(u => u.lc === lc)) throw new DbError('name_taken');
-    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], coins: START_COINS, role: 'jogador', created: Date.now() };
+    const u = { id: this.d.next++, email, username, lc, pass, google, skin: '', owned: [], coins: START_COINS, role: 'jogador', created: Date.now() };
     this.d.users.push(u); this.save(); return clone(u);
   }
   async findByEmail(e) { return clone(this.d.users.find(u => u.email === e)); }
+  async findByGoogle(g) { return (g && clone(this.d.users.find(u => u.google === g))) || null; }
   async findByName(n) { const l = String(n).toLowerCase(); return clone(this.d.users.find(u => u.lc === l)); }
   async findById(id) { const u = clone(this.d.users.find(u => u.id === id)); if (u && u.coins == null) u.coins = OLD_COINS; return u; }
   async findByIds(ids) { const s = new Set(ids); return this.d.users.filter(u => s.has(u.id)).map(clone); }
   async updateUser(id, f) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
     if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
-    if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice(); if ('role' in f) u.role = f.role;
+    if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice(); if ('role' in f) u.role = f.role; if ('google' in f) u.google = f.google;
     this.save(); return clone(u);
   }
   // Recompensa diária: devolve { user, amount } ou null se hoje já foi recebida.
@@ -109,6 +111,8 @@ export class PgDb {
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'jogador'");
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS missions TEXT NOT NULL DEFAULT ''");
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
+    await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS google TEXT NOT NULL DEFAULT ''"); // conta Google ligada
+    await this.pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google) WHERE google <> ''");
     await this.pool.query('CREATE TABLE IF NOT EXISTS segredos(nome TEXT PRIMARY KEY, valor TEXT NOT NULL)');
   }
   // o primeiro a gravar ganha; todos os servidores ficam com o mesmo valor
@@ -116,13 +120,14 @@ export class PgDb {
     await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
     return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions) } : null; }
-  async createUser({ email, username, pass }) {
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '' } : null; }
+  async createUser({ email, username, pass, google = '' }) {
     try {
-      const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS]);
+      const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins,google) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS, google]);
       return this.row(r.rows[0]);
     } catch (e) {
       if (e.code === '23505') {
+        if (/users_google|\(google\)/.test(e.constraint || e.detail || e.message)) throw new DbError('google_taken');
         const k = /Key \((\w+)\)/.exec(String(e.detail || e.message)); // "Key (email)=(...) already exists"
         const col = e.constraint ? (/email/.test(e.constraint) ? 'email' : 'lc') : (k && k[1]);
         throw new DbError(col === 'email' ? 'email_taken' : 'name_taken');
@@ -132,6 +137,7 @@ export class PgDb {
   }
   async one(sql, p) { return this.row((await this.pool.query(sql, p)).rows[0]); }
   findByEmail(e) { return this.one('SELECT * FROM users WHERE email=$1', [e]); }
+  async findByGoogle(g) { return g ? this.one('SELECT * FROM users WHERE google=$1', [g]) : null; }
   findByName(n) { return this.one('SELECT * FROM users WHERE lc=$1', [String(n).toLowerCase()]); }
   findById(id) { return this.one('SELECT * FROM users WHERE id=$1', [id]); }
   async findByIds(ids) {
@@ -147,6 +153,7 @@ export class PgDb {
     if ('skin' in f) await this.pool.query('UPDATE users SET skin=$1 WHERE id=$2', [f.skin, id]);
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
     if ('role' in f) await this.pool.query('UPDATE users SET role=$1 WHERE id=$2', [f.role, id]);
+    if ('google' in f) await this.pool.query('UPDATE users SET google=$1 WHERE id=$2', [f.google, id]);
     return this.findById(id);
   }
   async claimDaily(id, today) {

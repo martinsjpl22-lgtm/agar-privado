@@ -16,6 +16,10 @@ export async function contratoDb(name, db, ok) {
   await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
   assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
   await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
+  { assert.strictEqual(await db.findByGoogle('g-1'), null); assert.strictEqual(await db.findByGoogle(''), null);
+    await db.updateUser(a.id, { google: 'g-1' }); assert.strictEqual((await db.findByGoogle('g-1')).id, a.id);
+    await assert.rejects(db.createUser({ email: 'g@x.pt', username: 'Gil', pass: '', google: 'g-1' }), e => e.code === 'google_taken');
+    const g = await db.createUser({ email: 'h@x.pt', username: 'Hugo', pass: '', google: 'g-2' }); assert.strictEqual((await db.findByGoogle('g-2')).id, g.id); ok('contas ligadas ao Google'); }
   await db.deleteFriendship(a.id, b.id); assert.strictEqual((await db.listFriendships(a.id)).length, 0); ok('remover amizade');
   { const c0 = (await db.findById(b.id)).coins, got = []; const T = 20000;
     for (const day of [T, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 9]) got.push((await db.claimDaily(b.id, day)).amount);

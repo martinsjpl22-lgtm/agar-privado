@@ -53,6 +53,27 @@ export function logout(silent) {
   if (A.modal) openModal('auth');
 }
 
+// ---------- entrar com Google ----------
+let temGoogle = null; // o botão só aparece se o servidor o tiver configurado
+const perguntarGoogle = () => temGoogle || (temGoogle = api('/api/google').then(r => r.ok && r.d.ativo === true));
+const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function entrarComGoogle() {
+  const v = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const desafio = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+  store.set('agar_gv', v); location.href = '/api/google/inicio?desafio=' + desafio;
+}
+const ERROS_GOOGLE = { cancelado: 'Entrada com o Google cancelada.', expirou: 'Demorou demasiado. Tenta outra vez.', recusado: 'A Google não confirmou a conta. Tenta outra vez.', falhou: 'Não foi possível entrar com o Google. Tenta outra vez.' };
+// regresso da Google: o endereço traz #google=código (ou #google-erro=motivo). Devolve true se entrou.
+export async function voltaDoGoogle() {
+  const m = /^#google(-erro)?=([A-Za-z0-9_-]+)$/.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  const verificador = store.get('agar_gv'); store.set('agar_gv', '');
+  if (m[1]) { showMsg(ERROS_GOOGLE[m[2]] || ERROS_GOOGLE.falhou); return false; }
+  const r = await api('/api/google/trocar', 'POST', { codigo: m[2], verificador });
+  if (!r.ok) { showMsg(r.d.error || ERROS_GOOGLE.falhou); return false; }
+  showMsg(''); onAuthed(r.d); return true;
+}
+
 // ---------- opções e sessão ----------
 function renderSettings() {
   const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
@@ -103,9 +124,11 @@ function renderAuth(mode = 'login') {
     reg ? inp('Nome de utilizador (3 a 15 letras, números ou _)', 'text', 'username', { maxlength: 15 }) : null,
     inp(reg ? 'Senha (mínimo 8 caracteres)' : 'Senha', 'password', 'password', { maxlength: 128 }), err,
     h('button', { class: 'btn green full', type: 'submit' }, reg ? 'Criar conta' : 'Entrar'));
+  const google = h('div', { class: 'gbox hidden' }, h('button', { class: 'btn full gbtn', type: 'button', onclick: entrarComGoogle }, 'Entrar com Google'), h('p', { class: 'ou' }, 'ou'));
+  perguntarGoogle().then(sim => google.classList.toggle('hidden', !sim));
   body.append(h('h2', { id: 'mtitle' }, reg ? 'Criar conta' : 'Entrar'),
     h('div', { class: 'tabs' }, h('button', { class: 'tab' + (reg ? '' : ' on'), type: 'button', onclick: () => { body.textContent = ''; renderAuth('login'); } }, 'Entrar'), h('button', { class: 'tab' + (reg ? ' on' : ''), type: 'button', onclick: () => { body.textContent = ''; renderAuth('register'); } }, 'Criar conta')),
-    form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
+    google, form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
 }
 
 let regioes = null;
@@ -118,5 +141,6 @@ export function iniciarConta() {
   if (regiao()) carregarRegioes().then(l => { if (regioes && !l.some(r => r.url === regiao())) { store.set('agar_regiao', ''); location.reload(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
   $('bDaily').onclick = () => openModal(A.user ? 'daily' : 'auth');
+  addEventListener('hashchange', voltaDoGoogle); // na app iOS o código chega sem recarregar a página
   registarJanela('daily', renderDaily); registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);
 }

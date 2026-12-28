@@ -12,6 +12,9 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 ## Trabalhar
 `npm install`, `npm test`, `npm start` (porta 3000). Ler: `ARQUITETURA.md`, `PROTOCOLO.md`, `MODS.md`, `CHANGELOG.md`, `RESUMO.md`.
 
+## Entrar com Google
+`contas/google.js`. Falta só o ID de cliente (público) na constante `GOOGLE_CLIENT_ID` de `config.js`; o URI de redirecionamento é `https://agar-privado.onrender.com/api/google/retorno`. Liga à conta que tiver o mesmo email. Na app iOS o passo da Google corre no Safari do sistema (`ASWebAuthenticationSession`).
+
 ## Regras do jogo (onde estão)
 - **Moedas** (`contas/db.js`, `jogo/constantes.js`): conta nova começa com 300. Só a Sala Geral dá moedas, no fim de cada vida: 1 por cada 100 pontos acima de 40 + 1 por peixe comido, até 100 (`coinsFor`).
 - **Recompensa diária** (`contas/diaria.js`): 10, 15, 20, 25, 30, 40, 75 em 7 dias seguidos; falhar um dia recomeça. Muda à meia-noite de Lisboa.

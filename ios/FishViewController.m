@@ -1,6 +1,8 @@
 #import "FishViewController.h"
+#import <AuthenticationServices/AuthenticationServices.h>
 
-@interface FishViewController ()
+@interface FishViewController () <ASWebAuthenticationPresentationContextProviding>
+@property (nonatomic, strong) ASWebAuthenticationSession *google;
 @property (nonatomic, strong) WKWebView *web;
 @property (nonatomic, strong) UIStackView *espera;
 @property (nonatomic, strong) UIActivityIndicatorView *roda;
@@ -138,6 +140,12 @@
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)acao decisionHandler:(void (^)(WKNavigationActionPolicy))decidir {
     NSURL *url = acao.request.URL;
+    // a Google não deixa entrar dentro de apps (WKWebView): esse passo corre no Safari do sistema
+    if ([url.host isEqualToString:[self enderecoDoJogo].host] && [url.path isEqualToString:@"/api/google/inicio"]) {
+        decidir(WKNavigationActionPolicyCancel);
+        [self entrarComGoogle:url];
+        return;
+    }
     // ligações para fora do jogo abrem no Safari
     if (acao.navigationType == WKNavigationTypeLinkActivated && ![url.host isEqualToString:[self enderecoDoJogo].host]) {
         [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
@@ -145,6 +153,38 @@
         return;
     }
     decidir(WKNavigationActionPolicyAllow);
+}
+
+#pragma mark - Entrar com Google
+
+- (void)entrarComGoogle:(NSURL *)url {
+    NSURLComponents *partes = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    partes.queryItems = [(partes.queryItems ?: @[]) arrayByAddingObject:[NSURLQueryItem queryItemWithName:@"app" value:@"1"]];
+    __weak FishViewController *eu = self;
+    self.google = [[ASWebAuthenticationSession alloc] initWithURL:partes.URL callbackURLScheme:@"fishio" completionHandler:^(NSURL *volta, NSError *erro) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [eu voltouDaGoogle:volta]; });
+    }];
+    self.google.presentationContextProvider = self;
+    // nos testes (-efemero 1) não pergunta nada; normalmente aproveita a sessão Google do Safari
+    self.google.prefersEphemeralWebBrowserSession = [NSUserDefaults.standardUserDefaults boolForKey:@"efemero"];
+    [self.google start];
+}
+
+// volta: fishio://google?codigo=... (ou ?erro=...). O jogo lê-o do "#" e troca-o pela sessão.
+- (void)voltouDaGoogle:(NSURL *)volta {
+    self.google = nil;
+    if (!volta) return; // a pessoa fechou a janela
+    NSURLQueryItem *item = [NSURLComponents componentsWithURL:volta resolvingAgainstBaseURL:NO].queryItems.firstObject;
+    BOOL ehCodigo = [item.name isEqualToString:@"codigo"];
+    NSCharacterSet *fora = [[NSCharacterSet characterSetWithCharactersInString:
+        @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"] invertedSet];
+    if (!item.value.length || [item.value rangeOfCharacterFromSet:fora].location != NSNotFound) return;
+    NSString *js = [NSString stringWithFormat:@"location.hash='%@=%@'", ehCodigo ? @"google" : @"google-erro", item.value];
+    [self.web evaluateJavaScript:js completionHandler:nil];
+}
+
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)sessao {
+    return self.view.window;
 }
 
 #pragma mark - alert, confirm e prompt do JavaScript (sem isto não aparecem)

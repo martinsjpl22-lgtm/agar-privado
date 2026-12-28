@@ -3,6 +3,8 @@ import { listaAdmins } from './contas/papeis.js';
 
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TICK_HZ = 25; // simulação
+// ID de cliente "Aplicação Web" da Google. É público (vai no endereço de início de sessão). Vazio = sem botão.
+const GOOGLE_CLIENT_ID = '';
 
 export function lerConfig(env = process.env) {
   return {
@@ -15,6 +17,8 @@ export function lerConfig(env = process.env) {
     databaseUrl: env.DATABASE_URL || '',
     dataFile: env.DATA_FILE || '',
     regioes: env.REGIOES || '',
+    googleClientId: env.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID,
+    urlPublico: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''), // para onde a Google devolve a pessoa
     confiarProxy: !!env.RENDER || env.TRUST_PROXY === '1', // o Render define RENDER=true
     maxPorIp: +env.MAX_LIGACOES_IP || 0, // 0 = o valor do transporte
   };

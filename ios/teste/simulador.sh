@@ -6,7 +6,7 @@ APP=build/sim/FishIO.app
 mkdir -p "$APP" build/ecras
 
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios15.0-simulator" -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-  -fobjc-arc -Wall -framework Foundation -framework UIKit -framework WebKit main.m FishViewController.m -o "$APP/FishIO"
+  -fobjc-arc -Wall -framework Foundation -framework UIKit -framework WebKit -framework AuthenticationServices main.m FishViewController.m -o "$APP/FishIO"
 cp Info.plist "$APP/"
 codesign --force --sign - "$APP"
 
@@ -25,7 +25,17 @@ sleep 20; xcrun simctl io "$SIM" screenshot build/ecras/1-a-acordar.png
 sleep 40; xcrun simctl io "$SIM" screenshot build/ecras/2-acordado.png
 kill "$SERVIDOR"
 
-echo "2) o jogo verdadeiro"
+echo "2) entrar com Google (Google de mentira): a app abre o Safari do sistema e recebe o código de volta"
+python3 teste/servidor_falso.py 8766 0 > build/ecras/google.log 2>&1 &
+SERVIDOR=$!
+xcrun simctl terminate "$SIM" io.fish.privado
+xcrun simctl launch "$SIM" io.fish.privado -endereco http://127.0.0.1:8766/google -efemero 1
+sleep 30; xcrun simctl io "$SIM" screenshot build/ecras/4-google.png
+kill "$SERVIDOR"
+grep -q 'GET /recebido?codigo=CODIGO-de-teste_123 ' build/ecras/google.log || { echo "FALHOU: o código não voltou ao jogo"; cat build/ecras/google.log; exit 1; }
+echo "OK: o código voltou ao jogo"
+
+echo "3) o jogo verdadeiro"
 xcrun simctl terminate "$SIM" io.fish.privado
 xcrun simctl launch "$SIM" io.fish.privado
 sleep 75; xcrun simctl io "$SIM" screenshot build/ecras/3-jogo.png

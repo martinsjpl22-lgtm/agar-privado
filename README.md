@@ -15,6 +15,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
 - `SESSION_SECRET` (opcional): texto aleatório longo que assina os JWT. Sem ele, o servidor cria um no primeiro arranque e guarda-o na base de dados.
 - `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador, além do dono (reconhecido pelo hash em `contas/papeis.js`). Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
+- `GOOGLE_CLIENT_ID` (ou a constante em `servidor/config.js`): ID de cliente "Aplicação Web" da Google, que é público. Com ele aparece o botão **Entrar com Google**; sem ele não. Na Google, o URI de redirecionamento autorizado é `https://<endereço do jogo>/api/google/retorno`. Não usa *client secret*.
 - `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
 - `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.
 - `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
