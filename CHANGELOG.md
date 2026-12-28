@@ -2,6 +2,10 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## App iOS
+- `ios/`: app que abre o jogo em ecrã inteiro; o `.ipa` é compilado num Mac do GitHub.
+- Testar: instalar o `fish-io.ipa` no iPhone com o Sideloadly.
+
 ## Publicação
 - Online em https://fish-io-2.onrender.com (Render) com base de dados própria no Neon.
 - Sem `SESSION_SECRET`, o servidor cria o segredo uma vez e guarda-o na base de dados: reiniciar já não termina as sessões.

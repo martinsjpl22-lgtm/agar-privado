@@ -19,6 +19,11 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 - `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.
 - `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
 
+## App iOS (.ipa)
+`ios/` é uma app mínima (Objective-C) que abre o jogo em ecrã inteiro e na horizontal. Cada alteração em `ios/` é compilada num Mac do GitHub (`.github/workflows/ipa.yml`) e o `fish-io.ipa` fica no ramo `ipa`. Num Mac com Xcode: `bash ios/construir.sh`.
+
+Para instalar no iPhone: Sideloadly (assina com o teu Apple ID; com conta gratuita dura 7 dias) e ligar o Modo de Programador no iPhone. Para inspecionar o jogo a partir do Mac: ativar o Inspetor Web do Safari no iPhone e usar o menu de programador do Safari no Mac.
+
 ## Render
 Build Command: `npm install` · Start Command: `node servidor/main.js` · Health Check: `/health`
 

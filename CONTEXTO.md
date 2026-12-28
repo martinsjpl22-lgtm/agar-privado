@@ -5,6 +5,7 @@ Jogo .io multiplayer privado, tema marinho original. É a cópia reestruturada d
 ## Onde está
 - GitHub `martinsjpl22-lgtm/fish-io-2` (privado), branch `main`. Cada push para `main` publica sozinho.
 - Render: serviço `fish-io-2` (gratuito, Frankfurt), https://fish-io-2.onrender.com. Neon: projeto `fish-io-2` (`quiet-bar-60569304`). Só mexer no Render ou no Neon quando o dono pedir de forma explícita.
+- App iOS em `ios/`; o GitHub compila o `.ipa` para o ramo `ipa`.
 - Jogo original: GitHub `martinsjpl22-lgtm/agar-privado`, Render + Neon. Não mexer sem pedido.
 - Segredos (`DATABASE_URL`, `SESSION_SECRET`) só em variáveis de ambiente. Nunca mostrar nem imprimir. Não escrever emails de administrador no repositório (`ADMIN_EMAILS`).
 

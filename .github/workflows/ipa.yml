@@ -1,0 +1,28 @@
+# Compila a app iOS num Mac do GitHub. O resultado (fish-io.ipa e o registo) fica no ramo "ipa".
+name: IPA
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ipa.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir
+        run: |
+          set -o pipefail
+          { xcodebuild -version; bash ios/construir.sh; } 2>&1 | tee construir.log
+      - name: Guardar no ramo ipa
+        if: always()
+        run: |
+          git checkout -q --orphan ipa
+          git rm -rq --cached .
+          git add -f construir.log
+          if [ -f ios/build/fish-io.ipa ]; then cp ios/build/fish-io.ipa . && git add -f fish-io.ipa; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "IPA de ${GITHUB_SHA}"
+          git push -qf origin ipa
