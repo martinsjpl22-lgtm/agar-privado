@@ -1,0 +1,84 @@
+// O que fazer com cada mensagem do servidor (nomes de proto/jogo.proto, DoServidor).
+import { $, fmtN } from './util.js';
+import { S, A, players, convite } from './estado.js';
+import { emit } from './bus.js';
+import { SFX } from './som.js';
+import { limparMundo, receberInstantaneo } from './mundo.js';
+import { enviarEcra } from './camara.js';
+import { showMsg, toast, banner } from './ui/dom.js';
+import { showMenu, showStats } from './ui/menu.js';
+import { closeModal } from './ui/janelas.js';
+import { cdEnd, renderPowerBar, tickBar } from './ui/poderes.js';
+import { MN, renderMinions } from './ui/servos.js';
+import { updateHud, updateFriendsHud, onEvent } from './hud.js';
+import { fillRooms } from './ui/salas.js';
+import { logout, renderProfile } from './ui/conta.js';
+import { refreshFriends } from './ui/amigos.js';
+import { renderShop } from './ui/loja.js';
+
+let envioHz = 25;
+const guardar = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
+const lido = k => { try { return sessionStorage.getItem(k); } catch (e) { return '1'; } };
+const esquecerRecargas = () => { for (const k in cdEnd) delete cdEnd[k]; };
+const ficha = p => players.set(p.id, { n: p.nome, h: p.matiz, s: p.skin });
+
+const tratadores = {
+  bemVindo(d) { envioHz = d.envioHz || 25; guardar('fish_recarregou', null); },
+  erro(d) {
+    if (d.codigo === 'versao') { // o servidor foi atualizado: recarrega uma vez para buscar o cliente novo
+      if (!lido('fish_recarregou')) { guardar('fish_recarregou', '1'); return location.reload(); }
+    }
+    if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = d.mensagem; else showMenu(d.mensagem);
+  },
+  entrou(d) {
+    SFX.game(true); SFX.play('start'); MN.on = false; MN.n = 0; esquecerRecargas();
+    Object.assign(S, { me: d.id, W: d.largura, H: d.altura, host: d.anfitriao, bots: d.bots, def: d.geral, pub: d.publica, level: d.nivel || 'normal', code: d.sala, inRoom: true, alive: true, rk: 0 });
+    limparMundo(envioHz); players.clear(); d.jogadores.forEach(ficha);
+    closeModal(); renderPowerBar(); convite.sala = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
+    history.replaceState(null, '', '?sala=' + S.code + (location.search.includes('debug') ? '&debug=1' : '')); enviarEcra();
+    emit('sala', { codigo: S.code, geral: S.def, publica: S.pub });
+  },
+  jogador: ficha,
+  jogadorSaiu(d) { players.delete(d.id); },
+  estadoSala(d) {
+    if (d.anfitriao !== undefined) S.host = d.anfitriao;
+    if (d.bots !== undefined) S.bots = d.bots;
+    if (d.nivel) { S.level = d.nivel; $('hlvl').value = d.nivel; }
+    updateHud();
+  },
+  instantaneo: receberInstantaneo,
+  reinicio() { S.alive = true; if ($('menu').classList.contains('deadmode')) $('menu').classList.add('hidden'); esquecerRecargas(); tickBar(); },
+  morte(d) {
+    S.alive = false; SFX.play('dead'); esquecerRecargas(); tickBar(); emit('morte', d);
+    showMenu('Foste comido por ' + (d.por || 'alguém')); showStats({ secs: d.segundos, eaten: d.comidos, peak: d.pico, coins: d.moedas });
+  },
+  sessao(d) { if (!d.ok && A.token) logout(true); },
+  evento(d) { SFX.play('event'); onEvent(d); },
+  poder(d) {
+    if (d.semAlvo) return banner('\u{1F578}\uFE0F Sem alvo ao alcance');
+    SFX.play('power'); cdEnd[d.poder] = performance.now() + d.recargaMs; tickBar();
+  },
+  inventario(d) { if (A.user) { A.user.inv = Object.fromEntries(d.itens.map(i => [i.poder, i.quantidade])); renderPowerBar(); } },
+  moedas(d) {
+    if (!A.user) return;
+    const dif = d.moedas - A.user.coins; A.user.coins = d.moedas; if (dif > 0) SFX.play('coin'); renderProfile(); if (A.modal === 'shop') renderShop();
+    const w = $('wonN');
+    if (d.ganhas && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(d.ganhas); else if (d.ganhas) toast('Ganhaste ' + fmtN(d.ganhas) + ' moedas'); else if (dif > 0) toast('Recebeste ' + fmtN(dif) + ' moedas!');
+  },
+  estadoServos(d) { MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); },
+  listaSalas(d) { S.rooms = d.salas; if (A.modal === 'extra') fillRooms(); },
+  amigosMudaram() { refreshFriends(); },
+};
+
+export function tratarMensagem(tipo, dados) { emit('mensagem', [tipo, dados]); const f = tratadores[tipo]; if (f) f(dados); }
+
+// avisos da ligação
+export const ligacao = {
+  mensagem: tratarMensagem,
+  aLigar: () => showMsg('A ligar ao servidor...'),
+  ligado: () => showMsg(''),
+  fechado() {
+    const estava = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');
+    if (estava) { limparMundo(envioHz); emit('sala', null); showMenu('Ligação perdida. Tenta novamente.'); }
+  },
+};

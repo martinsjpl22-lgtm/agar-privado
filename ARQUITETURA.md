@@ -1,0 +1,53 @@
+# Arquitetura do fish.io
+
+Servidor autoritativo em Node 22 (sem dependências além de `pg`) e cliente em módulos ES, sem passo de compilação. Os três serviços (contas, salas, jogo) correm no mesmo processo mas são módulos separados.
+
+```
+                    Browser (public/js)
+   entrada.js ──► rede.js ◄──► mensagens.js ──► estado.js / mundo.js ──► desenho/, hud.js, ui/
+        │            │ WebSocket binário (proto/jogo.proto)        │
+        │            │                          interpolacao.js ◄──┘
+        └── api.js ──┼── HTTP + JWT
+═════════════════════╪════════════════════════════════════════════════
+                     ▼            servidor/  (app.js liga as peças)
+   transporte/websocket.js ──► gateway/sessao.js (uma por ligação)
+   estatico.js                    │            │              │
+   contas/ (HTTP + JWT) ◄─────────┘            ▼              ▼
+     api · jwt · senhas · papeis        salas/matchmaking   jogo/no.js (nó de jogo)
+     db (Postgres ou ficheiro)          salas/presenca        ├─ ciclo.js  passo fixo 25 Hz
+     catalogo · diaria                                        └─ sala.js (+ bots, servos, poderes, vista)
+```
+
+## Quem decide o quê
+O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar poder, entrar...). Massa, colisões, vírus, comida, moedas, inventário e permissões são decididos no servidor.
+
+## Simulação e envio
+- `jogo/ciclo.js`: passo fixo de 40 ms. O temporizador corre a cada 8 ms e acumula; se atrasar muito, faz no máximo 5 passos e descarta o resto.
+- Cada sala tem o **seu relógio** (`room.agora`) e o seu gerador com semente (`jogo/rng.js`): mesma semente e mesmas entradas = mesma partida.
+- O envio de estado (`ENVIO_HZ`, 5 a 25) é independente da simulação. Cada jogador recebe só a sua área de interesse (`jogo/vista.js`).
+- Salas sem jogadores ficam em pausa; ao fim de 30 min são apagadas (a Geral nunca).
+
+## Cliente
+| Módulo | Papel |
+|---|---|
+| `main.js` | Arranque e ciclo de imagens |
+| `rede.js` | Protocolo, ligação, novas tentativas, `?debug=1` |
+| `mensagens.js` | Uma função por mensagem do servidor |
+| `estado.js`, `mundo.js` | Estado da sessão; entidades e efeitos |
+| `interpolacao.js` | Relógio e fila de estados (testado em Node) |
+| `entrada.js` | Rato, toque e teclado → pedidos (não desenha) |
+| `camara.js`, `desenho/` | Zoom dinâmico, cena, minimapa, criaturas |
+| `hud.js`, `ui/` | HUD, menus e janelas |
+| `bus.js` | Eventos entre módulos (e, mais tarde, para os mods) |
+
+**Interpolação:** o mundo é desenhado cerca de 80 ms atrás do servidor, entre dois estados. Se o seguinte se atrasar, extrapola até 100 ms e aumenta a folga (até 200 ms), voltando ao normal quando a rede estabiliza.
+
+## Contas e segredos
+Senhas com scrypt; sessões JWT HS256 (`contas/jwt.js`); papel `jogador`/`admin` na base de dados, confirmado em cada pedido. `DATABASE_URL`, `SESSION_SECRET` e `ADMIN_EMAILS` vêm só das variáveis de ambiente.
+
+## Correr e testar
+```
+npm install
+npm start      # http://localhost:3000
+npm test
+```

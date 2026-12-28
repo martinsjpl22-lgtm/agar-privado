@@ -1,5 +1,16 @@
 # Registo de alterações
 
+## Etapa 4: cliente em módulos com interpolação
+- `public/game.js` e `sound.js` passam a módulos em `public/js/` (rede, mensagens, mundo, entrada, câmara, desenho, HUD e janelas).
+- O mundo é desenhado entre dois estados do servidor (cerca de 80 ms atrás), com folga que se adapta à rede.
+- A direção é enviada relativa às tuas células, por isso o atraso de desenho não a desvia.
+- Testar: `npm test` (inclui `testes/interpolacao.test.js`) e `npm start`; com `?debug=1` vês o ritmo dos estados.
+
+## Etapa 3: protocolo binário próprio
+- `proto/jogo.proto` com tamanho à frente de cada mensagem e versão no primeiro contacto; acabou o JSON no WebSocket. Documentado em `PROTOCOLO.md`.
+- `?debug=1` mostra cada mensagem descodificada na consola.
+- Testar: `npm test`.
+
 ## Etapa 2: módulos do servidor
 - Servidor separado em `contas/`, `salas/`, `jogo/`, `transporte/` e `gateway/` (módulos ES, Node 22). Arranque: `npm start`.
 - Sessões passam a ser JWT (HS256). O papel (`jogador`/`admin`) fica na base de dados e é confirmado no servidor; os administradores vêm de `ADMIN_EMAILS` (deixou de haver email no código).

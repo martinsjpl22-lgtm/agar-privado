@@ -19,7 +19,7 @@ export class Matchmaking {
   procurar(codigo) { return this.no.obter(String(codigo || 'GERAL').toUpperCase().trim().slice(0, 12)); }
   cheia(sala) { return sala.humans() >= MAX_HUMANOS; }
   publicas() { // as privadas só se entra com o código
-    return [...this.no.salas.values()].filter(s => s.pub && !s.isDefault).map(s => ({ c: s.code, n: s.humans(), b: s.botTarget, m: MAX_HUMANOS })).sort((a, b) => b.n - a.n).slice(0, 30);
+    return [...this.no.salas.values()].filter(s => s.pub && !s.isDefault).map(s => ({ codigo: s.code, jogadores: s.humans(), bots: s.botTarget, maximo: MAX_HUMANOS })).sort((a, b) => b.jogadores - a.jogadores).slice(0, 30);
   }
   limpar(agora = Date.now()) {
     for (const [codigo, s] of this.no.salas) if (!s.isDefault && s.humans() === 0 && agora - s.emptySince > SALA_INATIVA_MS) this.no.remover(codigo);

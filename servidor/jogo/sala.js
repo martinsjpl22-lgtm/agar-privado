@@ -11,7 +11,7 @@ export class Room {
   constructor(code, o = {}) {
     // relógio próprio (ms de jogo) e gerador com semente: a simulação não depende do relógio do servidor
     this.agora = 1e6; this.seed = (o.seed === undefined ? (Math.random() * 4294967296) : o.seed) >>> 0; this.rnd = criarRng(this.seed);
-    this.codificar = o.codificar || JSON.stringify; // formato de rede (injetado pelo nó de jogo)
+    this.codificar = o.codificar || (m => m); // formato de rede, injetado pelo nó de jogo (nos testes ficam os objetos)
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
@@ -19,10 +19,16 @@ export class Room {
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
     this.fill(); this.setBots(this.botTarget, true);
   }
-  setLevel(l) { if (LEVELS[l]) { this.level = l; this.bc({ t: 'lvl', level: l }); } }
+  setLevel(l) { if (LEVELS[l]) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
+  fichaDe(p) { return { id: p.id, nome: p.name, matiz: p.hue, skin: p.skin }; }
+  // o jogador aponta para (dx, dy) a partir do centro das suas células
+  mirar(p, dx, dy) {
+    if (p.cells.length) { let x = 0, y = 0; for (const c of p.cells) { x += c.x; y += c.y; } p.cx = x / p.cells.length; p.cy = y / p.cells.length; }
+    p.tx = p.cx + dx; p.ty = p.cy + dy;
+  }
   // ---------- mundo ----------
   fill() {
     this.grid.clear(); this.pCount = 0; this.viruses = []; this.ejects = [];
@@ -55,17 +61,17 @@ export class Room {
   addHuman(send, name, skin) {
     const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
-    this.ctl(p, { t: 'init', id: p.id, code: this.code, pub: this.pub, level: this.level, W: CFG.W, H: CFG.H, host: this.hostId, bots: this.botTarget, def: this.isDefault,
-      players: [...this.players.values()].map(q => [q.id, q.name, q.hue, q.skin]) });
-    this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }, p);
+    this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.isDefault,
+      jogadores: [...this.players.values()].map(q => this.fichaDe(q)) } });
+    this.bc({ jogador: this.fichaDe(p) }, p);
     this.spawn(p); return p;
   }
   removePlayer(id) {
     const p = this.players.get(id); if (!p) return;
     if (!p.bot) for (const q of [...this.players.values()]) if (q.minion && q.owner === id) this.dropMinion(q, true);
     if (p.alive) this.endLife(p, this.agora, false);
-    this.players.delete(id); this.bc({ t: 'rm', id });
-    if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ t: 'room', host: this.hostId, bots: this.botTarget }); }
+    this.players.delete(id); this.bc({ jogadorSaiu: { id } });
+    if (this.hostId === id) { this.hostId = null; if (!this.isDefault) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } }); }
     if (this.humans() === 0) this.emptySince = Date.now();
   }
   setBots(n, silent) {
@@ -74,17 +80,17 @@ export class Room {
     while (bots.length < this.botTarget) {
       const sk = this.skins.length && this.rnd() < 0.6 ? this.skins[(this.rnd() * this.skins.length) | 0] : '';
       const p = this.makePlayer(NAMES[(this.rnd() * NAMES.length) | 0], true, null, sk);
-      bots.push(p); this.spawn(p); if (!silent) this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] });
+      bots.push(p); this.spawn(p); if (!silent) this.bc({ jogador: this.fichaDe(p) });
     }
-    while (bots.length > this.botTarget) { const p = bots.pop(); this.players.delete(p.id); if (!silent) this.bc({ t: 'rm', id: p.id }); }
-    if (!silent) this.bc({ t: 'room', host: this.hostId, bots: this.botTarget });
+    while (bots.length > this.botTarget) { const p = bots.pop(); this.players.delete(p.id); if (!silent) this.bc({ jogadorSaiu: { id: p.id } }); }
+    if (!silent) this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } });
   }
   restart() {
     for (const p of [...this.players.values()]) if (p.minion) this.dropMinion(p, true);
     this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = [];
     const now = this.agora;
     for (const p of this.players.values()) { if (p.alive) this.endLife(p, now, false); p.cells = []; p.alive = false; this.spawn(p); }
-    this.bc({ t: 'restart' });
+    this.bc({ reinicio: {} });
   }
   spawn(p, now = this.agora) {
     let best = null, bd = -1;
@@ -100,7 +106,7 @@ export class Room {
     p.alive = false;
     if (p.minion) { p.gone = true; return; }
     if (p.bot) p.respawnAt = now + 3000 + this.rnd() * 4000;
-    else { this.ctl(p, { t: 'dead', by: p.killer, peak: Math.floor(p.peak), secs: Math.round((now - (p.born || now)) / 1000), eaten: p.eaten || 0, coins: this.isDefault ? coinsFor(p.peak, p.eaten) : undefined }); this.endLife(p, now, true); }
+    else { this.ctl(p, { morte: { por: p.killer, pico: Math.floor(p.peak), segundos: Math.round((now - (p.born || now)) / 1000), comidos: p.eaten || 0, moedas: this.isDefault ? coinsFor(p.peak, p.eaten) : undefined } }); this.endLife(p, now, true); }
   }
   // Fim de uma vida (morte, sair da sala, recomeçar): avisa quem estiver à escuta (estatísticas da conta).
   endLife(p, now, died) {
@@ -240,7 +246,7 @@ export class Room {
       if (tot > p.peak) p.peak = tot; if (needLb && !p.minion) rows.push([p.id, p.name, Math.floor(tot)]);
     }
     for (const p of [...this.players.values()]) if (p.gone) this.dropMinion(p);
-    if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lb: rows.slice(0, 10), n: this.players.size, h: this.humans() }; }
+    if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lugares: rows.slice(0, 10).map(([id, nome, massa]) => ({ id, nome, massa })), jogadores: this.players.size }; }
     this.passoRedes(dt, all, now);
     this.passoConcha(dt, all, now);
     // reposição

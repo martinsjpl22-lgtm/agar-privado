@@ -1,7 +1,8 @@
 // Transporte WebSocket (RFC 6455), sem dependências.
 // O resto do servidor só conhece uma "ligação" com esta forma:
 //   ligacao.enviar(dados, { descartavel })  → false se não foi enviado
-//   ligacao.fechar()
+//   ligacao.fechar()                        → já
+//   ligacao.terminar()                      → depois de entregar o que está na fila
 //   ligacao.aoMensagem = (dados, binario) => {}    ligacao.aoFechar = () => {}
 //   ligacao.ip
 // Para trocar por UDP ou WebRTC, basta outro módulo que entregue objetos iguais (descartavel = canal sem garantias).
@@ -44,6 +45,11 @@ class LigacaoWebSocket {
   fechar() {
     if (!this.aberta) return; this.aberta = false;
     try { this.aoFechar(); } finally { this.sock.destroy(); }
+  }
+  terminar() { // fecha depois de entregar o que já está na fila (ex.: aviso de versão errada)
+    if (!this.aberta) return; this.aberta = false;
+    this.sock.end(quadro('', 0x88)); setTimeout(() => this.sock.destroy(), 1000).unref();
+    this.aoFechar();
   }
   receber(chunk) {
     this.buf = Buffer.concat([this.buf, chunk]);

@@ -6,6 +6,7 @@ import { CFG } from '../servidor/jogo/constantes.js';
 import { criarCiclo } from '../servidor/jogo/ciclo.js';
 import { NoDeJogo } from '../servidor/jogo/no.js';
 import { Matchmaking } from '../servidor/salas/matchmaking.js';
+import { protocolo } from '../servidor/protocolo.js';
 const rad = m => 10 * Math.sqrt(m);
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('  ✔', n); };
 const mk = (bots = 0) => { const r = new Room('T', { bots }); r.fill(); r.pCount = 0; r.grid.clear(); r.viruses = []; r.vTarget = 0; return r; };
@@ -42,9 +43,9 @@ t('jato acelera 80% e íman apanha plâncton ao dobro da distância', () => {
 t('concha aparece (20 s) e é recolhida → cardume de 100 peixes entra e é comido', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 50); a.w = 1920; a.h = 1080;
   assert(!r.shell); for (let i = 0; i < 520; i++) { a.tx = a.cells[0].x; a.ty = a.cells[0].y; r.step(0.04); if (r.shell) break; } assert(r.shell, 'concha devia aparecer');
-  const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
+  const msgs = []; a.send = s => { msgs.push(s); return true; };
   place(a, r.shell.x, r.shell.y, 50); r.step(0.04);
-  assert(!r.shell && a.shoalQ >= 0 && msgs.some(m => m.t === 'ev' && m.k === 'shell'), 'recolhida');
+  assert(!r.shell && a.shoalQ >= 0 && msgs.some(m => m.evento && m.evento.tipo === 'shell'), 'recolhida');
   let max = 0, m0 = a.cells[0].m; for (let i = 0; i < 400; i++) { r.step(0.04); max = Math.max(max, r.shoal.length); }
   assert(max >= 60, 'muitos peixes em simultâneo: ' + max); assert.strictEqual(r.shoal.length, 0, 'todos comidos ou expirados');
   assert(a.cells[0].m > m0 + 500, 'cresceu ~600: ' + (a.cells[0].m - m0));
@@ -132,7 +133,7 @@ t('servos: ligar 40, não contam como bots nem na classificação, desligar', ()
   assert(mins(r, a).every(m => m.cells[0].m === 100 && m.hue === a.hue)); r.setBots(5); assert.strictEqual([...r.players.values()].filter(p => p.bot && !p.minion).length, 5);
   r.dropMinion(mins(r, a)[0], true); assert.deepStrictEqual(r.setMinions(a, null, 'farm'), { on: true, mode: 'farm', n: 39 }); r.dropMinion(mins(r, a)[0]); assert.strictEqual(mins(r, a).length, 39, 'renova: saiu 1, entrou 1'); assert(mins(r, a).every(m => m.mode === 'farm'));
   r.setMinions(a, true, 'farm'); assert.strictEqual(mins(r, a).length, 40);
-  runFake(r, 25); assert(!r.lbMsg.lb.some(x => x[1] === 'Bot'));
+  runFake(r, 25); assert(!r.lbMsg.lugares.some(x => x.nome === 'Bot'));
   assert.deepStrictEqual(r.setMinions(a, false), { on: false, mode: 'farm', n: 0 }); assert.strictEqual(mins(r, a).length, 0);
 });
 t('servos track: dono pequeno → dão-lhe comida, depois dividem-se para dentro dele; nunca o comem', () => {
@@ -156,7 +157,7 @@ t('servos comem comida e podem ser comidos por outros', () => {
   place(b, m.cells[0].x + 50, m.cells[0].y, 600); runFake(r, 3); assert(!r.players.has(m.id), 'foi comido por B');
 });
 t('servos feed: giram onde estão a soltar massa até ficarem sem e saem', () => {
-  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 1000); r.setMinions(a, true, 'feed'); const msgs = []; a.send = s => { msgs.push(JSON.parse(s)); return true; };
+  const r = mk(); const a = human(r, 'A'); place(a, 5000, 5000, 1000); r.setMinions(a, true, 'feed'); const msgs = []; a.send = s => { msgs.push(s); return true; };
   for (const m of mins(r, a)) place(m, 9000, 9000, 200);
   const m0 = mins(r, a)[0], dirs = new Set(), m0start = 200; let ej = 0; const oe = r.eject.bind(r); r.eject = (p, now) => { if (p === m0) { ej++; dirs.add(Math.round(Math.atan2(p.ty - p.cells[0].y, p.tx - p.cells[0].x) * 2)); } return oe(p, now); };
   runFake(r, 25); assert(ej >= 3 && dirs.size >= 3, 'deve girar a soltar massa'); assert(m0.cells[0].m < m0start - 30 && m0.hold); assert(Math.hypot(m0.cells[0].x - 9000, m0.cells[0].y - 9000) < 30, 'fica onde está, longe do dono');
@@ -191,7 +192,7 @@ t('configurar bots 0..115 e reiniciar', () => {
 });
 
 console.log('Simulação com 115 bots + 10 humanos (60 s de jogo):');
-const r = new Room('S', { bots: 115, seed: 7 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
+const r = new Room('S', { bots: 115, seed: 7, codificar: protocolo.doServidor }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
 hs.forEach((h, i) => { h.w = 1920; h.h = 1080; });
 let max = 0, sum = 0, bytes = 0, N = 1500; const t0 = process.hrtime.bigint();
 for (let i = 0; i < N; i++) {

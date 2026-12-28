@@ -14,14 +14,14 @@ export const poderes = {
         if (o === p || !o.alive || now < o.fx.shield || now < o.fx.net) continue;
         for (const c of o.cells) { const dd = Math.hypot(c.x - L.x, c.y - L.y); if (dd > CFG.NET_RANGE) continue; const sc = c.m / (dd + 150); if (sc > best) { best = sc; tg = c; } }
       }
-      if (!tg) { this.ctl(p, { t: 'pw', id, no: 1 }); return false; }
+      if (!tg) { this.ctl(p, { poder: { poder: id, semAlvo: true } }); return false; }
       let dx = tg.x - L.x, dy = tg.y - L.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       this.nets.push({ id: this.nid++, o: p.id, x: L.x + dx * rad(L.m), y: L.y + dy * rad(L.m), dx, dy, dist: 0 });
     } else if (id === 'jato') p.fx.turbo = now + CFG.TURBO_TIME;
     else if (id === 'bolha') { p.fx.shield = now + CFG.SHIELD_TIME; p.fx.net = 0; }
     else if (id === 'iman') p.fx.magnet = now + CFG.MAGNET_TIME;
-    else if (id === 'concha') { p.shoalQ = (p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ t: 'ev', k: 'shell', name: p.name, id: p.id }); }
-    p.cd[id] = now + POWER_CD[id]; this.ctl(p, { t: 'pw', id, cd: POWER_CD[id] });
+    else if (id === 'concha') { p.shoalQ = (p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ evento: { tipo: 'shell', id: p.id, nome: p.name } }); }
+    p.cd[id] = now + POWER_CD[id]; this.ctl(p, { poder: { poder: id, recargaMs: POWER_CD[id] } });
     return true;
   },
   passoRedes(dt, all, now) {
@@ -33,7 +33,7 @@ export const poderes = {
         const st = CFG.NET_SPEED * dt; n.x += n.dx * st; n.y += n.dy * st; n.dist += st; let hit = false;
         for (const c of all) {
           if (c.dead || c.p.id === n.o || now < c.p.fx.shield) continue; const ex = c.x - n.x, ey = c.y - n.y, rr = rad(c.m) + 16;
-          if (ex * ex + ey * ey < rr * rr) { c.p.fx.net = Math.max(c.p.fx.net, now + CFG.NET_TIME); const o = this.players.get(n.o); this.bc({ t: 'ev', k: 'net', id: c.p.id, name: c.p.name, by: o ? o.name : '' }); hit = true; break; }
+          if (ex * ex + ey * ey < rr * rr) { c.p.fx.net = Math.max(c.p.fx.net, now + CFG.NET_TIME); const o = this.players.get(n.o); this.bc({ evento: { tipo: 'net', id: c.p.id, nome: c.p.name, por: o ? o.name : '' } }); hit = true; break; }
         }
         if (!hit && n.dist < CFG.NET_RANGE && n.x > 0 && n.x < W && n.y > 0 && n.y < H) keep.push(n);
       }
@@ -48,14 +48,14 @@ export const poderes = {
       if (this.shellT <= 0) {
         this.shellT = CFG.SHELL_EVERY;
         this.shell = { id: this.nid++, x: 400 + this.rnd() * (W - 800), y: 400 + this.rnd() * (H - 800) };
-        this.bc({ t: 'ev', k: 'shellspawn' });
+        this.bc({ evento: { tipo: 'shellspawn' } });
       }
     }
     if (this.shell) {
       const sh = this.shell;
       for (const c of all) {
         if (c.dead || c.p.bot) continue; const dx = c.x - sh.x, dy = c.y - sh.y, rr = rad(c.m) + 26;
-        if (dx * dx + dy * dy < rr * rr) { this.shell = null; c.p.shoalQ = (c.p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ t: 'ev', k: 'shell', name: c.p.name, id: c.p.id }); break; }
+        if (dx * dx + dy * dy < rr * rr) { this.shell = null; c.p.shoalQ = (c.p.shoalQ || 0) + CFG.SHOAL_N; this.bc({ evento: { tipo: 'shell', id: c.p.id, nome: c.p.name } }); break; }
       }
     }
     for (const p of this.players.values()) {

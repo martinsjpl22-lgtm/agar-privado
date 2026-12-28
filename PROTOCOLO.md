@@ -1,0 +1,88 @@
+# Protocolo de rede do fish.io (versão 1)
+
+Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto). O mesmo ficheiro é lido pelo servidor (`servidor/protocolo.js`) e pelo browser (`public/js/rede.js`), com o codificador de `partilhado/pb.js` (subconjunto de Protocol Buffers proto3, sem dependências). O teste `testes/protocolo.test.js` compara-o com a biblioteca oficial `protobufjs`.
+
+## Transporte e tramas
+- WebSocket em `/ws`, só tramas **binárias**. Uma trama leva uma ou mais mensagens, cada uma precedida do seu **tamanho em varint**.
+- Cliente → servidor: `DoCliente`. Servidor → cliente: `DoServidor`. Ambos são um `oneof msg`: o nome do campo é o tipo da mensagem.
+- O transporte está isolado em `servidor/transporte/websocket.js` (interface `enviar`, `fechar`, `terminar`, `aoMensagem`, `aoFechar`, `ip`). Para UDP/WebRTC basta outro módulo com a mesma forma; os estados (`instantaneo`) são enviados como **descartáveis**.
+
+## Ligação (handshake)
+1. O cliente abre a ligação e envia **primeiro** `ola { versao, token }`.
+2. Versão diferente: o servidor responde `erro { codigo: "versao" }` e fecha. O cliente recarrega a página uma vez.
+3. Versão igual: `bemVindo { versao, tickHz, envioHz }`; com `token` válido segue `sessao { ok: true }`.
+- Qualquer outra mensagem antes do `ola`, texto, ou bytes mal formados: a ligação é fechada.
+
+**Regra de versões:** acrescentar campos ou mensagens é compatível (campos desconhecidos são ignorados). Mudar o significado, o tipo ou o número de um campo obriga a subir `VERSAO` em `partilhado/protocolo.js`.
+
+## Limites atuais
+| Limite | Valor |
+|---|---|
+| Mensagem do cliente (bytes) | 16 384 |
+| Mensagens por segundo e por ligação | 150 (acima disto a ligação é cortada) |
+| Fila por ler antes de cortar a ligação | 1 MB |
+| Fila a partir da qual se saltam estados | 256 KB |
+
+## Cliente → servidor
+| Mensagem | Campos | Quando / o que o servidor faz |
+|---|---|---|
+| `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
+| `autenticar` | `token` | Sessão iniciada depois de ligado. |
+| `terminarSessao` | — | Passa a convidado; desliga os bots de administrador. |
+| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel` | Entra numa sala (vazio = `GERAL`) ou cria uma (`criar`). Resposta: `entrou` ou `erro`. |
+| `sair` | — | Sai da sala. |
+| `entrada` | `dx`, `dy` (sint32) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
+| `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
+| `ejetar` | — | Idem. |
+| `ecra` | `largura`, `altura` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). |
+| `usarPoder` | `poder` | Só com o poder no inventário da conta e fora de recarga. |
+| `reaparecer` | `nome` | Volta a nascer depois de morrer. |
+| `configurarSala` | `bots?`, `nivel` | Só o anfitrião, nunca na Sala Geral. |
+| `reiniciar` | — | Só o anfitrião. |
+| `servos` | `ligado?`, `modo` | Bots de administrador (`feed`, `track`, `shooter`, `farm`). Só com papel `admin`. |
+| `listarSalas` | — | Pede as salas públicas. |
+| `ping` | `n` | Resposta `pong { n }`. |
+
+## Servidor → cliente
+| Mensagem | Campos | Quando |
+|---|---|---|
+| `bemVindo` | `versao`, `tickHz`, `envioHz` | Resposta ao `ola`. |
+| `erro` | `mensagem`, `codigo` | Pedido recusado. `codigo = "versao"` obriga a recarregar. |
+| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]` | Entrada na sala. `anfitriao = 0`: ninguém. |
+| `jogador` | `id`, `nome`, `matiz`, `skin` | Jogador novo, ou mudou o nome/skin. |
+| `jogadorSaiu` | `id` | |
+| `estadoSala` | `anfitriao?`, `bots?`, `nivel` | Só vêm os campos que mudaram. |
+| `reinicio` | — | A partida recomeçou. |
+| `morte` | `por`, `pico`, `segundos`, `comidos`, `moedas?` | Foste comido. `moedas` só na Sala Geral. |
+| `sessao` | `ok` | Resultado da autenticação. |
+| `evento` | `tipo` (`shellspawn`, `shell`, `net`), `id`, `nome`, `por` | Acontecimentos para todos na sala. |
+| `poder` | `poder`, `recargaMs`, `semAlvo` | Poder usado (ou sem alvo ao alcance). |
+| `inventario` | `itens[] { poder, quantidade }` | Depois de gastar um poder. |
+| `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
+| `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`. |
+| `listaSalas` | `salas[] { codigo, jogadores, bots, maximo }` | |
+| `amigosMudaram` | — | Algum amigo mudou de estado: pedir `/api/friends`. |
+| `pong` | `n` | |
+| `instantaneo` | ver abaixo | `envioHz` vezes por segundo. |
+
+### `instantaneo`
+Só o que está perto de cada jogador (área de interesse calculada pelo tamanho do ecrã e da criatura).
+
+| Campo | Conteúdo |
+|---|---|
+| `tick`, `tempo` | Passo e relógio do jogo em ms (cada sala tem o seu). Base da interpolação. |
+| `celulas[]` | `id`, `jogador`, `x`, `y`, `massa10` (massa × 10), `estados` (bits: 1 preso na rede, 2 escudo, 4 jato, 8 íman) |
+| `virus[]` | `id`, `x`, `y`, `massa` |
+| `bolhas[]` | massa ejetada: `id`, `x`, `y`, `matiz` |
+| `plantonNovo[]`, `plantonFora[]` | **Diferenças**: plâncton que passou a ver-se (`id`, `x`, `y`, `cor`) e ids que desapareceram. O servidor só os dá por conhecidos se a trama seguiu. |
+| `redes[]`, `concha?` | Poderes no mapa (`x`, `y`). |
+| `cardume[]` | Peixes da concha que vêm para este jogador (`id`, `x`, `y`). |
+| `classificacao?` | Uma vez por segundo: `lugares[] { id, nome, massa }` (10 primeiros), `jogadores`, `posicao`. |
+
+As posições são inteiros sem sinal (unidades do mundo, 0 a 10 600).
+
+## HTTP (contas)
+Fora deste protocolo: `/api/...` com JSON e `Authorization: Bearer <JWT>` (registo, login, perfil, loja, amigos, recompensa diária, administração). Ver `servidor/contas/api.js`.
+
+## Ver as mensagens
+Abre o jogo com `?debug=1`: cada mensagem sai descodificada na consola (`↑` enviada, `↓` recebida) e aparece uma caixa com o ritmo dos estados e das imagens.

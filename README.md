@@ -17,7 +17,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 Build Command: `npm install` · Start Command: `node servidor/main.js` · Health Check: `/health`
 
 ## Jogar
-- Menu inicial: **Jogar** (Sala Geral) e **Extra** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
+- Menu inicial: **Jogar** (Sala Geral) e **Salas** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
 
 
@@ -25,5 +25,5 @@ Build Command: `npm install` · Start Command: `node servidor/main.js` · Health
 - Cada célula é desenhada conforme a sua massa; ao dividir, cada parte passa a ser a criatura do seu tamanho (uma baleia divide-se em tartarugas, etc.).
 - Os vírus são ouriços-do-mar; a massa ejetada (W) são bolhas de comida; as bolinhas são plâncton.
 - **Concha de bónus:** aparece num sítio aleatório do mapa 20 s depois de alguém entrar e depois de 60 em 60 s (só há uma de cada vez; uma seta mostra onde está). Quem a apanha recebe um cardume de 100 peixes que entra pelos quatro lados do ecrã e nada até ele (+6 de massa cada, desaparecem ao fim de 40 s). Configuração em `CFG` no `servidor/jogo/constantes.js` (`SHELL_*`, `SHOAL_*`).
-- Skins = estilos de cor e padrão das criaturas (16 no catálogo).
+- Skins = estilos de cor e padrão das criaturas (28 no catálogo).
 - Mede lag: abre o jogo com `?debug=1`.

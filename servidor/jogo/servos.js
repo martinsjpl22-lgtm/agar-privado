@@ -19,12 +19,12 @@ export const servos = {
   spawnMinion(o) {
     const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = o.minionMode || 'feed'; p.ang = this.rnd() * 6.28;
     this.spawn(p); p.cells[0].m = MINION.MASS; p.peak = MINION.MASS;
-    this.bc({ t: 'pl', p: [p.id, p.name, p.hue, p.skin] }); return p;
+    this.bc({ jogador: this.fichaDe(p) }); return p;
   },
   dropMinion(p, quiet) {
     if (!this.players.has(p.id)) return;
     for (const c of p.cells) c.dead = true; p.cells = []; p.alive = false;
-    this.players.delete(p.id); this.bc({ t: 'rm', id: p.id });
+    this.players.delete(p.id); this.bc({ jogadorSaiu: { id: p.id } });
     const o = this.players.get(p.owner);
     if (!quiet && o && o.minionsOn && this.minionsOf(o.id) < MINION.N) this.spawnMinion(o); // morreu/saiu um → entra outro
   },

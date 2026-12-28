@@ -10,15 +10,16 @@ import { Presenca } from './salas/presenca.js';
 import { Sessao } from './gateway/sessao.js';
 import { ligarWebSocket } from './transporte/websocket.js';
 import { servirFicheiro } from './estatico.js';
+import { protocolo } from './protocolo.js';
 
 export function criarServidor(cfg = lerConfig()) {
   let db = null, contas = null;
-  const no = new NoDeJogo(cfg);
+  const no = new NoDeJogo({ ...cfg, codificar: protocolo.doServidor });
   const matchmaking = new Matchmaking(no, cfg);
   const presenca = new Presenca();
   const sessoes = new Set();
 
-  const avisarAmigos = ids => { for (const id of ids) for (const s of presenca.sessoes(id)) s.responder({ t: 'fchg' }); };
+  const avisarAmigos = ids => { for (const id of ids) for (const s of presenca.sessoes(id)) s.responder({ amigosMudaram: {} }); };
   async function presencaMudou(id) {
     if (!db) return;
     try { avisarAmigos((await db.listFriendships(id)).filter(r => r.status === 'accepted').map(r => r.other)); } catch (e) { console.error('presenca', e.message); }
@@ -26,12 +27,12 @@ export function criarServidor(cfg = lerConfig()) {
   // a conta mudou (moedas, inventário, skin, nome): atualiza quem estiver a jogar com ela
   function contaMudou(id, f) {
     for (const s of presenca.sessoes(id)) {
-      if ('coins' in f) s.responder({ t: 'coins', coins: f.coins, won: f.won });
+      if ('coins' in f) s.responder({ moedas: { moedas: f.coins, ganhas: f.won || 0 } });
       if (s.user) Object.assign(s.user, f);
-      if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ t: 'pl', p: [s.p.id, s.p.name, s.p.hue, s.p.skin] }); }
+      if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }
   }
-  const ctx = { matchmaking, presenca, sessoes, presencaMudou, contaMudou, contas: () => contas, db: () => db };
+  const ctx = { cfg, matchmaking, presenca, sessoes, presencaMudou, contaMudou, contas: () => contas, db: () => db };
 
   const server = http.createServer((req, res) => {
     let url = '';

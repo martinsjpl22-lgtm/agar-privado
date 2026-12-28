@@ -1,7 +1,6 @@
-'use strict';
 // Sons do fish.io, criados no momento com Web Audio (sem ficheiros). SFX.play(nome, valor) toca um som.
 // O iPhone só deixa tocar depois do primeiro toque; por isso o contexto é criado/retomado em cada toque.
-const SFX = (() => {
+export const SFX = (() => {
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : +v; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   let ac = null, master, fxG, bgG, seaG, noise, combo = 0, comboT = 0, inGame = false, demo = false, bubT = 0;
