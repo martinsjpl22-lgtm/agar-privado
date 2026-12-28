@@ -16,15 +16,15 @@ t('sala vazia há mais de 30 min desaparece (e uma recente não)', () => {
 t('rede: lançada na direção do rato prende o adversário 5 s (não anda nem divide) e depois solta', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1500, 1000, 80);
   a.tx = 3000; a.ty = 1000; b.tx = 1500; b.ty = 3000; assert(r.usePower(a, 'rede')); assert(!r.usePower(a, 'rede'), 'em recarga');
-  for (let i = 0; i < 20 && !(b.fx.net > Date.now()); i++) r.step(0.04);
-  assert(b.fx.net > Date.now() + 4000, 'B preso'); const y0 = b.cells[0].y; tick(r, 10); assert(Math.abs(b.cells[0].y - y0) < 1, 'B parado');
-  b.lastSplit = 0; r.split(b, Date.now()); assert.strictEqual(b.cells.length, 1, 'preso não divide');
+  for (let i = 0; i < 20 && !(b.fx.net > r.agora); i++) r.step(0.04);
+  assert(b.fx.net > r.agora + 4000, 'B preso'); const y0 = b.cells[0].y; tick(r, 10); assert(Math.abs(b.cells[0].y - y0) < 1, 'B parado');
+  b.lastSplit = 0; r.split(b); assert.strictEqual(b.cells.length, 1, 'preso não divide');
   b.fx.net = 0; tick(r, 10); assert(b.cells[0].y > y0 + 5, 'B volta a mexer-se');
 });
 t('rede falha se o alvo tem escudo de bolha; escudo impede ser comido', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1400, 1000, 80); a.tx = 3000; a.ty = 1000;
-  b.fx.shield = Date.now() + 4000; r.usePower(a, 'rede'); tick(r, 20); assert(!(b.fx.net > Date.now()), 'escudo bloqueia a rede');
-  const c = human(r, 'C'), d = human(r, 'D'); place(c, 4000, 4000, 200); place(d, 4005, 4000, 50); d.fx.shield = Date.now() + 4000; tick(r); assert(d.alive, 'escudo: não é comido');
+  b.fx.shield = r.agora + 4000; r.usePower(a, 'rede'); tick(r, 20); assert(!(b.fx.net > r.agora), 'escudo bloqueia a rede');
+  const c = human(r, 'C'), d = human(r, 'D'); place(c, 4000, 4000, 200); place(d, 4005, 4000, 50); d.fx.shield = r.agora + 4000; tick(r); assert(d.alive, 'escudo: não é comido');
   d.fx.shield = 0; tick(r); assert(!d.alive, 'sem escudo é comido');
 });
 t('jato acelera 80% e íman apanha plâncton ao dobro da distância', () => {
@@ -66,17 +66,17 @@ t('comer pellets', () => {
 });
 t('dividir (ESPAÇO): 2 células, massa conservada, impulso', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 100); a.tx = 4000; a.ty = 3000;
-  r.split(a, Date.now() + 1000); assert.strictEqual(a.cells.length, 2);
+  r.split(a, r.agora + 1000); assert.strictEqual(a.cells.length, 2);
   assert(Math.abs(a.cells[0].m + a.cells[1].m - 100) < 1e-9); tick(r, 10);
   assert(Math.abs(a.cells[1].x - a.cells[0].x) > 60, 'células separam-se');
 });
 t('não divide abaixo da massa mínima nem acima de 16 células', () => {
-  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 30); r.split(a, Date.now() + 1000); assert.strictEqual(a.cells.length, 1);
-  place(a, 3000, 3000, 20000); for (let i = 1; i < 8; i++) r.split(a, Date.now() + 1000 + i * 200); assert(a.cells.length <= 16);
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 30); r.split(a, r.agora + 1000); assert.strictEqual(a.cells.length, 1);
+  place(a, 3000, 3000, 20000); for (let i = 1; i < 8; i++) r.split(a, r.agora + 1000 + i * 200); assert(a.cells.length <= 16);
 });
 t('ejetar massa (W): perde 16, cria bola de 12 e fica a mover-se', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 100); a.tx = 4000; a.ty = 3000;
-  r.eject(a, Date.now() + 1000); assert.strictEqual(a.cells[0].m, 84); assert.strictEqual(r.ejects.length, 1);
+  r.eject(a, r.agora + 1000); assert.strictEqual(a.cells[0].m, 84); assert.strictEqual(r.ejects.length, 1);
   const x0 = r.ejects[0].x; tick(r, 5); assert(r.ejects[0].x > x0 + 50);
 });
 t('alimentar vírus 7x cria novo vírus', () => {
@@ -100,7 +100,7 @@ t('célula pequena passa pelo vírus sem explodir', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 60); r.addVirus(3000, 3000); tick(r); assert.strictEqual(a.cells.length, 1); assert.strictEqual(r.viruses.length, 1);
 });
 t('células próprias separam-se durante o cooldown e unem-se depois', () => {
-  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 200); r.split(a, Date.now() + 1000);
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 200); r.split(a, r.agora + 1000);
   a.tx = a.cells[0].x; a.ty = a.cells[0].y; a.cells.forEach(c => { c.x = 3000; c.y = 3000; c.bx = c.by = 0; }); tick(r, 3);
   assert.strictEqual(a.cells.length, 2); assert(Math.hypot(a.cells[0].x - a.cells[1].x, a.cells[0].y - a.cells[1].y) > 20, 'empurradas');
   a.cells.forEach(c => (c.merge = 0)); tick(r, 80); assert.strictEqual(a.cells.length, 1); assert(Math.abs(a.cells[0].m - 200) < 5);
@@ -117,8 +117,8 @@ t('respawn após morrer', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 100); place(b, 1005, 1000, 50); tick(r); assert(!b.alive);
   r.spawn(b); assert(b.alive && b.cells.length === 1);
 });
-// bots do administrador (servos), com relógio falso para o "pensar" avançar
-const runFake = (r, n) => { const real = Date.now; let f = real(); Date.now = () => f; try { for (let i = 0; i < n; i++) { f += 40; r.step(0.04); } } finally { Date.now = real; } };
+// bots do administrador (servos)
+const runFake = (r, n) => tick(r, n);
 const mins = (r, o) => [...r.players.values()].filter(p => p.minion && p.owner === o.id);
 t('servos: ligar 40, não contam como bots nem na classificação, desligar', () => {
   const r = mk(5); const a = human(r, 'A'); place(a, 5000, 5000, 500);
@@ -164,8 +164,8 @@ t('servos farm: atiram-se ao vírus e explodem', () => {
 t('servos shooter: alimentam o vírus e disparam-no contra quem está ao lado', () => {
   const r = mk(); const a = human(r, 'A'); place(a, 4000, 5000, 300); const b = human(r, 'B'); r.addVirus(5000, 5000); place(b, 5000, 5000 + 100 + rad(2000) + 120, 2000);
   r.setMinions(a, true, 'shooter'); for (const [i, m] of mins(r, a).entries()) place(m, 4600 + (i % 5) * 20, 4500 + (i / 5 | 0) * 20, 100);
-  const b0 = b.cells.length; let popped = false; const real = Date.now; let f = real(); Date.now = () => f;
-  try { for (let i = 0; i < 400 && !popped; i++) { f += 40; b.tx = b.cells[0].x; b.ty = b.cells[0].y; r.step(0.04); if (b.cells.length > b0) popped = true; } } finally { Date.now = real; }
+  const b0 = b.cells.length; let popped = false;
+  for (let i = 0; i < 400 && !popped; i++) { b.tx = b.cells[0].x; b.ty = b.cells[0].y; r.step(0.04); if (b.cells.length > b0) popped = true; }
   assert(popped, 'B deve ter explodido com o vírus disparado');
 });
 t('servos nascem espalhados por toda a arena', () => {
@@ -185,19 +185,32 @@ t('configurar bots 0..115 e reiniciar', () => {
 });
 
 console.log('Simulação com 115 bots + 10 humanos (60 s de jogo):');
-const r = new Room('S', { bots: 115 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
+const r = new Room('S', { bots: 115, seed: 7 }); const hs = []; for (let i = 0; i < 10; i++) hs.push(human(r, 'H' + i));
 hs.forEach((h, i) => { h.w = 1920; h.h = 1080; });
-const realNow = Date.now; let fake = realNow(); Date.now = () => fake;
 let max = 0, sum = 0, bytes = 0, N = 1500; const t0 = process.hrtime.bigint();
 for (let i = 0; i < N; i++) {
-  fake += 40;
-  hs.forEach(h => { if (!h.alive) r.spawn(h); else if (i % 20 === 0) { h.tx = Math.random() * CFG.W; h.ty = Math.random() * CFG.H; } if (i % 120 === 0) r.split(h, Date.now()); if (i % 60 === 0) r.eject(h, Date.now()); h.send = s => { bytes += s.length; return true; }; });
+  hs.forEach(h => { if (!h.alive) r.spawn(h); else if (i % 20 === 0) { h.tx = Math.random() * CFG.W; h.ty = Math.random() * CFG.H; } if (i % 120 === 0) r.split(h); if (i % 60 === 0) r.eject(h); h.send = s => { bytes += s.length; return true; }; });
   const a = process.hrtime.bigint(); r.step(0.04); r.snapshot(); const d = Number(process.hrtime.bigint() - a) / 1e6; max = Math.max(max, d); sum += d;
 }
 const alive = [...r.players.values()].filter(p => p.alive && p.bot); const masses = alive.map(p => p.cells.reduce((s, c) => s + c.m, 0)).sort((a, b) => b - a);
 console.log(`  tick médio ${(sum / N).toFixed(2)} ms, máx ${max.toFixed(1)} ms (orçamento 40 ms); tráfego ~${(bytes / (N / 25) / 10 / 1024).toFixed(1)} KB/s por cliente`);
 console.log(`  bots vivos ${alive.length}/115, maior massa ${masses[0] | 0}, mediana ${masses[masses.length >> 1] | 0}, pellets ${r.pCount}, vírus ${r.viruses.length}`);
-Date.now = realNow; assert(sum / N < 20, 'tick demasiado lento'); assert(masses[0] > 60, 'bots devem crescer'); ok++;
+assert(sum / N < 20, 'tick demasiado lento'); assert(masses[0] > 60, 'bots devem crescer'); ok++;
+
+console.log('Passo fixo e semente:');
+const { criarCiclo } = require('./ciclo');
+const contar = envioMs => { let p = 0, e = 0; const c = criarCiclo({ passoMs: 40, envioMs, aoPasso: () => p++, aoEnviar: () => e++ }); c(0); for (let t2 = 7; t2 <= 10000; t2 += 7) c(t2); c(10000); return [p, e]; };
+t('passo fixo: 10 s = 250 passos, seja qual for o intervalo do temporizador', () => assert.deepStrictEqual(contar(40), [250, 250]));
+t('envio desligado da simulação: 12,5 Hz e 20 Hz', () => { assert.deepStrictEqual(contar(80), [250, 125]); assert.deepStrictEqual(contar(50), [250, 200]); });
+t('atraso grande: no máximo 5 passos de uma vez e o resto é descartado', () => {
+  let p = 0; const c = criarCiclo({ passoMs: 40, envioMs: 40, aoPasso: () => p++, aoEnviar() {} }); c(0); assert.strictEqual(c(3000), 5); assert.strictEqual(c(3040), 1); assert.strictEqual(p, 6);
+});
+const partida = seed => { const r = new Room('D', { bots: 30, seed }); const h = human(r, 'H'); for (let i = 0; i < 600; i++) { if (!h.alive) r.spawn(h); else { h.tx = 5000 + Math.sin(i / 30) * 3000; h.ty = 5000 + Math.cos(i / 40) * 3000; } if (i % 50 === 0) r.split(h); if (i % 7 === 0) r.eject(h); r.step(0.04); }
+  return JSON.stringify([...r.players.values()].map(p => p.cells.map(c => [c.x, c.y, c.m]))) + r.pCount + ':' + r.viruses.map(v => v.x | 0); };
+t('mesma semente e mesmas entradas → mesma partida; outra semente → partida diferente', () => { const a = partida(123); assert.strictEqual(partida(123), a); assert.notStrictEqual(partida(124), a); });
+t('o motor não usa o relógio do servidor', () => {
+  const src = require('fs').readFileSync(__dirname + '/engine.js', 'utf8'); assert.strictEqual(src.match(/Date\.now\(\)/g).length, 2, 'só emptySince (limpeza de salas)');
+});
 
 console.log('Rede (WebSocket real):');
 const { server, rooms } = require('./server');

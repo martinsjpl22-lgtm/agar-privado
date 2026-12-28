@@ -3,9 +3,11 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Room } = require('./engine');
 const { openDb } = require('./db');
+const { criarCiclo } = require('./ciclo');
 const { createApi, isAdmin } = require('./accounts');
 const { SKINS, POWER_IDS, parseOwned, packOwned } = require('./skins');
 const PORT = +process.env.PORT || 3000, PUB = path.join(__dirname, 'public');
+const TICK_HZ = 25, ENVIO_HZ = Math.max(5, Math.min(TICK_HZ, +process.env.ENVIO_HZ || TICK_HZ)); // simulação e envio
 const ROOM_IDLE_MS = 30 * 60 * 1000; // sala sem ninguém durante 30 min desaparece
 const MAX_ROOMS = 40, MAX_HUMANS = 60, GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_MSG = 16384, MAX_FRAGS = 32; // tamanho e nº de fragmentos de uma mensagem vinda do cliente
@@ -186,15 +188,14 @@ server.on('upgrade', (req, sock) => {
   clients.add(new Client(sock));
 });
 
-// Ciclo de jogo: 25 ticks/s. Salas sem jogadores humanos ficam em pausa.
-let last = Date.now();
-setInterval(() => {
-  const n = Date.now(), dt = Math.min(0.1, (n - last) / 1000); last = n;
-  for (const r of rooms.values()) {
-    if (r.humans() === 0) continue;
-    try { r.step(dt); r.snapshot(); } catch (e) { console.error('tick', e); }
-  }
-}, 40);
+// Ciclo de jogo: passo fixo (TICK_HZ) e envio à parte (ENVIO_HZ). Salas sem jogadores humanos ficam em pausa.
+const activas = () => [...rooms.values()].filter(r => r.humans() > 0);
+const avancar = criarCiclo({
+  passoMs: 1000 / TICK_HZ, envioMs: 1000 / ENVIO_HZ,
+  aoPasso: () => { for (const r of activas()) try { r.step(1 / TICK_HZ); } catch (e) { console.error('tick', e); } },
+  aoEnviar: () => { for (const r of activas()) try { r.snapshot(); } catch (e) { console.error('envio', e); } },
+});
+setInterval(() => avancar(performance.now()), 8);
 setInterval(() => { for (const c of clients) c.msgs = 0; }, 1000);
 setInterval(() => { // limpeza de salas vazias + keep-alive
   for (const [c, r] of rooms) if (!r.isDefault && r.humans() === 0 && Date.now() - r.emptySince > ROOM_IDLE_MS) rooms.delete(c);
