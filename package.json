@@ -15,5 +15,8 @@
   "dependencies": {
     "pg": "^8.23.1"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "protobufjs": "^8.8.1"
+  }
 }

@@ -1,0 +1,133 @@
+// Protocolo binário do fish.io (Protocol Buffers, proto3). Versão 1.
+// Cada trama do transporte leva uma ou mais mensagens, cada uma precedida do seu tamanho (varint).
+// Cliente → servidor: DoCliente.  Servidor → cliente: DoServidor.  Ver PROTOCOLO.md.
+syntax = "proto3";
+package fishio;
+
+// ===================== cliente → servidor =====================
+message DoCliente {
+  oneof msg {
+    Ola ola = 1;
+    Autenticar autenticar = 2;
+    TerminarSessao terminar_sessao = 3;
+    Entrar entrar = 4;
+    Sair sair = 5;
+    Entrada entrada = 6;
+    Dividir dividir = 7;
+    Ejetar ejetar = 8;
+    Ecra ecra = 9;
+    UsarPoder usar_poder = 10;
+    Reaparecer reaparecer = 11;
+    ConfigurarSala configurar_sala = 12;
+    Reiniciar reiniciar = 13;
+    Servos servos = 14;
+    ListarSalas listar_salas = 15;
+    Ping ping = 16;
+  }
+}
+
+// primeira mensagem de qualquer ligação
+message Ola { uint32 versao = 1; string token = 2; }
+message Autenticar { string token = 1; }
+message TerminarSessao {}
+message Entrar {
+  bool criar = 1;
+  string sala = 2;
+  string nome = 3;
+  optional uint32 bots = 4;
+  bool publica = 5;
+  string nivel = 6;
+}
+message Sair {}
+// ponto para onde o jogador aponta, relativo ao centro das suas células (unidades do mundo)
+message Entrada { sint32 dx = 1; sint32 dy = 2; }
+message Dividir {}
+message Ejetar {}
+message Ecra { uint32 largura = 1; uint32 altura = 2; }
+message UsarPoder { string poder = 1; }
+message Reaparecer { string nome = 1; }
+message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; }
+message Reiniciar {}
+message Servos { optional bool ligado = 1; string modo = 2; }
+message ListarSalas {}
+message Ping { uint32 n = 1; }
+
+// ===================== servidor → cliente =====================
+message DoServidor {
+  oneof msg {
+    BemVindo bem_vindo = 1;
+    Erro erro = 2;
+    Entrou entrou = 3;
+    Instantaneo instantaneo = 4;
+    Jogador jogador = 5;
+    JogadorSaiu jogador_saiu = 6;
+    EstadoSala estado_sala = 7;
+    Reinicio reinicio = 8;
+    Morte morte = 9;
+    Sessao sessao = 10;
+    Evento evento = 11;
+    Poder poder = 12;
+    Inventario inventario = 13;
+    Moedas moedas = 14;
+    EstadoServos estado_servos = 15;
+    ListaSalas lista_salas = 16;
+    AmigosMudaram amigos_mudaram = 17;
+    Pong pong = 18;
+  }
+}
+
+message BemVindo { uint32 versao = 1; uint32 tick_hz = 2; uint32 envio_hz = 3; }
+message Erro { string mensagem = 1; string codigo = 2; }
+message Entrou {
+  uint32 id = 1;
+  string sala = 2;
+  bool publica = 3;
+  string nivel = 4;
+  uint32 largura = 5;
+  uint32 altura = 6;
+  uint32 anfitriao = 7;
+  uint32 bots = 8;
+  bool geral = 9;
+  repeated Jogador jogadores = 10;
+}
+message Jogador { uint32 id = 1; string nome = 2; uint32 matiz = 3; string skin = 4; }
+message JogadorSaiu { uint32 id = 1; }
+// só vêm os campos que mudaram
+message EstadoSala { optional uint32 anfitriao = 1; optional uint32 bots = 2; string nivel = 3; }
+message Reinicio {}
+message Morte { string por = 1; uint32 pico = 2; uint32 segundos = 3; uint32 comidos = 4; optional uint32 moedas = 5; }
+message Sessao { bool ok = 1; }
+message Evento { string tipo = 1; uint32 id = 2; string nome = 3; string por = 4; }
+message Poder { string poder = 1; uint32 recarga_ms = 2; bool sem_alvo = 3; }
+message Inventario { repeated ItemInventario itens = 1; }
+message ItemInventario { string poder = 1; uint32 quantidade = 2; }
+message Moedas { uint32 moedas = 1; uint32 ganhas = 2; }
+message EstadoServos { bool ligado = 1; string modo = 2; uint32 n = 3; }
+message ListaSalas { repeated SalaPublica salas = 1; }
+message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; }
+message AmigosMudaram {}
+message Pong { uint32 n = 1; }
+
+// ---------- estado da partida: só o que está perto de cada jogador ----------
+message Instantaneo {
+  uint32 tick = 1;
+  uint32 tempo = 2;                  // relógio do jogo em ms (base da interpolação)
+  repeated Celula celulas = 3;
+  repeated Virus virus = 4;
+  repeated Bolha bolhas = 5;         // massa ejetada
+  repeated Planton planton_novo = 6; // plâncton que passou a ser visível
+  repeated uint32 planton_fora = 7;  // plâncton comido ou que saiu da vista
+  repeated Rede redes = 8;
+  Ponto concha = 9;
+  repeated Peixe cardume = 10;       // peixes da concha que vêm para este jogador
+  Classificacao classificacao = 11;  // uma vez por segundo
+}
+message Celula { uint32 id = 1; uint32 jogador = 2; uint32 x = 3; uint32 y = 4; uint32 massa10 = 5; uint32 estados = 6; }
+message Virus { uint32 id = 1; uint32 x = 2; uint32 y = 3; uint32 massa = 4; }
+message Bolha { uint32 id = 1; uint32 x = 2; uint32 y = 3; uint32 matiz = 4; }
+message Planton { uint32 id = 1; uint32 x = 2; uint32 y = 3; uint32 cor = 4; }
+message Rede { sint32 x = 1; sint32 y = 2; }
+message Ponto { sint32 x = 1; sint32 y = 2; }
+message Peixe { uint32 id = 1; sint32 x = 2; sint32 y = 3; }
+message Classificacao { repeated Lugar lugares = 1; uint32 jogadores = 2; uint32 posicao = 3; }
+message Lugar { uint32 id = 1; string nome = 2; uint32 massa = 3; }
