@@ -1,7 +1,9 @@
 // Arranque do cliente: liga os módulos entre si e corre o ciclo de imagens.
 // Módulos: rede (protocolo) → mensagens → estado/mundo (interpolação) → cena/HUD/menus; entrada separada.
 import { S } from './estado.js';
+import { params } from './util.js';
 import { ligarRede } from './rede.js';
+import { instalarApi, imagemDesenhada } from './api-mods.js';
 import { atualizarMundo, animar } from './mundo.js';
 import { confirmarTamanho, seguirCamara, iniciarCamara } from './camara.js';
 import { desenhar } from './desenho/cena.js';
@@ -21,6 +23,7 @@ import { iniciarSalas } from './ui/salas.js';
 import { iniciarLoja } from './ui/loja.js';
 import { iniciarDepuracao, medirImagem } from './depuracao.js';
 
+const ctx = document.getElementById('cv').getContext('2d');
 let antes = performance.now(), aJogar = false;
 function imagem(agora) {
   requestAnimationFrame(imagem);
@@ -34,10 +37,15 @@ function imagem(agora) {
   if (jogar !== aJogar) { aJogar = jogar; document.body.classList.toggle('playing', jogar); if (jogar) lockLandscape(); }
   confirmarTamanho();
   desenhar(agora, dt);
+  imagemDesenhada(agora, dt, ctx);
 }
 
 iniciarJanelas(); iniciarPoderes(); iniciarServos(); iniciarHud(); iniciarMinimapa();
 iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja();
 iniciarCamara(); iniciarEntrada(); iniciarMenu(); iniciarDepuracao();
 requestAnimationFrame(imagem);
+instalarApi();
 renderProfile(); ligarRede(ligacao); loadMe(); loadCatalog();
+// ?mod=nome carrega public/mods/nome.js (só ficheiros desta pasta)
+const mod = params.get('mod');
+if (mod && /^[a-z0-9-]{1,30}$/.test(mod)) import(`/mods/${mod}.js`).catch(e => console.error('mod', e));

@@ -1,7 +1,7 @@
 // O mundo visto pelo cliente: aplica os instantâneos (pela ordem e à hora certa), calcula as posições
 // interpoladas, e produz os efeitos de quem come quem. Só o servidor decide o que existe.
-import { TAU, rad } from './util.js';
-import { S } from './estado.js';
+import { TAU, rad, limitar } from './util.js';
+import { S, ajustes } from './estado.js';
 import { emit } from './bus.js';
 import { SFX } from './som.js';
 import { tierLv } from './desenho/criaturas.js';
@@ -91,6 +91,8 @@ function mover(e, seg, ant, q, raio) {
 }
 const raioCelula = o => rad(o.massa10 / 10), raioVirus = o => rad(o.massa);
 export function atualizarMundo(agora) {
+  const fixo = ajustes.interpolacaoMs; // atraso escolhido por um mod (ms)
+  mundo.interp.fixo = Number.isFinite(fixo) ? limitar(fixo, 0, 500) : null;
   const q = mundo.interp.quadro(agora);
   for (const s of q.novos) aplicar(s, false);
   if (!q.atual) return;

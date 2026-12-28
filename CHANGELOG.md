@@ -1,5 +1,10 @@
 # Registo de alterações
 
+## Etapa 5: API de mods e vantagens controladas pelo anfitrião
+- `window.Game` (`on`, `off`, `send`, `state` só de leitura) e `window.__GAME__`; `?mod=nome` carrega `public/mods/nome.js`. Ver `MODS.md`.
+- O anfitrião de uma sala pode ligar **macros** (D = 2×, F = 4×, E = ejeção rápida; botões no telemóvel) e **zoom livre** (roda ou dois dedos). O servidor confirma e limita o ritmo; a Sala Geral nunca as tem.
+- Testar: `npm test`; criar uma sala com as duas caixas marcadas e abrir `/?mod=exemplo`.
+
 ## Etapa 4: cliente em módulos com interpolação
 - `public/game.js` e `sound.js` passam a módulos em `public/js/` (rede, mensagens, mundo, entrada, câmara, desenho, HUD e janelas).
 - O mundo é desenhado entre dois estados do servidor (cerca de 80 ms atrás), com folga que se adapta à rede.

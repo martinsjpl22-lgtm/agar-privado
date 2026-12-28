@@ -1,6 +1,7 @@
 // Entrada do jogador (rato, toque, teclado) convertida em pedidos ao servidor. Não desenha nada.
 import { $ } from './util.js';
 import { S, A, cam, ecra } from './estado.js';
+import { mudarZoom } from './camara.js';
 import { enviar } from './rede.js';
 import { SFX } from './som.js';
 import { meuCorpo, marcarDivisao } from './mundo.js';
@@ -13,9 +14,13 @@ const mouse = { x: 0, y: 0, visto: false };
 const apontar = (x, y) => { mouse.x = x; mouse.y = y; mouse.visto = true; };
 let ejTimer = null;
 export const split = () => { marcarDivisao(); enviar('dividir'); };
+// macros (só em salas onde o anfitrião as liga): dividir várias vezes de seguida
+export const dividirVarias = n => { if (!S.flags.macros) return; for (let i = 0; i < n; i++) split(); };
 export const eject = () => { if (S.inRoom && S.alive && !$('bEject').classList.contains('off')) SFX.play('eject'); enviar('ejetar'); };
 const ejStop = () => { if (ejTimer) { clearInterval(ejTimer); ejTimer = null; } };
-const ejStart = e => { e.preventDefault(); if (!ejTimer) { eject(); ejTimer = setInterval(eject, 100); } };
+const ejComecar = ms => { if (!ejTimer) { eject(); ejTimer = setInterval(eject, ms); } };
+const distancia = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+let pinca = 0; // distância entre os dois dedos (zoom livre)
 
 // direção: o ponto apontado, relativo ao centro das tuas células como as vês
 function enviarDirecao() {
@@ -25,23 +30,46 @@ function enviarDirecao() {
   enviar('entrada', { dx: Math.round(dx), dy: Math.round(dy) });
 }
 
-export function iniciarEntrada() {
-  const cv = $('cv');
-  addEventListener('mousemove', e => { apontar(e.clientX, e.clientY); });
-  cv.addEventListener('touchstart', e => { const t = e.targetTouches[0]; apontar(t.clientX, t.clientY); }, { passive: true });
-  cv.addEventListener('touchmove', e => { const t = e.targetTouches[0]; apontar(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+function teclas() {
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
-    if (menuOpen() || !S.inRoom) return;
+    if (menuOpen() || !S.inRoom || e.ctrlKey || e.metaKey) return;
     if (e.key >= '1' && e.key <= '9' && A.powers && A.powers[+e.key - 1]) { usePower(A.powers[+e.key - 1].id); return; }
+    const k = e.key.toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) split(); }
-    else if (e.key === 'w' || e.key === 'W') { if (!ejTimer) { eject(); ejTimer = setInterval(eject, 100); } }
+    else if (k === 'w') ejComecar(100);
+    else if (k === 'e' && S.flags.macros) ejComecar(40);
+    else if (k === 'd' && !e.repeat) dividirVarias(2);
+    else if (k === 'f' && !e.repeat) dividirVarias(4);
   });
-  addEventListener('keyup', e => { if ((e.key === 'w' || e.key === 'W') && ejTimer) { clearInterval(ejTimer); ejTimer = null; } });
-  addEventListener('blur', () => { if (ejTimer) { clearInterval(ejTimer); ejTimer = null; } });
+  addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'w' || k === 'e') ejStop(); });
+  addEventListener('blur', ejStop); addEventListener('mouseup', ejStop);
+}
+function botoes() {
   $('bSplit').addEventListener('touchstart', e => { e.preventDefault(); split(); });
-  $('bEject').addEventListener('touchstart', ejStart, { passive: false });
+  $('bM2').addEventListener('touchstart', e => { e.preventDefault(); dividirVarias(2); });
+  $('bM4').addEventListener('touchstart', e => { e.preventDefault(); dividirVarias(4); });
+  const carregar = e => { e.preventDefault(); ejComecar(S.flags.macros ? 40 : 100); };
+  $('bEject').addEventListener('touchstart', carregar, { passive: false });
   ['touchend', 'touchcancel'].forEach(t => $('bEject').addEventListener(t, ejStop));
-  $('bEject').addEventListener('mousedown', ejStart); addEventListener('mouseup', ejStop); addEventListener('blur', ejStop);
+  $('bEject').addEventListener('mousedown', carregar);
+}
+function apontarNoEcra(cv) {
+  addEventListener('mousemove', e => apontar(e.clientX, e.clientY));
+  cv.addEventListener('touchstart', e => {
+    if (e.targetTouches.length === 2 && S.flags.zoomLivre) { pinca = distancia(e.targetTouches); return; }
+    const t = e.targetTouches[0]; apontar(t.clientX, t.clientY);
+  }, { passive: true });
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (pinca && e.targetTouches.length >= 2) { const d = distancia(e.targetTouches); if (d > 0) { mudarZoom(d / pinca); pinca = d; } return; }
+    const t = e.targetTouches[0]; apontar(t.clientX, t.clientY);
+  }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(n => cv.addEventListener(n, e => { if (e.targetTouches.length < 2) pinca = 0; }));
+  cv.addEventListener('wheel', e => { if (!S.flags.zoomLivre) return; e.preventDefault(); mudarZoom(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+}
+
+export function iniciarEntrada() {
+  apontarNoEcra($('cv')); teclas(); botoes();
   setInterval(enviarDirecao, 40);
 }

@@ -8,6 +8,8 @@ export const DEPURAR = params.has('debug');
 let ws = null, tentativas = 0, emEspera = null, protocolo = null, aCarregar = null, avisos = {};
 
 export function ligarRede(a) { avisos = a; return abrir(); }
+export const ligado = () => !!ws && ws.readyState === 1;
+export const tiposDeCliente = () => (protocolo ? protocolo.pb.tipos.get('DoCliente').campos.map(c => c.nome) : []);
 const registar = (seta, tipo, dados) => console.log(seta + ' ' + tipo, dados);
 
 function carregarProtocolo() {

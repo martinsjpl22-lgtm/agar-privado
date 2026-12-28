@@ -1,6 +1,6 @@
 // Motor de jogo autoritativo. Uma instância de Room = uma arena: estado, física, colisões, massa, vírus e comida.
 // Os bots, os servos, os poderes e a vista de cada jogador estão em módulos à parte (acrescentados no fim).
-import { CFG, GS, rad, speedOf, clamp, MAX_BOTS, MINION, LEVELS, mergeDelay, NAMES, clean, coinsFor } from './constantes.js';
+import { CFG, GS, rad, speedOf, clamp, MAX_BOTS, MINION, LEVELS, mergeDelay, NAMES, clean, coinsFor, LIMITE_ACAO, LIMITE_MACROS } from './constantes.js';
 import { criarRng } from './rng.js';
 import { bots } from './bots.js';
 import { servos } from './servos.js';
@@ -13,6 +13,7 @@ export class Room {
     this.agora = 1e6; this.seed = (o.seed === undefined ? (Math.random() * 4294967296) : o.seed) >>> 0; this.rnd = criarRng(this.seed);
     this.codificar = o.codificar || (m => m); // formato de rede, injetado pelo nó de jogo (nos testes ficam os objetos)
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = LEVELS[o.level] ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.hostId = null;
+    this.flags = { macros: !this.isDefault && !!o.macros, zoomLivre: !this.isDefault && !!o.zoomLivre }; // a Geral nunca tem vantagens
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = []; this.vTarget = CFG.VIRUSES; // número de vírus, sempre igual
@@ -23,6 +24,20 @@ export class Room {
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
+  // vantagens que o anfitrião liga e desliga (nunca na Sala Geral)
+  setFlags({ macros, zoomLivre } = {}) {
+    if (this.isDefault) return;
+    if (macros !== undefined) this.flags.macros = !!macros;
+    if (zoomLivre !== undefined) this.flags.zoomLivre = !!zoomLivre;
+    this.bc({ estadoSala: { macros: this.flags.macros, zoomLivre: this.flags.zoomLivre } });
+  }
+  // fichas por ação: tolera uma rajada curta (atrasos de rede) mas limita o ritmo médio
+  podeAgir(p, acao, now) {
+    const [cada, rajada] = (this.flags.macros && !p.bot ? LIMITE_MACROS : LIMITE_ACAO)[acao];
+    const f = p.fichas[acao] || (p.fichas[acao] = { n: rajada, t: now });
+    f.n = Math.min(rajada, f.n + Math.max(0, now - f.t) / cada); f.t = Math.max(f.t, now);
+    if (f.n < 1) return false; f.n -= 1; return true;
+  }
   fichaDe(p) { return { id: p.id, nome: p.name, matiz: p.hue, skin: p.skin }; }
   // o jogador aponta para (dx, dy) a partir do centro das suas células
   mirar(p, dx, dy) {
@@ -55,14 +70,14 @@ export class Room {
   // ---------- jogadores ----------
   makePlayer(name, bot, send, skin) {
     const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
-      cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '', cd: {}, fx: { net: 0, turbo: 0, shield: 0, magnet: 0 } };
+      cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), zoom: 1, fichas: {}, lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '', cd: {}, fx: { net: 0, turbo: 0, shield: 0, magnet: 0 } };
     this.players.set(p.id, p); return p;
   }
   addHuman(send, name, skin) {
     const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin);
     if (this.hostId === null && !this.isDefault) this.hostId = p.id;
     this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.isDefault,
-      jogadores: [...this.players.values()].map(q => this.fichaDe(q)) } });
+      jogadores: [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre } });
     this.bc({ jogador: this.fichaDe(p) }, p);
     this.spawn(p); return p;
   }
@@ -100,7 +115,7 @@ export class Room {
       if (md > bd) { bd = md; best = [x, y]; }
     }
     p.cd = {}; p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], CFG.START);
-    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; this.all.push(c);
+    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = CFG.START; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
   }
   die(p, now) {
     p.alive = false;
@@ -115,7 +130,7 @@ export class Room {
     try { p.onEnd(st); } catch (e) { console.error('onEnd', e.message); }
   }
   split(p, now = this.agora) {
-    if (!p.alive || now < p.fx.net || now - p.lastSplit < 150) return; p.lastSplit = now;
+    if (!p.alive || now < p.fx.net || !this.podeAgir(p, 'dividir', now)) return; p.lastSplit = now;
     for (const c of [...p.cells].sort((a, b) => b.m - a.m)) {
       if (p.cells.length >= CFG.MAX_CELLS) break; if (c.m < CFG.MIN_SPLIT) continue;
       c.m /= 2; let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
@@ -124,7 +139,7 @@ export class Room {
     }
   }
   eject(p, now = this.agora) {
-    if (!p.alive || now < p.fx.net || now - p.lastEject < 90) return; p.lastEject = now;
+    if (!p.alive || now < p.fx.net || !this.podeAgir(p, 'ejetar', now)) return; p.lastEject = now;
     for (const c of p.cells) {
       if (c.m < CFG.MIN_EJECT) continue; c.m -= CFG.EJ_LOSS; const r = rad(c.m);
       let dx = p.tx - c.x, dy = p.ty - c.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;

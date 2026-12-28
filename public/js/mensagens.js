@@ -4,7 +4,7 @@ import { S, A, players, convite } from './estado.js';
 import { emit } from './bus.js';
 import { SFX } from './som.js';
 import { limparMundo, receberInstantaneo } from './mundo.js';
-import { enviarEcra } from './camara.js';
+import { enviarEcra, reporZoom } from './camara.js';
 import { showMsg, toast, banner } from './ui/dom.js';
 import { showMenu, showStats } from './ui/menu.js';
 import { closeModal } from './ui/janelas.js';
@@ -21,6 +21,7 @@ const guardar = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : se
 const lido = k => { try { return sessionStorage.getItem(k); } catch (e) { return '1'; } };
 const esquecerRecargas = () => { for (const k in cdEnd) delete cdEnd[k]; };
 const ficha = p => players.set(p.id, { n: p.nome, h: p.matiz, s: p.skin });
+function mudarFlags(f) { Object.assign(S.flags, f); if (!S.flags.zoomLivre) reporZoom(); emit('flags', { ...S.flags }); }
 
 const tratadores = {
   bemVindo(d) { envioHz = d.envioHz || 25; guardar('fish_recarregou', null); },
@@ -33,9 +34,10 @@ const tratadores = {
   entrou(d) {
     SFX.game(true); SFX.play('start'); MN.on = false; MN.n = 0; esquecerRecargas();
     Object.assign(S, { me: d.id, W: d.largura, H: d.altura, host: d.anfitriao, bots: d.bots, def: d.geral, pub: d.publica, level: d.nivel || 'normal', code: d.sala, inRoom: true, alive: true, rk: 0 });
+    mudarFlags({ macros: d.macros, zoomLivre: d.zoomLivre });
     limparMundo(envioHz); players.clear(); d.jogadores.forEach(ficha);
     closeModal(); renderPowerBar(); convite.sala = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
-    history.replaceState(null, '', '?sala=' + S.code + (location.search.includes('debug') ? '&debug=1' : '')); enviarEcra();
+    const u = new URLSearchParams(location.search); u.set('sala', S.code); history.replaceState(null, '', '?' + u); enviarEcra();
     emit('sala', { codigo: S.code, geral: S.def, publica: S.pub });
   },
   jogador: ficha,
@@ -44,6 +46,8 @@ const tratadores = {
     if (d.anfitriao !== undefined) S.host = d.anfitriao;
     if (d.bots !== undefined) S.bots = d.bots;
     if (d.nivel) { S.level = d.nivel; $('hlvl').value = d.nivel; }
+    const f = {}; if (d.macros !== undefined) f.macros = d.macros; if (d.zoomLivre !== undefined) f.zoomLivre = d.zoomLivre;
+    if (Object.keys(f).length) mudarFlags(f);
     updateHud();
   },
   instantaneo: receberInstantaneo,
@@ -79,6 +83,6 @@ export const ligacao = {
   ligado: () => showMsg(''),
   fechado() {
     const estava = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');
-    if (estava) { limparMundo(envioHz); emit('sala', null); showMenu('Ligação perdida. Tenta novamente.'); }
+    if (estava) { S.flags = { macros: false, zoomLivre: false }; limparMundo(envioHz); emit('sala', null); showMenu('Ligação perdida. Tenta novamente.'); }
   },
 };

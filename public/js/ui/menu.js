@@ -50,6 +50,8 @@ export function iniciarMenu() {
   $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
   $('hlvl').onchange = e => enviar('configurarSala', { nivel: e.target.value });
   $('hbots').onchange = e => enviar('configurarSala', { bots: +e.target.value });
+  $('hmacros').onchange = e => enviar('configurarSala', { macros: e.target.checked });
+  $('hzoom').onchange = e => enviar('configurarSala', { zoomLivre: e.target.checked });
   $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) enviar('reiniciar'); };
   $('copy').onclick = () => {
     const link = location.origin + '/?sala=' + S.code;

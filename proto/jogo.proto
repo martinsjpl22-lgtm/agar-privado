@@ -37,16 +37,19 @@ message Entrar {
   optional uint32 bots = 4;
   bool publica = 5;
   string nivel = 6;
+  bool macros = 7;                   // só ao criar
+  bool zoom_livre = 8;
 }
 message Sair {}
 // ponto para onde o jogador aponta, relativo ao centro das suas células (unidades do mundo)
 message Entrada { sint32 dx = 1; sint32 dy = 2; }
 message Dividir {}
 message Ejetar {}
-message Ecra { uint32 largura = 1; uint32 altura = 2; }
+// zoom em % (0 = 100); o servidor só o aceita em salas com zoom livre
+message Ecra { uint32 largura = 1; uint32 altura = 2; uint32 zoom = 3; }
 message UsarPoder { string poder = 1; }
 message Reaparecer { string nome = 1; }
-message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; }
+message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; optional bool macros = 3; optional bool zoom_livre = 4; }
 message Reiniciar {}
 message Servos { optional bool ligado = 1; string modo = 2; }
 message ListarSalas {}
@@ -89,11 +92,13 @@ message Entrou {
   uint32 bots = 8;
   bool geral = 9;
   repeated Jogador jogadores = 10;
+  bool macros = 11;                  // vantagens ligadas pelo anfitrião
+  bool zoom_livre = 12;
 }
 message Jogador { uint32 id = 1; string nome = 2; uint32 matiz = 3; string skin = 4; }
 message JogadorSaiu { uint32 id = 1; }
 // só vêm os campos que mudaram
-message EstadoSala { optional uint32 anfitriao = 1; optional uint32 bots = 2; string nivel = 3; }
+message EstadoSala { optional uint32 anfitriao = 1; optional uint32 bots = 2; string nivel = 3; optional bool macros = 4; optional bool zoom_livre = 5; }
 message Reinicio {}
 message Morte { string por = 1; uint32 pico = 2; uint32 segundos = 3; uint32 comidos = 4; optional uint32 moedas = 5; }
 message Sessao { bool ok = 1; }

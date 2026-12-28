@@ -19,6 +19,10 @@ export const MAX_BOTS = 115;
 export const MINION = { N: 40, MASS: 100, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 export const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
+// ritmo de dividir e ejetar: [um a cada N ms, rajada]. As salas com macros deixam fazê-lo mais depressa.
+export const LIMITE_ACAO = { dividir: [130, 1.5], ejetar: [90, 1.5] };
+export const LIMITE_MACROS = { dividir: [40, 4], ejetar: [40, 2.5] };
+export const ZOOM_MIN = 0.4; // quanto se pode afastar a câmara com zoom livre
 export const POWER_CD = { rede: 25000, jato: 20000, bolha: 40000, iman: 30000, concha: 60000 };
 export const mergeDelay = m => 12000 + m * 20;
 export const NAMES = ['Nemo','Dory','Bolha','Coral','Tubarão','Mini','Polvo','Zé','Concha','Maré','Kiko','Lumi','Rex','Onda','Tigre','Pipoca','Pérola','Lince','Bacalhau','Sardinha','Fado','Atum','Robalo','Garoupa','Baleia','Golfinho','Caranguejo','Estrela','Faísca','Ciclone'];

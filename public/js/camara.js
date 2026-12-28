@@ -1,10 +1,19 @@
 // Tamanho do canvas e câmara (segue o centro das tuas células e afasta-se quando cresces).
-import { $, isTouch } from './util.js';
+import { $, isTouch, limitar } from './util.js';
 import { S, cam, ecra } from './estado.js';
 import { enviar } from './rede.js';
 import { meuCorpo } from './mundo.js';
 
-export const enviarEcra = () => enviar('ecra', { largura: ecra.w, altura: ecra.h });
+// zoom escolhido pelo jogador: só conta se o anfitrião ligar o "zoom livre" (o servidor confirma)
+let zoom = 1, porEnviar = 0;
+export const zoomAtual = () => (S.flags.zoomLivre ? zoom : 1);
+export const enviarEcra = () => enviar('ecra', { largura: ecra.w, altura: ecra.h, zoom: Math.round(zoomAtual() * 100) });
+export function mudarZoom(fator) {
+  if (!S.flags.zoomLivre) return;
+  zoom = limitar(zoom * fator, 0.4, 1.6);
+  if (!porEnviar) porEnviar = setTimeout(() => { porEnviar = 0; enviarEcra(); }, 150);
+}
+export function reporZoom() { if (zoom === 1) return; zoom = 1; enviarEcra(); }
 // No iPhone, ao rodar, o evento 'resize' chega muitas vezes antes de as medidas mudarem;
 // por isso mede-se o próprio canvas, repete-se a medição pouco depois de rodar
 // e cada imagem confirma que o canvas ainda tem o tamanho certo (senão a imagem fica desfocada).
@@ -25,7 +34,7 @@ export function seguirCamara(dt) {
   const c = meuCorpo(), vw = ecra.w, vh = ecra.h;
   if (c.n) {
     cam.x += (c.x - cam.x) * (1 - Math.exp(-dt * 12)); cam.y += (c.y - cam.y) * (1 - Math.exp(-dt * 12));
-    const ts = Math.pow(Math.min(64 / c.raios, 1), 0.4) * Math.max(vw / 1920, vh / 1080);
+    const ts = Math.pow(Math.min(64 / c.raios, 1), 0.4) * Math.max(vw / 1920, vh / 1080) * zoomAtual();
     cam.s += (ts - cam.s) * (1 - Math.exp(-dt * 3));
   } else if (!S.inRoom) { cam.x += (S.W / 2 - cam.x) * 0.02; cam.y += (S.H / 2 - cam.y) * 0.02; cam.s += (0.35 * Math.max(vw / 1920, vh / 1080) - cam.s) * 0.02; }
 }

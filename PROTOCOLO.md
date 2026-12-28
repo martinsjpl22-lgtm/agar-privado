@@ -23,21 +23,29 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 | Fila por ler antes de cortar a ligação | 1 MB |
 | Fila a partir da qual se saltam estados | 256 KB |
 
+## Vantagens da sala e ritmo das ações
+A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoomLivre`, e é o servidor que as aplica. `dividir` e `ejetar` têm um balde de fichas por jogador (uma ficha a cada X ms, até uma rajada): pedidos a mais são ignorados.
+
+| Ação | Normal | Com macros |
+|---|---|---|
+| `dividir` | 130 ms, rajada 1,5 | 40 ms, rajada 4 |
+| `ejetar` | 90 ms, rajada 1,5 | 40 ms, rajada 2,5 |
+
 ## Cliente → servidor
 | Mensagem | Campos | Quando / o que o servidor faz |
 |---|---|---|
 | `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
 | `autenticar` | `token` | Sessão iniciada depois de ligado. |
 | `terminarSessao` | — | Passa a convidado; desliga os bots de administrador. |
-| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel` | Entra numa sala (vazio = `GERAL`) ou cria uma (`criar`). Resposta: `entrou` ou `erro`. |
+| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre` | Entra numa sala (vazio = `GERAL`) ou cria uma (`criar`; só aí contam `macros` e `zoomLivre`). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
 | `entrada` | `dx`, `dy` (sint32) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
 | `ejetar` | — | Idem. |
-| `ecra` | `largura`, `altura` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). |
+| `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a área normal. |
 | `usarPoder` | `poder` | Só com o poder no inventário da conta e fora de recarga. |
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
-| `configurarSala` | `bots?`, `nivel` | Só o anfitrião, nunca na Sala Geral. |
+| `configurarSala` | `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só o anfitrião, nunca na Sala Geral. |
 | `reiniciar` | — | Só o anfitrião. |
 | `servos` | `ligado?`, `modo` | Bots de administrador (`feed`, `track`, `shooter`, `farm`). Só com papel `admin`. |
 | `listarSalas` | — | Pede as salas públicas. |
@@ -48,10 +56,10 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 |---|---|---|
 | `bemVindo` | `versao`, `tickHz`, `envioHz` | Resposta ao `ola`. |
 | `erro` | `mensagem`, `codigo` | Pedido recusado. `codigo = "versao"` obriga a recarregar. |
-| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]` | Entrada na sala. `anfitriao = 0`: ninguém. |
+| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre` | Entrada na sala. `anfitriao = 0`: ninguém. |
 | `jogador` | `id`, `nome`, `matiz`, `skin` | Jogador novo, ou mudou o nome/skin. |
 | `jogadorSaiu` | `id` | |
-| `estadoSala` | `anfitriao?`, `bots?`, `nivel` | Só vêm os campos que mudaram. |
+| `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. |
 | `reinicio` | — | A partida recomeçou. |
 | `morte` | `por`, `pico`, `segundos`, `comidos`, `moedas?` | Foste comido. `moedas` só na Sala Geral. |
 | `sessao` | `ok` | Resultado da autenticação. |

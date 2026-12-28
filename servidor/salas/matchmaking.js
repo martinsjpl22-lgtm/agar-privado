@@ -12,9 +12,9 @@ export class Matchmaking {
   }
   codigoNovo() { let c; do { c = String((Math.random() * 10000) | 0).padStart(4, '0'); } while (this.no.obter(c)); return c; }
   // Sala nova pedida por um jogador (ou null se o servidor está cheio).
-  criar({ bots, pub, level } = {}) {
+  criar({ bots, pub, level, macros, zoomLivre } = {}) {
     if (this.no.salas.size >= MAX_SALAS) return null;
-    return this.no.criarSala(this.codigoNovo(), { bots, skins: SKINS_BOTS, pub: !!pub, level });
+    return this.no.criarSala(this.codigoNovo(), { bots, skins: SKINS_BOTS, pub: !!pub, level, macros, zoomLivre });
   }
   procurar(codigo) { return this.no.obter(String(codigo || 'GERAL').toUpperCase().trim().slice(0, 12)); }
   cheia(sala) { return sala.humans() >= MAX_HUMANOS; }

@@ -7,7 +7,7 @@ export class Interpolador {
   constructor(envioHz = 25) { this.reiniciar(envioHz); }
   reiniciar(envioHz = 25) {
     this.base = Math.max(60, 2000 / envioHz); // dois envios de folga
-    this.atraso = this.base; this.desvio = null; this.fila = []; this.atual = null; this.anterior = null;
+    this.atraso = this.base; this.fixo = null; this.desvio = null; this.fila = []; this.atual = null; this.anterior = null;
   }
   // guarda um instantâneo e acerta o relógio: (tempo do servidor − tempo local) do pacote mais rápido
   receber(inst, agora) {
@@ -28,7 +28,7 @@ export class Interpolador {
   quadro(agora) {
     const novos = [];
     if (this.desvio === null) return { novos, atual: null, anterior: null, seguinte: null, alfa: 0, extra: 0 };
-    const t = agora + this.desvio - this.atraso;
+    const t = agora + this.desvio - (this.fixo ?? this.atraso);
     while (this.fila.length && (!this.atual || this.fila[0].tempo <= t)) { this.anterior = this.atual; this.atual = this.fila.shift(); novos.push(this.atual); }
     const seguinte = this.fila[0] || null;
     let alfa = 0, extra = 0;

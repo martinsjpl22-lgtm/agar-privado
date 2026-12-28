@@ -1,6 +1,6 @@
 // Gateway: uma sessão por ligação. Descodifica o protocolo, confirma o que o cliente pede e encaminha
 // para as contas, as salas ou o jogo. O cliente só envia entradas e pedidos; quem decide é o servidor.
-import { clean } from '../jogo/constantes.js';
+import { clean, ZOOM_MIN } from '../jogo/constantes.js';
 import { parseOwned, packOwned } from '../contas/catalogo.js';
 import { eAdmin } from '../contas/papeis.js';
 import { protocolo, VERSAO } from '../protocolo.js';
@@ -69,7 +69,7 @@ export class Sessao {
         if (p) return;
         let r;
         if (d.criar) {
-          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel });
+          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre });
           if (!r) return this.erro('Servidor cheio de salas. Tenta mais tarde.');
         } else {
           r = matchmaking.procurar(d.sala);
@@ -82,7 +82,7 @@ export class Sessao {
       case 'entrada': if (p) sala.mirar(p, limitar(d.dx, -1e5, 1e5), limitar(d.dy, -1e5, 1e5)); break;
       case 'dividir': if (p) sala.split(p); break;
       case 'ejetar': if (p) sala.eject(p); break;
-      case 'ecra': if (p) { p.w = limitar(d.largura || 1920, 320, 4096); p.h = limitar(d.altura || 1080, 240, 4096); } break;
+      case 'ecra': if (p) { p.w = limitar(d.largura || 1920, 320, 4096); p.h = limitar(d.altura || 1080, 240, 4096); p.zoom = limitar((d.zoom || 100) / 100, ZOOM_MIN, 2); } break;
       case 'usarPoder': {
         const id = d.poder, inv = this.user && this.user.inv;
         if (p && inv && inv[id] > 0 && sala.usePower(p, id)) {
@@ -93,7 +93,7 @@ export class Sessao {
         break;
       }
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
-      case 'configurarSala': if (p && sala.hostId === p.id && !sala.isDefault) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); } break;
+      case 'configurarSala': if (p && sala.hostId === p.id && !sala.isDefault) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
       case 'servos': if (p && this.admin) { const r = sala.setMinions(p, d.ligado === undefined ? null : d.ligado, d.modo); this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } }); } break;
       case 'listarSalas': this.responder({ listaSalas: { salas: matchmaking.publicas() } }); break;

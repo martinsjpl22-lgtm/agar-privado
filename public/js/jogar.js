@@ -12,10 +12,11 @@ export function joinRoom(create, code, opts = {}) {
   const name = nick();
   quandoLigado(() => {
     if (S.inRoom) { enviar('sair'); S.inRoom = false; }
-    enviar('entrar', create ? { criar: true, bots: opts.bots, publica: !!opts.pub, nivel: opts.level, nome: name } : { sala: code || 'GERAL', nome: name });
+    enviar('entrar', create ? { criar: true, bots: opts.bots, publica: !!opts.pub, nivel: opts.level, macros: !!opts.macros, zoomLivre: !!opts.zoomLivre, nome: name } : { sala: code || 'GERAL', nome: name });
   });
 }
 export function leaveRoom() {
-  enviar('sair'); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); history.replaceState(null, '', location.pathname); convite.sala = '';
-  limparMundo(); renderPowerBar(); emit('sala', null); showMenu('');
+  enviar('sair'); S.inRoom = false; S.alive = false; $('hud').classList.add('hidden'); convite.sala = '';
+  const u = new URLSearchParams(location.search); u.delete('sala'); const q = u.toString(); history.replaceState(null, '', q ? '?' + q : location.pathname);
+  S.flags = { macros: false, zoomLivre: false }; limparMundo(); renderPowerBar(); emit('sala', null); showMenu('');
 }

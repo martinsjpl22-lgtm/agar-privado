@@ -218,4 +218,29 @@ t('o motor não usa o relógio do servidor', () => {
   const n = ['sala.js', 'bots.js', 'servos.js', 'poderes.js', 'vista.js'].reduce((s, f) => s + (fs.readFileSync(new URL('../servidor/jogo/' + f, import.meta.url), 'utf8').match(/Date\.now\(\)/g) || []).length, 0);
   assert.strictEqual(n, 2, 'só emptySince (limpeza de salas)');
 });
+t('sem macros só passa uma divisão e uma bolha de cada vez; com macros passa a rajada', () => {
+  for (const [r, celulas, bolhas] of [[mk(), 2, 1], [new Room('M', { bots: 0, seed: 3, macros: true }), 16, 2]]) {
+    const a = human(r, 'A'); place(a, 3000, 3000, 20000); const quando = r.agora + 1000;
+    for (let i = 0; i < 4; i++) r.split(a, quando);
+    assert.strictEqual(a.cells.length, celulas);
+    place(a, 3000, 3000, 500); r.ejects.length = 0; for (let i = 0; i < 4; i++) r.eject(a, quando);
+    assert.strictEqual(r.ejects.length, bolhas);
+  }
+});
+t('segurar o botão (um pedido a cada 100 ms) não perde bolhas, mesmo com o relógio em passos', () => {
+  const r = mk(); const a = human(r, 'A'); place(a, 3000, 3000, 20000); let n = 0;
+  for (let ms = 1000; ms <= 3000; ms += 100) { const antes = r.ejects.length; r.eject(a, r.agora + Math.floor(ms / 40) * 40); if (r.ejects.length > antes) n++; }
+  assert.strictEqual(n, 21);
+});
+t('a Sala Geral nunca tem macros nem zoom livre', () => {
+  assert.deepStrictEqual(new Room('GERAL', { isDefault: true, macros: true, zoomLivre: true }).flags, { macros: false, zoomLivre: false });
+  const g = new Room('GERAL', { isDefault: true }); g.setFlags({ macros: true, zoomLivre: true }); assert.deepStrictEqual(g.flags, { macros: false, zoomLivre: false });
+});
+t('zoom livre: o servidor só envia uma área maior se a sala o permitir', () => {
+  const r = new Room('Z', { bots: 0, seed: 5 }), msgs = []; const a = human(r, 'A'); place(a, 5300, 5300, 100);
+  a.send = m => { msgs.push(m); return true; }; a.w = 1280; a.h = 720; a.zoom = 0.4;
+  const ve = () => { a.known.clear(); r.snapshot(); return Math.max(...msgs.at(-1).instantaneo.plantonNovo.map(q => q.x)) - 5300; };
+  const sem = ve(); r.setFlags({ zoomLivre: true }); const com = ve(); r.setFlags({ zoomLivre: false });
+  assert(com > sem * 1.6, 'alcance sem zoom livre ' + sem + ', com ' + com); assert.strictEqual(ve(), sem);
+});
 console.log('\nTodos os testes do motor passaram (' + ok + ').'); process.exit(0);
