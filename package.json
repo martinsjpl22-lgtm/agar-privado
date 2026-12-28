@@ -1,7 +1,7 @@
 {
-  "name": "agar-privado",
-  "version": "1.0.0",
-  "description": "Servidor privado multiplayer inspirado no Agar.io (Node.js + WebSocket) com contas, amigos e skins",
+  "name": "fish-io-2",
+  "version": "2.0.0",
+  "description": "fish.io: jogo .io privado (servidor autoritativo em Node.js, protocolo binário próprio)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

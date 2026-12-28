@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: agar-privado
+    name: fish-io-2
     runtime: node
     plan: free
     buildCommand: npm install
