@@ -17,7 +17,8 @@ export class Room {
     // salas permanentes (Geral e Rápida): sem anfitrião nem vantagens; só a Geral (isDefault) dá moedas
     this.flags = { macros: !this.permanente && !!o.macros, zoomLivre: !this.permanente && !!o.zoomLivre };
     this.modo = nomeDoModo(o.modo); this.regras = MODOS[this.modo]; this.fimEm = 0; this.pausaAte = 0; // partidas por tempo
-    this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, MAX_BOTS);
+    this.maxBots = o.maxBots || MAX_BOTS; // só a sala de testes de carga vai além do máximo normal
+    this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, this.maxBots);
     this.players = new Map(); this.grid = new Map(); this.pCount = 0;
     this.viruses = []; this.ejects = []; this.all = []; this.vTarget = CFG.VIRUSES; // número de vírus, sempre igual
     this.nid = 1; this.tickN = 0; this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.lbMsg = null; this.emptySince = Date.now();
@@ -97,7 +98,7 @@ export class Room {
     if (this.humans() === 0) this.emptySince = Date.now();
   }
   setBots(n, silent) {
-    this.botTarget = clamp(Math.floor(+n || 0), 0, MAX_BOTS);
+    this.botTarget = clamp(Math.floor(+n || 0), 0, this.maxBots);
     let bots = [...this.players.values()].filter(p => p.bot && !p.minion);
     while (bots.length < this.botTarget) {
       const sk = this.skins.length && this.rnd() < 0.6 ? this.skins[(this.rnd() * this.skins.length) | 0] : '';
@@ -126,13 +127,15 @@ export class Room {
     this.pausaAte = now + this.regras.intervalo * 1000;
   }
   spawn(p, now = this.agora) {
-    let best = null, bd = -1;
+    const m0 = p.minion ? CFG.START : this.regras.massaInicial;
+    let best = null, bd = -Infinity;
     for (let i = 0; i < 8; i++) {
       const x = 200 + this.rnd() * (CFG.W - 400), y = 200 + this.rnd() * (CFG.H - 400);
       let md = 1e9; for (const c of this.all) { if (c.dead) continue; const d = Math.hypot(c.x - x, c.y - y) - rad(c.m); if (d < md) md = d; }
+      // quem começa já quase do tamanho de rebentar não pode nascer ao pé de um ouriço
+      if (m0 > CFG.V_MASS) for (const v of this.viruses) { const d = Math.hypot(v.x - x, v.y - y) - rad(v.m) - 400; if (d < md) md = d; }
       if (md > bd) { bd = md; best = [x, y]; }
     }
-    const m0 = p.minion ? CFG.START : this.regras.massaInicial;
     p.cd = {}; p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], m0);
     p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = m0; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
   }

@@ -254,6 +254,11 @@ t('Relâmpago: começa com mais massa e três vezes mais comida; no fim há resu
   assert.strictEqual(r.restante(), 0); const x = a.cells[0].x; a.tx = 3000; r.split(a); r.eject(a); tick(r, 10); assert(a.cells.length === 1 && a.cells[0].x === x && !r.ejects.length, 'parado durante os resultados');
   msgs.length = 0; let passos = 0; while (!msgs.some(m => m.reinicio) && passos++ < 400) tick(r); assert(passos > 200 && passos < 260, 'nova partida ao fim do intervalo: ' + passos); assert.strictEqual(a.cells[0].m, 130); assert.strictEqual(r.restante(), 180);
 });
+t('Relâmpago: como se começa quase do tamanho de rebentar, ninguém nasce colado a um ouriço', () => {
+  const r = new Room('R', { modo: 'relampago', bots: 20, seed: 11 }), a = human(r, 'A'); let perto = 1e9;
+  for (let i = 0; i < 300; i++) { r.spawn(a); const c = a.cells[0]; for (const v of r.viruses) perto = Math.min(perto, Math.hypot(v.x - c.x, v.y - c.y)); }
+  assert(perto > 300, 'ouriço a ' + Math.round(perto));
+});
 t('Relâmpago parado (sem ninguém) recomeça inteiro quando alguém chega; o clássico não tem relógio', () => {
   const r = new Room('R', { modo: 'relampago', bots: 0 }); r.agora += 500000; human(r, 'A'); assert.strictEqual(r.restante(), 180);
   const c = new Room('C', { bots: 0 }); assert.strictEqual(c.restante(), null); assert.strictEqual(c.modo, 'classico'); assert.strictEqual(new Room('X', { modo: 'toString', bots: 0 }).modo, 'classico');

@@ -5,7 +5,7 @@ import { criarCiclo } from './ciclo.js';
 export class NoDeJogo {
   constructor({ tickHz = 25, envioHz = tickHz, codificar } = {}) {
     this.tickHz = tickHz; this.envioHz = envioHz; this.codificar = codificar; this.salas = new Map(); this.timer = null;
-    this.tempos = []; // duração dos últimos passos (ms), para o painel e os testes de carga
+    this.tempos = []; this.temposEnvio = []; // duração dos últimos passos e envios (ms), para o painel e os testes de carga
     this.avancar = criarCiclo({ passoMs: 1000 / tickHz, envioMs: 1000 / envioHz, aoPasso: () => this.passo(), aoEnviar: () => this.enviar() });
   }
   criarSala(codigo, opcoes) { const sala = new Room(codigo, { codificar: this.codificar, ...opcoes }); this.salas.set(codigo, sala); return sala; }
@@ -17,11 +17,16 @@ export class NoDeJogo {
     for (const s of this.ativas()) try { s.step(1 / this.tickHz); } catch (e) { console.error('tick', e); }
     this.tempos.push(performance.now() - t0); if (this.tempos.length > 1500) this.tempos.shift();
   }
-  enviar() { for (const s of this.ativas()) try { s.snapshot(); } catch (e) { console.error('envio', e); } }
+  enviar() {
+    const t0 = performance.now();
+    for (const s of this.ativas()) try { s.snapshot(); } catch (e) { console.error('envio', e); }
+    this.temposEnvio.push(performance.now() - t0); if (this.temposEnvio.length > 1500) this.temposEnvio.shift();
+  }
   iniciar() { if (!this.timer) this.timer = setInterval(() => this.avancar(performance.now()), 8); }
   parar() { clearInterval(this.timer); this.timer = null; }
   metricas() {
-    const t = [...this.tempos].sort((a, b) => a - b), q = p => +(t[Math.min(t.length - 1, Math.floor(t.length * p))] || 0).toFixed(2);
-    return { tickHz: this.tickHz, envioHz: this.envioHz, passoP50: q(0.5), passoP99: q(0.99), passoMax: q(1), orcamentoMs: 1000 / this.tickHz };
+    const ordenar = l => [...l].sort((a, b) => a - b), q = (t, p) => +(t[Math.min(t.length - 1, Math.floor(t.length * p))] || 0).toFixed(2);
+    const t = ordenar(this.tempos), e = ordenar(this.temposEnvio);
+    return { tickHz: this.tickHz, envioHz: this.envioHz, passoP50: q(t, 0.5), passoP99: q(t, 0.99), passoMax: q(t, 1), envioP50: q(e, 0.5), envioP99: q(e, 0.99), orcamentoMs: 1000 / this.tickHz };
   }
 }

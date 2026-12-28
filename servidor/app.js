@@ -6,6 +6,7 @@ import { openDb } from './contas/db.js';
 import { createApi } from './contas/api.js';
 import { NoDeJogo } from './jogo/no.js';
 import { Matchmaking } from './salas/matchmaking.js';
+import { criarCarga } from './salas/carga.js';
 import { Presenca } from './salas/presenca.js';
 import { Grupos } from './salas/grupos.js';
 import { Sessao } from './gateway/sessao.js';
@@ -38,6 +39,7 @@ export function criarServidor(cfg = lerConfig()) {
     }
   }
   const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
+  const carga = criarCarga({ no, sessoes, contadores, skins: matchmaking.skinsBots });
   const ctx = { cfg, matchmaking, presenca, grupos, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db };
 
   const server = http.createServer((req, res) => {
@@ -57,7 +59,7 @@ export function criarServidor(cfg = lerConfig()) {
   const pronto = (async () => {
     while (!parado) {
       try {
-        db = await openDb(cfg); contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou }, cfg);
+        db = await openDb(cfg); contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, servidor: carga }, cfg);
         console.log('Contas: ' + db.kind); return;
       } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
     }
@@ -67,6 +69,6 @@ export function criarServidor(cfg = lerConfig()) {
   for (const t of timers) t.unref();
   no.iniciar();
 
-  function fechar() { parado = true; no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
-  return { server, no, matchmaking, presenca, grupos, contadores, pronto, fechar, get db() { return db; } };
+  function fechar() { parado = true; carga.desligar(); no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
+  return { server, no, matchmaking, presenca, grupos, carga, contadores, pronto, fechar, get db() { return db; } };
 }

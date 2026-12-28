@@ -10,7 +10,7 @@ const SKINS_BOTS = SKINS.filter(s => s.rar === 'comum' || s.rar === 'rara').map(
 
 export class Matchmaking {
   constructor(no, { botsGeral = 23 } = {}) {
-    this.no = no;
+    this.no = no; this.skinsBots = SKINS_BOTS;
     no.criarSala('GERAL', { isDefault: true, skins: SKINS_BOTS, bots: botsGeral });
     no.criarSala(RAPIDA, { permanente: true, pub: true, modo: 'relampago', skins: SKINS_BOTS, bots: Math.min(BOTS_RAPIDA, botsGeral) });
   }

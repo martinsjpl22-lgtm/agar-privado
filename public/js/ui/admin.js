@@ -1,16 +1,18 @@
 // Painel de administrador (só aparece para contas de administrador; o servidor volta a confirmar).
-import { $, fmtDur, fmtDate, nomeDaSala } from '../util.js';
+import { $, fmtT, fmtDur, fmtDate, nomeDaSala } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { renderProfile, logout } from './conta.js';
 import { h, toast } from './dom.js';
-import { registarJanela } from './janelas.js';
+import { registarJanela, closeModal } from './janelas.js';
+import { joinRoom } from '../jogar.js';
 
 async function renderAdmin(tab) {
   tab = tab || A.admTab || 'coins'; A.admTab = tab;
   const body = $('mbody'); body.textContent = '';
   const sel = h('select', { class: 'admsel', 'aria-label': 'Jogador' }, h('option', { value: '' }, 'A carregar jogadores…'));
-  const tabs = h('div', { class: 'tabs' }, ...[['coins', 'Moedas'], ['stats', 'Estatísticas']].map(([k, t]) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => renderAdmin(k) }, t)));
+  const tabs = h('div', { class: 'tabs' }, ...[['coins', 'Moedas'], ['stats', 'Estatísticas'], ['server', 'Servidor']].map(([k, t]) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => renderAdmin(k) }, t)));
+  if (tab === 'server') return renderServidor(body, tabs);
   const pane = h('div', { class: 'adm' }), msg = h('p', { class: 'err', role: 'alert' });
   body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, h('div', { class: 'addrow' }, sel), pane, msg);
   const r = await api('/api/admin/users'); if (A.modal !== 'admin') return;
@@ -53,6 +55,39 @@ async function renderAdmin(tab) {
     pane.append(grid, h('p', { class: 'anote' }, 'Partidas, mortes, tempo, comidas e pontos contam a partir de 22/12/2026.'));
     if (!A.powers) api('/api/skins').then(x => { if (x.ok) { A.skins = x.d.skins; A.powers = x.d.powers; } load(); }); else load();
   }
+}
+
+// medidas do servidor e teste de carga (uma sala só de bots, que se desliga sozinha)
+let volta = 0;
+function renderServidor(body, tabs) {
+  const n = ++volta, grid = h('div', { class: 'astats compacta' }), salas = h('p', { class: 'anote' }), estado = h('p', { class: 'who' }), msg = h('p', { class: 'err', role: 'alert' });
+  const ver = h('button', { class: 'btn sm hidden', type: 'button', onclick: () => { closeModal(); joinRoom(false, 'CARGA'); } }, 'Ver a sala');
+  const num = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '500', value: '100', 'aria-label': 'Bots do teste de carga' });
+  const aberto = () => n === volta && grid.isConnected && A.modal === 'admin';
+  const mostrar = d => {
+    const ms = v => String(v).replace('.', ',') + ' ms';
+    const itens = [
+      ['Passo (metade)', ms(d.passoP50)], ['Passo (99%)', ms(d.passoP99) + ' de ' + d.orcamentoMs], ['Envio (99%)', ms(d.envioP99)],
+      ['Processador', d.cpu + '%'], ['Memória', d.memoriaMB + ' MB'], ['Ligações', d.ligacoes], ['Salas', d.totalSalas], ['Ligado há', fmtDur(d.ligadoHa)],
+      ['Anti-batota', d.antiBatota.ignoradas + ' ignoradas, ' + d.antiBatota.cortadas + ' cortes'],
+    ];
+    grid.textContent = ''; grid.append(...itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v)))));
+    salas.textContent = d.salas.map(s => nomeDaSala(s.codigo) + ': ' + s.jogadores + ' jog. e ' + s.bots + ' bots' + (s.ativa ? '' : ' (em pausa)')).join(' · ');
+    estado.textContent = d.carga.bots ? 'A testar com ' + d.carga.bots + ' bots; desliga-se em ' + fmtT(d.carga.restam) + '.' : 'Teste desligado.';
+    ver.classList.toggle('hidden', !d.carga.bots);
+  };
+  const pedir = async (path, method, data) => {
+    const r = await api(path, method, data); if (!aberto()) return;
+    if (r.ok) { if (method) msg.textContent = ''; return mostrar(r.d); } // a atualização periódica não apaga o erro de um pedido
+    if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.';
+  };
+  const carga = bots => pedir('/api/admin/carga', 'POST', { bots });
+  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, grid, salas,
+    h('h3', { class: 'shsec' }, 'Teste de carga'),
+    h('div', { class: 'adm' }, h('div', { class: 'addrow' }, num, h('button', { class: 'btn green', onclick: () => carga(Math.round(+num.value)) }, 'Ligar'), h('button', { class: 'btn red', onclick: () => carga(0) }, 'Desligar')), estado, ver),
+    msg, h('p', { class: 'anote' }, 'Corre neste mesmo servidor: enquanto durar, o jogo pode ficar mais lento para todos. Desliga-se sozinho ao fim de 5 minutos.'));
+  const ciclo = async () => { if (!aberto()) return; await pedir('/api/admin/servidor'); if (aberto()) setTimeout(ciclo, 2000); };
+  pedir('/api/admin/servidor').then(() => { if (aberto()) setTimeout(ciclo, 2000); });
 }
 
 export function iniciarAdmin() { registarJanela('admin', renderAdmin); }

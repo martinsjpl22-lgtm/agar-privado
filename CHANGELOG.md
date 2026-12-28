@@ -1,5 +1,13 @@
 # Registo de alterações
 
+Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
+
+## Etapa 9: carga e verificação
+- Painel de administrador: separador **Servidor** (tempo por passo, processador, memória, ligações, salas) e **teste de carga** com uma sala à parte de até 500 bots, que se desliga sozinha ao fim de 5 minutos.
+- `npm run carga`: mete jogadores a fingir pelo protocolo real e mede estados por segundo, tráfego e ping.
+- Relâmpago: já não se nasce colado a um ouriço (como se começa com 130, rebentava-se quase logo).
+- Testar: `npm test` (inclui `testes/carga.test.js`); com o servidor a correr, `npm run carga -- --clientes 10 --segundos 20`.
+
 ## Etapa 8: perfil e progressão
 - Janela **Perfil** (botão da taça): três **missões** por dia com prémio em moedas, **Top 10** das melhores vidas na Sala Geral e as tuas estatísticas. Só contam as vidas na Sala Geral; o prémio é pago uma única vez, confirmado no servidor.
 - Loja: separador **Inventário** (as tuas skins e poderes).
@@ -42,11 +50,14 @@
 - Sessões passam a ser JWT (HS256). O papel (`jogador`/`admin`) fica na base de dados e é confirmado no servidor; os administradores vêm de `ADMIN_EMAILS` (deixou de haver email no código).
 - Corrigido um erro da etapa 1: o servidor passava o relógio real ao motor em dividir, ejetar, poderes e reaparecer (as células nunca voltavam a unir-se). Passa a haver teste.
 - Testes em `testes/`, com `node --test`.
+- Testar: `npm test` e `npm start`, entrar na Sala Geral.
 
 ## Etapa 1: simulação
 - Passo fixo de 40 ms com relógio de jogo próprio; o envio tem ritmo à parte (`ENVIO_HZ`).
 - Gerador com semente: a mesma semente e as mesmas entradas dão a mesma partida.
+- Testar: `npm test`; nesse ponto os testes do motor estavam num só ficheiro na raiz.
 
 ## Etapa 0: projeto novo
 - Cópia do fish.io para um projeto à parte (o jogo original não muda).
 - Inclui as correções de endereço mal formado e de memória sem limite numa ligação.
+- Testar: `npm install`, `npm test`, `npm start`.

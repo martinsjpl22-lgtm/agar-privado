@@ -15,7 +15,7 @@ Servidor autoritativo em Node 22 (sem dependências além de `pg`) e cliente em 
    contas/ (HTTP + JWT) ◄─────────┘            ▼              ▼
      api · jwt · senhas · papeis        salas/matchmaking   jogo/no.js (nó de jogo)
      db (Postgres ou ficheiro)          salas/presenca        ├─ ciclo.js  passo fixo 25 Hz
-     catalogo · diaria · missoes        salas/grupos          └─ sala.js (+ modos, bots, servos, poderes, vista)
+     catalogo · diaria · missoes        salas/grupos · carga  └─ sala.js (+ modos, bots, servos, poderes, vista)
 ```
 
 ## Quem decide o quê
@@ -46,6 +46,11 @@ O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar pod
 
 ## Progressão e regiões
 No fim de cada vida na Sala Geral o servidor soma-a às estatísticas e às missões do dia (`contas/missoes.js`), através da fila da conta, para não pagar nem perder nada quando há pedidos ao mesmo tempo. As contas vivem num só servidor; uma região extra é só um nó de jogo para onde o WebSocket liga (`REGIOES`), com o mesmo segredo e a mesma base de dados.
+
+## Medidas e carga
+`salas/carga.js` cria a sala `CARGA` (só bots, simula mesmo vazia, só entra um administrador) e junta as medidas do nó: tempo de cada passo e envio, processador, memória, ligações. `ferramentas/carga.js` faz o outro lado: ligações reais que jogam pelo protocolo.
+
+Medido numa máquina de 2 processadores (não no Render): 500 bots gastam 2,7 ms por passo a meio e 5,7 ms no percentil 99, de 40 ms disponíveis, com cerca de 9% de um processador; 150 jogadores a fingir recebem 25 estados/s e 3,3 KB/s cada.
 
 ## Contas e segredos
 Senhas com scrypt; sessões JWT HS256 (`contas/jwt.js`); papel `jogador`/`admin` na base de dados, confirmado em cada pedido. `DATABASE_URL`, `SESSION_SECRET` e `ADMIN_EMAILS` vêm só das variáveis de ambiente.

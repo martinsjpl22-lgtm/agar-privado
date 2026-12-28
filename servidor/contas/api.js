@@ -162,6 +162,15 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         return send(200, { user: pub(u) });
       }
 
+      // medidas do servidor e testes de carga
+      if (url === '/api/admin/servidor' || url === '/api/admin/carga') {
+        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
+        if (route === 'GET /api/admin/servidor') return send(200, hooks.servidor.estado());
+        if (route !== 'POST /api/admin/carga') return fail(404, 'Não encontrado.');
+        if (!hooks.servidor.ligar(body.bots, body.nivel)) return fail(400, 'Número de bots inválido (0 a 500).');
+        console.log('admin', me.id, 'carga', Number(body.bots));
+        return send(200, hooks.servidor.estado());
+      }
       if (route === 'GET /api/admin/users') {
         if (!eAdmin(me)) return fail(403, 'Só para administradores.');
         return send(200, { users: (await db.listUsers()).map(u => u.username).sort((a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base' })) });

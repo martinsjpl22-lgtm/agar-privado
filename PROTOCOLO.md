@@ -115,5 +115,16 @@ Fora deste protocolo: `/api/...` com JSON e `Authorization: Bearer <JWT>` (regis
 | `GET /api/perfil` | sim | `perfil`: estatísticas, número de skins e de amigos, data de criação, missões. |
 | `POST /api/missoes/receber { id }` | sim | `user`, `premio`. 409 se não está feita, já foi recebida ou não é de hoje. |
 
+Só para administradores (o papel é confirmado em cada pedido; os outros levam 403):
+
+| Pedido | Resposta |
+|---|---|
+| `GET /api/admin/users` | `users[]`: nomes de todas as contas. |
+| `POST /api/admin/lookup { username }` | `player { username, coins }`. |
+| `POST /api/admin/stats { username }` | `player`, `stats`. |
+| `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
+| `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `antiBatota`, `carga`. |
+| `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
+
 ## Ver as mensagens
 Abre o jogo com `?debug=1`: cada mensagem sai descodificada na consola (`↑` enviada, `↓` recebida) e aparece uma caixa com o ritmo dos estados e das imagens.

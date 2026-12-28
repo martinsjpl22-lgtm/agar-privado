@@ -80,7 +80,7 @@ export class Sessao {
           if (!r) return this.erro('Servidor cheio de salas. Tenta mais tarde.');
         } else {
           r = matchmaking.procurar(d.sala);
-          if (!r) return this.erro('Essa sala não existe.');
+          if (!r || (r.soAdmin && !this.admin)) return this.erro('Essa sala não existe.');
         }
         if (matchmaking.cheia(r)) return this.erro('Sala cheia.');
         this.entrar(r, d.nome); break;

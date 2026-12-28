@@ -7,6 +7,10 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
     npm start            # http://localhost:3000  (sem DATABASE_URL guarda as contas em data.json)
     npm test
 
+## Teste de carga
+- No jogo, com uma conta de administrador: painel (coroa) → **Servidor** → número de bots → **Ligar**.
+- Com jogadores a fingir: `MAX_LIGACOES_IP=500 npm start` e, noutro terminal, `npm run carga -- --clientes 100 --segundos 30` (`--sala GERAL`, `--por-sala 30`, `--url wss://...`). Usa só contra um servidor teu.
+
 ## Variáveis de ambiente
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
 - `SESSION_SECRET`: texto aleatório longo que assina os JWT. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
