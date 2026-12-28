@@ -88,6 +88,7 @@ message DoServidor {
     Pong pong = 18;
     Grupo grupo = 19;
     FimPartida fim_partida = 20;
+    Missoes missoes = 21;
   }
 }
 
@@ -125,6 +126,7 @@ message EstadoServos { bool ligado = 1; string modo = 2; uint32 n = 3; }
 message ListaSalas { repeated SalaPublica salas = 1; }
 message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; string modo = 5; }
 message AmigosMudaram {}
+message Missoes { uint32 prontas = 1; }  // as missões avançaram: quantas há para receber
 message Pong { uint32 n = 1; }
 // codigo vazio: já não estás num grupo
 message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; }

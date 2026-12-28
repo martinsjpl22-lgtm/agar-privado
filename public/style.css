@@ -135,7 +135,7 @@ body:has(#menu.deadmode:not(.hidden)) #hud{display:none}
 #menu.deadmode h1,#menu.deadmode .nickrow,#menu.deadmode small{display:none}
 #menu.deadmode .center{flex-flow:row wrap;justify-content:center;gap:16px 12px;animation:pop .2s ease-out}
 #menu.deadmode #msg{width:100%;font-size:21px;font-weight:800;color:var(--ink)}
-#menu.deadmode .bigrow{width:auto;flex:1.6}#menu.deadmode #leave{width:auto;flex:1;font-size:18px}
+#menu.deadmode .bigrow{width:auto;flex:1.6}#menu.deadmode #leave{width:auto;flex:1;font-size:18px}#menu.deadmode #rever{flex:.8;font-size:18px}#rever:disabled{opacity:.5}
 
 /* ---------- janelas ---------- */
 #modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:max(10px,var(--st)) max(14px,var(--sr)) max(10px,var(--sb)) max(14px,var(--sl))}
@@ -212,6 +212,20 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .tabrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabrow .tab{font-size:14px;padding:0 4px;white-space:nowrap}
 .gtop{display:flex;align-items:center;gap:10px;margin-bottom:8px}#gcodigo{font-size:30px;letter-spacing:4px;margin-right:auto;user-select:text;-webkit-user-select:text}
 #gcode{text-transform:uppercase;text-align:center;letter-spacing:4px}.glist{max-height:210px;overflow:auto}
+
+/* perfil: missões e classificação */
+.mlist,.toplist{list-style:none;margin:0;padding:0}
+.mis{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}.mis + .mis{margin-top:8px}.mis.pronta{box-shadow:inset 0 0 0 2px #12b392}
+.mtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.3}.mtxt small{font-size:12px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
+.mbar{height:8px;border-radius:4px;background:var(--fill);overflow:hidden}.mbar i{display:block;height:100%;border-radius:4px;background:var(--pri)}.mis.pronta .mbar i{background:#12b392}
+.mpremio{display:flex;align-items:center;gap:6px;font-weight:800;font-size:16px}.mpremio .ic{width:19px;height:19px;box-shadow:inset 0 0 0 2px #f0a31c}.mok{font-weight:700;font-size:14px;color:#0b8a6f}
+.toplist li{display:flex;align-items:center;gap:10px;padding:4px 10px;border-radius:12px;font-weight:700}.toplist li i{font-style:normal;width:22px;text-align:right;color:var(--ink2)}.toplist canvas{width:30px;height:30px;border-radius:50%;flex:none}
+.toplist span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.toplist b{font-variant-numeric:tabular-nums}.toplist li.me{background:var(--fill);color:#0787b5}
+
+/* replay: só o mundo e a barra */
+body.replaying #menu,body.replaying #hud{display:none}
+#rbar{position:fixed;top:var(--et);left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;border-radius:16px;background:var(--panel);box-shadow:var(--sh1);font-size:15px}
+.rtrilho{width:min(180px,30vw);height:8px;border-radius:4px;background:var(--fill);overflow:hidden}.rtrilho i{display:block;height:100%;width:0;background:var(--pri)}
 
 /* telemóvel na horizontal */
 @media (max-height:460px){

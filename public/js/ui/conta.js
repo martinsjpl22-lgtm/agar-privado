@@ -2,7 +2,7 @@
 import { $, store, fmtN, isTouch } from '../util.js';
 import { S, A, convite, opcoes } from '../estado.js';
 import { api } from '../api.js';
-import { enviar } from '../rede.js';
+import { enviar, regiao } from '../rede.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { updateFriendsHud } from '../hud.js';
@@ -12,8 +12,9 @@ import { renderPowerBar } from './poderes.js';
 import { renderMinions } from './servos.js';
 import { refreshFriends, renderBadge } from './amigos.js';
 import { nick } from '../jogar.js';
+import { crachaMissoes } from './perfil.js';
 
-export function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); }
+export function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
 // ---------- recompensa diária ----------
 let dailyT = 0, dailyShown = false;
 function syncDaily() {
@@ -78,7 +79,13 @@ function renderSettings() {
   const inRoomHost = S.inRoom && !S.def && S.host === S.me;
   const lvlSel = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (inRoomHost ? S.level : (store.get('agar_lvl') || 'normal')) }, t)));
   lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) enviar('configurarSala', { nivel: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
-  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
+  // região: só se escolhe quando o servidor anuncia mais do que uma
+  const regSel = h('select', { class: 'sel', disabled: true, 'aria-label': 'Região' }, h('option', null, 'Europa'));
+  carregarRegioes().then(l => {
+    regSel.textContent = ''; regSel.append(...l.map(r => h('option', { value: r.url, selected: r.url === regiao() }, r.nome))); regSel.disabled = l.length < 2;
+  });
+  regSel.onchange = () => { store.set('agar_regiao', regSel.value); location.reload(); };
+  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Região', regSel), h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
   body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
     h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
     isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
@@ -101,7 +108,14 @@ function renderAuth(mode = 'login') {
     form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
 }
 
+let regioes = null;
+async function carregarRegioes() {
+  if (!regioes) { const r = await api('/api/regioes'); if (r.ok) regioes = r.d.regioes; }
+  return regioes || [{ nome: 'Europa', url: '' }];
+}
 export function iniciarConta() {
+  // uma região guardada que deixou de existir impediria de ligar
+  if (regiao()) carregarRegioes().then(l => { if (regioes && !l.some(r => r.url === regiao())) { store.set('agar_regiao', ''); location.reload(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
   $('bDaily').onclick = () => openModal(A.user ? 'daily' : 'auth');
   registarJanela('daily', renderDaily); registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);

@@ -13,6 +13,7 @@ import { ligarWebSocket, LIMITES } from './transporte/websocket.js';
 import { servirFicheiro } from './estatico.js';
 import { ipDoCliente } from './transporte/ip.js';
 import { protocolo } from './protocolo.js';
+import { publico as missoesDe } from './contas/missoes.js';
 
 export function criarServidor(cfg = lerConfig()) {
   let db = null, contas = null;
@@ -31,6 +32,7 @@ export function criarServidor(cfg = lerConfig()) {
   function contaMudou(id, f) {
     for (const s of presenca.sessoes(id)) {
       if ('coins' in f) s.responder({ moedas: { moedas: f.coins, ganhas: f.won || 0 } });
+      if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }

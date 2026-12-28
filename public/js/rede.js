@@ -1,11 +1,15 @@
 // Ligação ao servidor: protocolo binário (proto/jogo.proto), novas tentativas e registo para depuração.
 // O resto do cliente só usa enviar(), quandoLigado() e os avisos configurados em ligarRede().
 import { criarProtocolo, VERSAO } from '/partilhado/protocolo.js';
-import { params } from './util.js';
+import { params, store } from './util.js';
 import { A } from './estado.js';
 
 export const DEPURAR = params.has('debug');
 let ws = null, tentativas = 0, emEspera = null, protocolo = null, aCarregar = null, avisos = {};
+
+// nó de jogo escolhido em Opções → Região (vazio = este servidor). As contas ficam sempre neste endereço.
+export const regiao = () => { const u = store.get('agar_regiao'); return /^wss?:\/\//.test(u) ? u : ''; };
+const endereco = () => (regiao() || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/ws';
 
 export function ligarRede(a) { avisos = a; return abrir(); }
 export const ligado = () => !!ws && ws.readyState === 1;
@@ -23,7 +27,7 @@ export async function abrir() {
   if (ws && ws.readyState <= 1) return;
   try { await carregarProtocolo(); } catch (e) { return void tentarDeNovo(); }
   if (ws && ws.readyState <= 1) return; // outra chamada abriu entretanto
-  const s = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  const s = ws = new WebSocket(endereco());
   s.binaryType = 'arraybuffer';
   s.onopen = () => {
     tentativas = 0; enviar('ola', { versao: VERSAO, token: A.token });

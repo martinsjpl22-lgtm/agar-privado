@@ -11,8 +11,8 @@ import { setUser, logout } from './conta.js';
 const RAR = [['lendaria', 'Lendárias'], ['epica', 'Épicas'], ['rara', 'Raras'], ['comum', 'Comuns']];
 export async function renderShop() {
   const body = $('mbody'), top = body.querySelector('.sgrid') ? body.scrollTop : 0; body.textContent = '';
-  const tab = A.shopTab === 'poderes' ? 'poderes' : 'skins', go = t => () => { A.shopTab = t; body.scrollTop = 0; renderShop(); };
-  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: go('skins') }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: go('poderes') }, 'Poderes')),
+  const tab = ['poderes', 'inventario'].includes(A.shopTab) ? A.shopTab : 'skins', go = t => () => { A.shopTab = t; body.scrollTop = 0; renderShop(); };
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Loja'), h('div', { class: 'tabs' }, h('button', { class: 'tab' + (tab === 'skins' ? ' on' : ''), onclick: go('skins') }, 'Skins'), h('button', { class: 'tab' + (tab === 'poderes' ? ' on' : ''), onclick: go('poderes') }, 'Poderes'), h('button', { class: 'tab' + (tab === 'inventario' ? ' on' : ''), onclick: go('inventario') }, 'Inventário')),
     h('div', { class: 'pill' }, icon('coin'), h('b', null, fmtN(A.user ? A.user.coins : 0)))));
   if (!A.skins) { const r = await api('/api/skins'); if (A.modal !== 'shop') return; if (!r.ok) { body.append(h('p', { class: 'err' }, 'Não foi possível carregar a loja.')); return; } A.skins = r.d.skins; A.powers = r.d.powers; }
   const u = A.user, msg = h('p', { class: 'err', role: 'alert' });
@@ -36,6 +36,14 @@ export async function renderShop() {
     return h('div', { class: 'scard pcard' + (have ? ' eq' : '') }, h('div', { class: 'pemoji' }, p.emoji), h('div', { class: 'sname' }, p.name + (have ? ' \u00d7' + u.inv[p.id] : '')), h('div', { class: 'pdesc' }, p.desc.replace(/\s*Cada compra = 1 uso\.?/, '') + ' Recarga: ' + p.cd + ' s.'), btn);
   };
   body.append(msg);
+  if (tab === 'inventario') { // só o que é teu
+    if (!u) return void body.append(h('p', null, 'Cria uma conta para teres um inventário.'), h('button', { class: 'btn green', onclick: () => openModal('auth', 'register') }, 'Criar conta'));
+    const minhas = RAR.flatMap(([k]) => A.skins.filter(s => (s.rar || 'comum') === k && u.owned.includes(s.id)));
+    const meus = (A.powers || []).filter(p => (u.inv || {})[p.id] > 0);
+    body.append(h('h3', { class: 'shsec' }, 'As tuas skins (' + minhas.length + ')'), h('div', { class: 'sgrid' }, none, minhas.map(card)),
+      h('h3', { class: 'shsec' }, 'Os teus poderes'), meus.length ? h('div', { class: 'sgrid pgrid' }, meus.map(pcard)) : h('p', { class: 'phint' }, 'Ainda não tens poderes. Compram-se no separador Poderes.'));
+    body.scrollTop = top; return;
+  }
   if (tab === 'skins') for (const [k, t] of RAR) {
     const l = A.skins.filter(s => (s.rar || 'comum') === k); if (!l.length) continue;
     body.append(h('h3', { class: 'rar ' + k }, t, h('small', null, u ? l.filter(s => u.owned.includes(s.id)).length + ' de ' + l.length : String(l.length))), h('div', { class: 'sgrid ' + k }, k === 'comum' ? none : '', l.map(card)));

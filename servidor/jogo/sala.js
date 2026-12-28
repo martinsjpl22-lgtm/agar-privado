@@ -145,7 +145,7 @@ export class Room {
   // Fim de uma vida (morte, sair da sala, recomeçar): avisa quem estiver à escuta (estatísticas da conta).
   endLife(p, now, died) {
     if (p.bot || !p.onEnd || !p.born) return;
-    const st = { died, secs: Math.round((now - p.born) / 1000), eaten: p.eaten || 0, peak: Math.floor(p.peak || 0), coins: this.isDefault ? coinsFor(p.peak, p.eaten) : 0 }; p.born = 0;
+    const st = { died, secs: Math.round((now - p.born) / 1000), eaten: p.eaten || 0, peak: Math.floor(p.peak || 0), coins: this.isDefault ? coinsFor(p.peak, p.eaten) : 0, geral: this.isDefault }; p.born = 0;
     try { p.onEnd(st); } catch (e) { console.error('onEnd', e.message); }
   }
   split(p, now = this.agora) {

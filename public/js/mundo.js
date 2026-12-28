@@ -6,23 +6,50 @@ import { emit } from './bus.js';
 import { SFX } from './som.js';
 import { tierLv } from './desenho/criaturas.js';
 import { Interpolador } from './interpolacao.js';
+import { Gravacao } from './gravacao.js';
 
 export const cells = new Map(), viruses = new Map(), ejects = new Map(), pellets = new Map(), shoal = new Map();
 export const mundo = { interp: new Interpolador(), shell: null, nets: [], lb: [], fx: [] };
-let geracao = 0, splitAt = -1e9;
+const gravacao = new Gravacao();
+let geracao = 0, splitAt = -1e9, envio = 25, revendo = null; // revendo: replay a passar
 const mySt = { n: 0, lv: 0 }; // as tuas células, para os sons de dividir, rebentar e subir de fase
 
 export const marcarDivisao = () => { splitAt = performance.now(); };
 
-export function limparMundo(envioHz) {
+function esvaziar() {
   for (const m of [cells, viruses, ejects, pellets, shoal]) m.clear();
-  mundo.shell = null; mundo.nets = []; mundo.lb = []; mundo.fx.length = 0; mySt.n = 0;
-  mundo.interp.reiniciar(envioHz);
+  mundo.shell = null; mundo.nets = []; mundo.fx.length = 0; mySt.n = 0;
+}
+export function limparMundo(envioHz) {
+  if (envioHz) envio = envioHz;
+  esvaziar(); mundo.lb = []; revendo = null; gravacao.limpar();
+  mundo.interp.reiniciar(envio);
+}
+
+// ---------- replay ----------
+export const copiarGravacao = () => gravacao.copiar();
+export const progressoReplay = () => (revendo ? limitar((performance.now() - revendo.t0) / revendo.duracao, 0, 1) : 0);
+export const aRever = () => !!revendo;
+// passa uma cópia gravada com o mesmo ritmo; enquanto dura, o presente só é gravado
+export function comecarReplay(copia) {
+  const l = copia.estados; if (l.length < 2) return false;
+  esvaziar(); for (const [id, p] of copia.planton) pellets.set(id, p);
+  const interp = new Interpolador(envio), t0 = performance.now();
+  for (const s of l) interp.receber(s, t0 + (s.tempo - l[0].tempo));
+  revendo = { interp, t0, duracao: l[l.length - 1].tempo - l[0].tempo + interp.atraso };
+  return true;
+}
+export function acabarReplay() {
+  if (!revendo) return;
+  revendo = null; esvaziar(); for (const [id, p] of gravacao.agora) pellets.set(id, p);
+  mundo.interp.reiniciar(envio); // o resto vem no próximo estado
 }
 
 const porId = l => new Map(l.map(o => [o.id, o]));
 export function receberInstantaneo(s) {
   s.idx = { celulas: porId(s.celulas), virus: porId(s.virus), bolhas: porId(s.bolhas), cardume: porId(s.cardume) };
+  gravacao.gravar(s);
+  if (revendo) return;
   mundo.interp.receber(s, performance.now());
   for (const velho of mundo.interp.excesso()) aplicar(velho, true);
 }
@@ -49,8 +76,9 @@ function atualizar(mapa, lista, novo, preencher) {
 }
 const limparAusentes = mapa => { for (const [id, e] of mapa) if (e.g !== geracao) mapa.delete(id); };
 
-// passa o instantâneo a ser o estado atual (silencioso: atrasados, sem sons nem efeitos)
-function aplicar(s, silencioso) {
+// passa o instantâneo a ser o estado atual (silencioso: atrasados, sem sons nem efeitos;
+// gravado: num replay há efeitos mas não há sons, e nada muda fora do mundo)
+function aplicar(s, silencioso, gravado) {
   geracao++;
   atualizar(cells, s.celulas, o => ({ x: o.x, y: o.y, r: rad(o.massa10 / 10), ang: Math.random() * TAU, lx: o.x, ly: o.y, ph: Math.random() * 6 }),
     (e, o) => { e.o = o.jogador; e.m = o.massa10 / 10; e.ar = rad(e.m); e.f = o.estados; });
@@ -62,20 +90,24 @@ function aplicar(s, silencioso) {
     cells.delete(id);
     if (silencioso) continue;
     const t = eater(e.ax, e.ay, e.ar * 0.4, e.ar);
-    if (t && t.o === S.me && e.o !== S.me) SFX.play('eat', e.r / 700); else if (t && e.o === S.me && t.o !== S.me) SFX.play('hurt');
+    if (!gravado && t && t.o === S.me && e.o !== S.me) SFX.play('eat', e.r / 700); else if (!gravado && t && e.o === S.me && t.o !== S.me) SFX.play('hurt');
     if (t && mundo.fx.length < 80) mundo.fx.push({ e, t, x: e.x, y: e.y, a: 0, d: 0.2 }); // encolhe para dentro de quem comeu
   }
   limparAusentes(viruses); limparAusentes(ejects); limparAusentes(shoal);
   mundo.shell = s.concha || null; mundo.nets = s.redes;
-  if (s.restante !== undefined) S.restante = s.restante;
+  if (s.restante !== undefined && !gravado) S.restante = s.restante;
   for (const p of s.plantonNovo) pellets.set(p.id, p);
-  if (!silencioso) mySounds();
+  if (!silencioso && !gravado) mySounds();
   for (const id of s.plantonFora) {
     const p = pellets.get(id); if (!p) continue; pellets.delete(id);
     if (silencioso || mundo.fx.length >= 60) continue;
-    const t = eater(p.x, p.y, 30, 0); if (t && t.o === S.me) SFX.play('pellet'); if (t) mundo.fx.push({ cor: p.cor, t, x: p.x, y: p.y, a: 0, d: 0.12 });
+    const t = eater(p.x, p.y, 30, 0); if (!gravado && t && t.o === S.me) SFX.play('pellet'); if (t) mundo.fx.push({ cor: p.cor, t, x: p.x, y: p.y, a: 0, d: 0.12 });
   }
-  if (s.classificacao) { mundo.lb = s.classificacao.lugares; S.rk = s.classificacao.posicao; emit('classificacao', s.classificacao); }
+  if (gravado) return;
+  if (s.classificacao) {
+    mundo.lb = s.classificacao.lugares; S.rk = s.classificacao.posicao; emit('classificacao', s.classificacao);
+    if (S.alive && S.rk > 0 && (!S.melhorRk || S.rk < S.melhorRk)) S.melhorRk = S.rk; // melhor lugar desta vida
+  }
   emit('instantaneo', s);
 }
 
@@ -94,8 +126,9 @@ const raioCelula = o => rad(o.massa10 / 10), raioVirus = o => rad(o.massa);
 export function atualizarMundo(agora) {
   const fixo = ajustes.interpolacaoMs; // atraso escolhido por um mod (ms)
   mundo.interp.fixo = Number.isFinite(fixo) ? limitar(fixo, 0, 500) : null;
-  const q = mundo.interp.quadro(agora);
-  for (const s of q.novos) aplicar(s, false);
+  const interp = revendo ? revendo.interp : mundo.interp;
+  const q = interp.quadro(agora);
+  for (const s of q.novos) aplicar(s, false, !!revendo);
   if (!q.atual) return;
   const seg = q.seguinte && q.seguinte.idx, ant = !q.seguinte && q.extra > 0 && q.anterior ? q.anterior.idx : null;
   for (const [id, e] of cells) mover(e, seg && seg.celulas.get(id), ant && ant.celulas.get(id), q, raioCelula);

@@ -108,7 +108,9 @@ export function desenhar(now, dt) {
   if (shell && S.inRoom && !menuOpen()) { // seta a apontar para a concha quando está fora do ecrã
     const rx = (shell.x - cam.x) * cam.s + vw / 2, ry = (shell.y - cam.y) * cam.s + vh / 2, pad = 46;
     if (rx < pad || rx > vw - pad || ry < pad || ry > vh - pad) {
-      const a = Math.atan2(ry - vh / 2, rx - vw / 2), px = Math.min(vw - pad, Math.max(pad, rx)), py = Math.min(vh - pad, Math.max(pad, ry));
+      const a = Math.atan2(ry - vh / 2, rx - vw / 2), px = Math.min(vw - pad, Math.max(pad, rx));
+      // nos cantos de baixo estão os botões e o mini-mapa: a seta fica por cima deles
+      const py = Math.min(vh - (px > vw - 270 || px < 150 ? 170 : pad), Math.max(pad, ry));
       ctx.save(); ctx.translate(px, py); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff9ec7'; ctx.stroke();
       drawShell(ctx, 0, 4, 0.36, T); ctx.rotate(a); ctx.fillStyle = '#e0558f'; ctx.beginPath(); ctx.moveTo(42, 0); ctx.lineTo(30, -9); ctx.lineTo(30, 9); ctx.fill(); ctx.restore();
     }

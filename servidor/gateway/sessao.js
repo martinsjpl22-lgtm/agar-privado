@@ -1,5 +1,7 @@
 // Gateway: uma sessão por ligação. Descodifica o protocolo, confirma o que o cliente pede e encaminha
 // para as contas, as salas ou o jogo. O cliente só envia entradas e pedidos; quem decide é o servidor.
+import * as missoes from '../contas/missoes.js';
+import { dayOf } from '../contas/diaria.js';
 import { clean, ZOOM_MIN } from '../jogo/constantes.js';
 import { parseOwned, packOwned } from '../contas/catalogo.js';
 import { eAdmin } from '../contas/papeis.js';
@@ -133,9 +135,17 @@ export class Sessao {
       s.sairDaSala(); s.entrar(sala, m.nome);
     }
   }
+  // fim de uma vida numa conta: estatísticas e moedas; na Sala Geral conta também para as missões do dia
+  async gravarVida(db, id, st) {
+    const coins = await db.addGame(id, st);
+    if (st.coins && coins != null) this.ctx.contaMudou(id, { coins, won: st.coins });
+    if (!st.geral) return;
+    const u = await emFila(id, () => db.missoes(id, e => ({ estado: missoes.juntar(e, dayOf(), st) })));
+    if (u) this.ctx.contaMudou(id, { missions: u.missions });
+  }
   entrar(sala, nome) {
     this.sala = sala; this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '');
-    this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) db.addGame(u.id, st).then(coins => { if (st.coins && coins != null) this.ctx.contaMudou(u.id, { coins, won: st.coins }); }).catch(e => console.error('stats', e.message)); };
+    this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
     this.avisarPresenca();
   }
 }

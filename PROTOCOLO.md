@@ -78,6 +78,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `poder` | `poder`, `recargaMs`, `semAlvo` | Poder usado (ou sem alvo ao alcance). |
 | `inventario` | `itens[] { poder, quantidade }` | Depois de gastar um poder. |
 | `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
+| `missoes` | `prontas` | Uma vida na Sala Geral mexeu nas missões: quantas têm o prémio por receber. |
 | `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`. |
 | `listaSalas` | `salas[] { codigo, jogadores, bots, maximo, modo }` | |
 | `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, lider, ausente }` | A cada mudança no grupo. `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
@@ -105,6 +106,14 @@ As posições são inteiros sem sinal (unidades do mundo, 0 a 10 600).
 
 ## HTTP (contas)
 Fora deste protocolo: `/api/...` com JSON e `Authorization: Bearer <JWT>` (registo, login, perfil, loja, amigos, recompensa diária, administração). Ver `servidor/contas/api.js`.
+
+| Pedido | Sessão | Resposta |
+|---|---|---|
+| `GET /api/regioes` | não | `regioes[] { nome, url }`; `url` vazio = este servidor. |
+| `GET /api/classificacao` | não | `lugares[] { nome, melhor, skin }`: 10 melhores vidas na Sala Geral (guardado 15 s). |
+| `GET /api/me` | sim | `user`, com `missoes { lista[] { id, texto, meta, feito, premio, tempo, recebida }, prontas, espera }`. |
+| `GET /api/perfil` | sim | `perfil`: estatísticas, número de skins e de amigos, data de criação, missões. |
+| `POST /api/missoes/receber { id }` | sim | `user`, `premio`. 409 se não está feita, já foi recebida ou não é de hoje. |
 
 ## Ver as mensagens
 Abre o jogo com `?debug=1`: cada mensagem sai descodificada na consola (`↑` enviada, `↓` recebida) e aparece uma caixa com o ritmo dos estados e das imagens.

@@ -12,6 +12,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 - `SESSION_SECRET`: texto aleatório longo que assina os JWT. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
 - `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador. Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
 - `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
+- `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.
 - `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
 
 ## Render
@@ -21,6 +22,7 @@ Build Command: `npm install` · Start Command: `node servidor/main.js` · Health
 - Menu inicial: **Jogar** (Sala Geral) e **Salas** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
 - **Relâmpago**: rondas de 3 minutos com resultados no fim (botão no menu, ou ao criar sala). Não dá moedas.
 - **Grupo** (botão dos três pontos): código de convite ou `/?grupo=CODIGO`; o líder começa a partida para todos.
+- **Perfil** (botão da taça): missões diárias, Top 10 da Sala Geral e estatísticas. No fim de uma vida, **Rever** passa os últimos 15 s.
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
 - Salas próprias: o anfitrião pode ligar **macros** (D, F, E) e **zoom livre** (roda ou dois dedos). Na Sala Geral não existem.
 - Mods: ver [`MODS.md`](MODS.md) (`?mod=exemplo`).

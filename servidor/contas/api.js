@@ -5,6 +5,7 @@ import { assinar, verificar } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
 import { papelDe, eAdmin } from './papeis.js';
 import { emFila } from './fila.js';
+import * as missoes from './missoes.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
@@ -23,12 +24,19 @@ function readBody(req) {
     req.on('error', rej);
   });
 }
+// "Europa|;América|wss://outro.exemplo.com": nome e endereço do nó de jogo (vazio = este servidor)
+export function lerRegioes(texto) {
+  const l = String(texto || '').split(';').map(t => { const [nome, url = ''] = t.split('|').map(x => x.trim()); return { nome, url: url.replace(/\/+$/, '') }; })
+    .filter(r => r.nome && (r.url === '' || /^wss?:\/\/[^\s]+$/.test(r.url)));
+  return l.length ? l : [{ nome: 'Europa', url: '' }];
+}
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), ...(eAdmin(u) ? { admin: true } : {}) });
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
 
-export function createApi(db, hooks, { segredo, admins = new Set() }) {
-  let dummy = null;
+export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '' }) {
+  let dummy = null, topo = null, topoAte = 0;
+  const listaRegioes = lerRegioes(regioes);
   const sign = id => assinar({ sub: id }, segredo, VALIDADE_SESSAO);
   // id da conta de um token válido (0 se não for)
   const verificarToken = h => { const d = verificar(String(h || '').replace(/^Bearer /, ''), segredo); return d && d.sub > 0 ? d.sub : 0; };
@@ -61,6 +69,12 @@ export function createApi(db, hooks, { segredo, admins = new Set() }) {
     try {
       const route = req.method + ' ' + url;
       if (route === 'GET /api/skins') return send(200, { skins: SKINS, powers: POWERS });
+      if (route === 'GET /api/regioes') return send(200, { regioes: listaRegioes });
+      if (route === 'GET /api/classificacao') { // pública; só nomes e pontos, guardada 15 s
+        if (limited('top:' + ip, 40, 60000)) return fail(429, 'Calma! Demasiados pedidos.');
+        if (!topo || Date.now() > topoAte) { topo = await db.top(10); topoAte = Date.now() + 15000; }
+        return send(200, { lugares: topo });
+      }
       let body = {};
       if (req.method === 'POST') { try { body = await readBody(req); } catch (e) { return fail(400, 'Pedido inválido.'); } }
 
@@ -92,6 +106,25 @@ export function createApi(db, hooks, { segredo, admins = new Set() }) {
       if (route === 'POST /api/daily') {
         const r = await db.claimDaily(me.id, daily.dayOf()); if (!r) return fail(409, 'Já recebeste a recompensa de hoje.');
         hooks.userChanged(me.id, { coins: r.user.coins }); return send(200, { user: pub(r.user), amount: r.amount });
+      }
+
+      if (route === 'GET /api/perfil') {
+        const fr = await db.listFriendships(me.id);
+        return send(200, { perfil: { nome: me.username, skin: me.skin, criado: me.created || 0, ...(await db.getStats(me.id)),
+          skins: owned(me).length, totalSkins: SKINS.length, amigos: fr.filter(r => r.status === 'accepted').length, missoes: missoes.publico(me.missions) } });
+      }
+      if (route === 'POST /api/missoes/receber') {
+        return await emFila(me.id, async () => {
+          let erro = null, premio = 0;
+          const u = await db.missoes(me.id, estado => {
+            const r = missoes.receber(estado, daily.dayOf(), String(body.id || ''));
+            erro = r.erro || null; premio = r.premio || 0;
+            return r.erro ? null : { estado: r.estado, moedas: r.premio };
+          });
+          if (!u) return fail(409, erro || 'Não foi possível. Tenta outra vez.');
+          hooks.userChanged(me.id, { coins: u.coins, missions: u.missions });
+          return send(200, { user: pub(u), premio });
+        });
       }
 
       if (route === 'POST /api/username') {

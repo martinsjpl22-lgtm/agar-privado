@@ -21,4 +21,15 @@ export async function contratoDb(name, db, ok) {
     assert.deepStrictEqual(got, [10, 15, 20, 25, 30, 40, 75, 10, 10]); assert(!(await db.claimDaily(b.id, T + 9)));
     const two = await Promise.all([db.claimDaily(b.id, T + 10), db.claimDaily(b.id, T + 10)]); assert.strictEqual(two.filter(Boolean).length, 1);
     assert.strictEqual((await db.findById(b.id)).coins, c0 + 235 + 15); ok('recompensa diária: sequência, recomeço, falha de um dia e nunca paga duas vezes'); }
+  { const c0 = (await db.findById(a.id)).coins;
+    assert.strictEqual(await db.missoes(a.id, () => null), null);
+    let u = await db.missoes(a.id, e => { assert(!e); return { estado: { dia: 1, recebidas: [] } }; }); assert.deepStrictEqual(u.missions, { dia: 1, recebidas: [] });
+    const pagar = () => db.missoes(a.id, e => (e.recebidas.includes('m') ? null : { estado: { ...e, recebidas: ['m'] }, moedas: 10 }));
+    const dois = await Promise.all([pagar(), pagar()]); assert.strictEqual(dois.filter(Boolean).length, 1);
+    assert.strictEqual((await db.findById(a.id)).coins, c0 + 10); ok('missões: guardadas na conta, e o mesmo prémio nunca é pago duas vezes'); }
+  await db.addGame(a.id, { died: true, secs: 10, eaten: 1, peak: 900, coins: 0 });
+  await db.addGame(a.id, { died: true, secs: 10, eaten: 1, peak: 300, coins: 0, geral: true });
+  await db.addGame(b.id, { died: false, secs: 10, eaten: 0, peak: 500, coins: 0, geral: true });
+  assert.deepStrictEqual((await db.top(10)).map(x => [x.nome, x.melhor]), [['Rui', 500], ['Ana', 300]]);
+  assert.strictEqual((await db.getStats(a.id)).best, 900); ok('classificação: só o melhor feito na Sala Geral');
 }

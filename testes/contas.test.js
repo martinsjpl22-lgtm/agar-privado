@@ -9,6 +9,8 @@ import { assinar } from '../servidor/contas/jwt.js';
 import { coinsFor } from '../servidor/jogo/constantes.js';
 import { criarServidor } from '../servidor/app.js';
 import { contratoDb } from './contrato-db.js';
+import * as missoes from '../servidor/contas/missoes.js';
+import { lerRegioes } from '../servidor/contas/api.js';
 import { abrir, de } from './cliente-ws.js';
 
 const tmp = path.join(os.tmpdir(), 'fish-test-' + process.pid + '.json');
@@ -20,6 +22,11 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
   if (!pgmem) console.log('  (pg-mem não instalado: teste do Postgres ignorado)');
   else { const { Pool } = (pgmem.default || pgmem).newDb().adapters.createPg(); await contratoDb('PostgreSQL simulado', new PgDb(new Pool()), ok); }
 
+  { const dia = 20000, m = missoes.missoesDoDia(dia); assert.deepStrictEqual(m.map(x => x.grupo), ['peixes', 'pontos', 'tempo']); assert.deepStrictEqual(missoes.missoesDoDia(dia), m);
+    let e = missoes.juntar(null, dia, { eaten: 2, peak: 700, secs: 90 }); e = missoes.juntar(e, dia, { eaten: 3, peak: 400, secs: 30 });
+    assert.deepStrictEqual([e.comidos, e.melhor, e.soma, e.segundos, e.vida, e.vidas], [5, 700, 1100, 120, 90, 1]);
+    assert.strictEqual(missoes.juntar(e, dia + 1, { eaten: 1, peak: 10, secs: 5 }).comidos, 1); ok('missões: três por dia, o progresso soma e recomeça no dia seguinte');
+    assert.deepStrictEqual(lerRegioes('Europa|;América|wss://us.exemplo.com/;má|http://x'), [{ nome: 'Europa', url: '' }, { nome: 'América', url: 'wss://us.exemplo.com' }]); ok('regiões: só endereços ws(s) entram'); }
   console.log('API + WebSocket:');
   const app = criarServidor({ porta: 0, tickHz: 25, envioHz: 25, botsGeral: 23, segredo: 'teste-secreto', admins: new Set(['chefe@ex.pt']), databaseUrl: '', dataFile: tmp });
   const { server } = app, rooms = app.no.salas; await app.pronto;
@@ -140,5 +147,18 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');
   await wait(500); const raw = fs.readFileSync(tmp, 'utf8'); assert(!raw.includes('senha-forte-1') && raw.includes('s1$')); ok('senhas guardadas só em hash (scrypt)');
   r = await call('/api/register', 'POST', 'x'); assert(r.s === 400 || r.s === 200 || r.s === 429); const big = await fetch(base + '/api/login', { method: 'POST', body: 'x'.repeat(10000) }); assert.strictEqual(big.status, 400); ok('corpo gigante recusado');
+  { // missões, perfil, classificação e regiões
+    r = await call('/api/perfil', 'GET', null, tr); assert(r.s === 200 && r.d.perfil.best_geral === 812 && r.d.perfil.eaten === 6 && r.d.perfil.games === 5, JSON.stringify(r.d));
+    assert(r.d.perfil.missoes.lista.length === 3 && r.d.perfil.missoes.lista[0].feito === 3, JSON.stringify(r.d.perfil.missoes)); ok('perfil: estatísticas de todas as salas; as missões só contam a Sala Geral');
+    r = await call('/api/classificacao'); assert(r.s === 200 && r.d.lugares.some(x => x.nome === 'Rui' && x.melhor === 812) && !JSON.stringify(r.d).includes('@'), JSON.stringify(r.d)); ok('classificação pública, sem emails');
+    assert.deepStrictEqual((await call('/api/regioes')).d.regioes, [{ nome: 'Europa', url: '' }]); ok('uma região por defeito');
+    const g = rooms.get('GERAL'), w = await wsOpen(); w.enviar({ autenticar: { token: tr } }); await wait(200); w.enviar({ entrar: { sala: 'GERAL', nome: 'Missoes' } }); await wait(250);
+    const p = [...g.players.values()].find(q => q.name === 'Missoes'); p.born = g.agora - 700000; p.peak = 4000; p.eaten = 20; w.enviar({ sair: {} }); await wait(300);
+    const aviso = de(w, 'missoes').pop(); assert(aviso && aviso.prontas >= 2, 'aviso: ' + JSON.stringify(aviso)); ok('uma vida na Sala Geral avança as missões e o jogador é avisado');
+    r = await call('/api/me', 'GET', null, tr); const m = r.d.user.missoes.lista.find(x => !x.recebida && x.feito >= x.meta), antes = r.d.user.coins;
+    const dois = await Promise.all([call('/api/missoes/receber', 'POST', { id: m.id }, tr), call('/api/missoes/receber', 'POST', { id: m.id }, tr)]);
+    assert.deepStrictEqual(dois.map(x => x.s).sort(), [200, 409]); assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, antes + m.premio); ok('missão recebida uma só vez, mesmo com dois pedidos ao mesmo tempo');
+    assert.strictEqual((await call('/api/missoes/receber', 'POST', { id: 'nao-existe' }, tr)).s, 409); assert.strictEqual((await call('/api/missoes/receber', 'POST', { id: m.id })).s, 401); ok('missões: só com sessão e só as de hoje');
+    w.close(); }
   console.log('\nTodos os testes de contas passaram (' + n + ').'); app.fechar(); process.exit(0);
 })().catch(e => { console.error('FALHOU', e); process.exit(1); });

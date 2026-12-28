@@ -1,5 +1,13 @@
 # Registo de alterações
 
+## Etapa 8: perfil e progressão
+- Janela **Perfil** (botão da taça): três **missões** por dia com prémio em moedas, **Top 10** das melhores vidas na Sala Geral e as tuas estatísticas. Só contam as vidas na Sala Geral; o prémio é pago uma única vez, confirmado no servidor.
+- Loja: separador **Inventário** (as tuas skins e poderes).
+- Fim de vida: mostra também o melhor lugar e tem **Rever**, que volta a passar os últimos 15 s (fica só na memória do aparelho).
+- Opções: **Região** (só há Europa; para juntar outra, `REGIOES="Nome|wss://endereço;..."` num servidor com o mesmo `SESSION_SECRET` e a mesma base de dados).
+- Base de dados: colunas novas `missions` e `best_geral`, criadas sozinhas no arranque.
+- Testar: `npm test` (inclui `testes/gravacao.test.js`); jogar uma vida na Sala Geral com conta, abrir o Perfil e tocar em Rever.
+
 ## Etapa 7: modos e grupos
 - Modo **Relâmpago**: rondas de 3 minutos (começas com 130 de massa, há o triplo do plâncton); no fim há resultados, 10 s de pausa e nova ronda. Sala pública permanente "Rápida" (botão no menu) e opção ao criar sala. A Sala Geral continua a ser o Clássico e é a única que dá moedas.
 - **Grupos**: código de 6 letras e números, líder, lista em direto e convite `/?grupo=CODIGO`. Quem perde a ligação guarda o lugar 60 s. O líder leva todos para a mesma sala, mesmo a meio de um jogo.

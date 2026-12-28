@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url';
 import * as daily from './diaria.js';
 // Saldo das contas novas. OLD_COINS é o saldo das contas criadas antes de existirem moedas (não mudar: protege quem já tem conta).
 export const START_COINS = 300, OLD_COINS = 9999, MAX_COINS = 999999999;
-// Estatísticas por conta (contam a partir de 22/12/2026).
-const STATS = ['games', 'deaths', 'play_secs', 'eaten', 'best', 'total_pts', 'last_seen'];
+// Estatísticas por conta. best_geral é o melhor só na Sala Geral (é o que conta para a classificação).
+const STATS = ['games', 'deaths', 'play_secs', 'eaten', 'best', 'total_pts', 'last_seen', 'best_geral'];
 const statsOf = r => Object.fromEntries(STATS.map(k => [k, Number(r[k]) || 0]));
 export class DbError extends Error { constructor(code) { super(code); this.code = code; } }
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+const lerJson = t => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
 const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
 
 export class FileDb {
@@ -56,7 +57,19 @@ export class FileDb {
     const u = this.d.users.find(x => x.id === id); if (!u) return;
     const s = u.stats || (u.stats = statsOf({}));
     s.games++; s.deaths += st.died ? 1 : 0; s.play_secs += st.secs; s.eaten += st.eaten; s.best = Math.max(s.best, st.peak); s.total_pts += st.peak; s.last_seen = Date.now();
+    if (st.geral) s.best_geral = Math.max(s.best_geral || 0, st.peak);
     u.coins = Math.min(MAX_COINS, (u.coins ?? OLD_COINS) + (st.coins || 0)); this.save(); return u.coins;
+  }
+  // missões: f recebe o estado guardado e devolve { estado, moedas? } para gravar, ou null para não mudar nada
+  async missoes(id, f) {
+    const u = this.d.users.find(x => x.id === id); if (!u) return null;
+    const r = f(clone(u.missions) || null); if (!r) return null;
+    u.missions = r.estado; if (r.moedas) u.coins = Math.min(MAX_COINS, (u.coins ?? OLD_COINS) + r.moedas);
+    this.save(); return clone(u);
+  }
+  async top(n) {
+    return this.d.users.filter(u => u.stats && u.stats.best_geral > 0).sort((a, b) => b.stats.best_geral - a.stats.best_geral || a.id - b.id).slice(0, n)
+      .map(u => ({ nome: u.username, melhor: u.stats.best_geral, skin: u.skin }));
   }
   async touch(id) { const u = this.d.users.find(x => x.id === id); if (u) { (u.stats || (u.stats = statsOf({}))).last_seen = Date.now(); this.save(); } }
   async listUsers() { return this.d.users.map(u => ({ id: u.id, username: u.username })); }
@@ -88,9 +101,10 @@ export class PgDb {
     await this.pool.query('ALTER TABLE users ' + STATS.map(k => `ADD COLUMN IF NOT EXISTS ${k} BIGINT NOT NULL DEFAULT 0`).join(', '));
     await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_day INT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0');
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'jogador'");
+    await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS missions TEXT NOT NULL DEFAULT ''");
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0 } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions) } : null; }
   async createUser({ email, username, pass }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS]);
@@ -134,9 +148,23 @@ export class PgDb {
     return this.one('UPDATE users SET coins=coins-$1, owned=$2 WHERE id=$3 AND coins>=$1 RETURNING *', [price, owned.join(','), id]);
   }
   async addGame(id, st) {
-    const r = await this.pool.query('UPDATE users SET games=games+1, deaths=deaths+$2, play_secs=play_secs+$3, eaten=eaten+$4, best=GREATEST(best,$5), total_pts=total_pts+$5, last_seen=$6, coins=LEAST($8::int, coins+$7::int) WHERE id=$1 RETURNING coins',
-      [id, st.died ? 1 : 0, st.secs, st.eaten, st.peak, Date.now(), st.coins || 0, MAX_COINS]);
+    const r = await this.pool.query('UPDATE users SET games=games+1, deaths=deaths+$2, play_secs=play_secs+$3, eaten=eaten+$4, best=GREATEST(best,$5), total_pts=total_pts+$5, last_seen=$6, coins=LEAST($8::int, coins+$7::int), best_geral=GREATEST(best_geral,$9) WHERE id=$1 RETURNING coins',
+      [id, st.died ? 1 : 0, st.secs, st.eaten, st.peak, Date.now(), st.coins || 0, MAX_COINS, st.geral ? st.peak : 0]);
     return r.rows[0] ? r.rows[0].coins : null;
+  }
+  async missoes(id, f) {
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      const antes = (await this.pool.query('SELECT missions FROM users WHERE id=$1', [id])).rows[0]; if (!antes) return null;
+      const r = f(lerJson(antes.missions)); if (!r) return null;
+      // 'missions=$5' garante que o mesmo prémio não é pago duas vezes por dois pedidos ao mesmo tempo
+      const u = await this.one('UPDATE users SET missions=$1, coins=LEAST($3::int, coins+$2::int) WHERE id=$4 AND missions=$5 RETURNING *', [JSON.stringify(r.estado), r.moedas || 0, MAX_COINS, id, antes.missions]);
+      if (u) return u;
+    }
+    return null;
+  }
+  async top(n) {
+    const r = await this.pool.query('SELECT username, skin, best_geral FROM users WHERE best_geral > 0 ORDER BY best_geral DESC, id LIMIT $1', [n]);
+    return r.rows.map(x => ({ nome: x.username, melhor: Number(x.best_geral), skin: x.skin }));
   }
   async touch(id) { await this.pool.query('UPDATE users SET last_seen=$2 WHERE id=$1', [id, Date.now()]); }
   async listUsers() { return (await this.pool.query('SELECT id, username FROM users')).rows; }
