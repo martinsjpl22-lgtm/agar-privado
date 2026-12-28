@@ -13,7 +13,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 
 ## Variáveis de ambiente
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
-- `SESSION_SECRET`: texto aleatório longo que assina os JWT. Sem ele, todos têm de entrar de novo sempre que o servidor reinicia.
+- `SESSION_SECRET` (opcional): texto aleatório longo que assina os JWT. Sem ele, o servidor cria um no primeiro arranque e guarda-o na base de dados.
 - `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador. Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
 - `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
 - `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.

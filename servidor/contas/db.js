@@ -18,6 +18,12 @@ export class FileDb {
     try { this.d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}
   }
   async init() {}
+  // segredo do servidor: se ainda não existe, é criado com criar() e fica guardado
+  async segredo(nome, criar) {
+    const s = this.d.segredos || (this.d.segredos = {});
+    if (!s[nome]) { s[nome] = criar(); this.flush(); }
+    return s[nome];
+  }
   save() {
     if (this.timer) return;
     this.timer = setTimeout(() => { this.timer = null; this.flush(); }, 200); this.timer.unref();
@@ -103,6 +109,12 @@ export class PgDb {
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'jogador'");
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS missions TEXT NOT NULL DEFAULT ''");
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
+    await this.pool.query('CREATE TABLE IF NOT EXISTS segredos(nome TEXT PRIMARY KEY, valor TEXT NOT NULL)');
+  }
+  // o primeiro a gravar ganha; todos os servidores ficam com o mesmo valor
+  async segredo(nome, criar) {
+    await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
+    return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
   row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions) } : null; }
   async createUser({ email, username, pass }) {

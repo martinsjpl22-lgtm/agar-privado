@@ -10,7 +10,7 @@
 - Separador Servidor no painel de administrador e teste de carga (`npm run carga`).
 
 ## O que falta
-- Publicar: serviço novo no Render e base de dados nova no Neon (`DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAILS`). O código já está no GitHub privado.
+- Administrador: registar a conta no jogo novo e só depois definir `ADMIN_EMAILS` no Render.
 - Testar num iPhone real: sons, rotação, sensação da interpolação, macros, zoom com dois dedos, replay, Relâmpago e grupos.
 - Regiões: a escolha está pronta, mas só há uma (Europa).
 - Transporte UDP/WebRTC: só está preparada a separação; não há implementação.

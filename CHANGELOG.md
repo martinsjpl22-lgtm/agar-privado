@@ -2,6 +2,11 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Publicação
+- Online em https://fish-io-2.onrender.com (Render) com base de dados própria no Neon.
+- Sem `SESSION_SECRET`, o servidor cria o segredo uma vez e guarda-o na base de dados: reiniciar já não termina as sessões.
+- Testar: `npm test` (inclui `testes/sessao.test.js`).
+
 ## Etapa 9: carga e verificação
 - Painel de administrador: separador **Servidor** (tempo por passo, processador, memória, ligações, salas) e **teste de carga** com uma sala à parte de até 500 bots, que se desliga sozinha ao fim de 5 minutos.
 - `npm run carga`: mete jogadores a fingir pelo protocolo real e mede estados por segundo, tráfego e ping.

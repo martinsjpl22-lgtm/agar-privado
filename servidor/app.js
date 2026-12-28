@@ -1,6 +1,7 @@
 // Monta o servidor: contas (HTTP + JWT), matchmaking/salas e nó de jogo, ligados por um WebSocket.
 // Correm no mesmo processo, mas só falam uns com os outros pelas funções que aparecem aqui.
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { lerConfig } from './config.js';
 import { openDb } from './contas/db.js';
 import { createApi } from './contas/api.js';
@@ -59,7 +60,9 @@ export function criarServidor(cfg = lerConfig()) {
   const pronto = (async () => {
     while (!parado) {
       try {
-        db = await openDb(cfg); contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, servidor: carga }, cfg);
+        const aberta = await openDb(cfg);
+        const segredo = cfg.segredo || await aberta.segredo('sessao', () => crypto.randomBytes(32).toString('hex'));
+        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, servidor: carga }, { ...cfg, segredo });
         console.log('Contas: ' + db.kind); return;
       } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
     }
