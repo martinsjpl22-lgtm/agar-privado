@@ -10,7 +10,7 @@
 - Separador Servidor no painel de administrador e teste de carga (`npm run carga`).
 
 ## O que falta
-- Publicar: repositório privado no GitHub, serviço novo no Render e base de dados nova no Neon (`DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAILS`).
+- Publicar: serviço novo no Render e base de dados nova no Neon (`DATABASE_URL`, `SESSION_SECRET`, `ADMIN_EMAILS`). O código já está no GitHub privado.
 - Testar num iPhone real: sons, rotação, sensação da interpolação, macros, zoom com dois dedos, replay, Relâmpago e grupos.
 - Regiões: a escolha está pronta, mas só há uma (Europa).
 - Transporte UDP/WebRTC: só está preparada a separação; não há implementação.
