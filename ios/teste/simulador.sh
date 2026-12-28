@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 APP=build/sim/FishIO.app
 mkdir -p "$APP" build/ecras
 
-xcrun --sdk iphonesimulator clang -target arm64-apple-ios15.0-simulator -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios15.0-simulator" -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
   -fobjc-arc -Wall -framework Foundation -framework UIKit -framework WebKit main.m FishViewController.m -o "$APP/FishIO"
 cp Info.plist "$APP/"
 codesign --force --sign - "$APP"
