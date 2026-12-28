@@ -1,0 +1,22 @@
+build/sim/FishIO.app: replacing existing signature
+1) servidor de teste que só acorda ao fim de 40 s
+io.fish.privado: 3859
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 4A54E236-B1F5-4525-8D8C-202142B48273 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/agar-privado/agar-privado/ios/build/ecras/1-a-acordar.png
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 4A54E236-B1F5-4525-8D8C-202142B48273 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/agar-privado/agar-privado/ios/build/ecras/2-acordado.png
+2) entrar com Google (Google de mentira): a app abre o Safari do sistema e recebe o código de volta
+ios/teste/simulador.sh: line 31:  2747 Terminated: 15          python3 teste/servidor_falso.py 8765 40 > build/ecras/servidor.log 2>&1
+io.fish.privado: 8159
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 4A54E236-B1F5-4525-8D8C-202142B48273 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/agar-privado/agar-privado/ios/build/ecras/4-google.png
+ios/teste/simulador.sh: line 35:  6855 Terminated: 15          python3 teste/servidor_falso.py 8766 0 > build/ecras/google.log 2>&1
+OK: o código voltou ao jogo
+3) o jogo verdadeiro
+io.fish.privado: 10061
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: 4A54E236-B1F5-4525-8D8C-202142B48273 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/agar-privado/agar-privado/ios/build/ecras/3-jogo.png
