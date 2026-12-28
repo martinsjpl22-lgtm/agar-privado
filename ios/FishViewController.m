@@ -6,11 +6,17 @@
 @property (nonatomic, strong) UIActivityIndicatorView *roda;
 @property (nonatomic, strong) UILabel *aviso;
 @property (nonatomic, strong) UIButton *repetir;
+@property (nonatomic, strong) NSDate *limite;   // quando deixar de esperar pelo servidor
+@property (nonatomic) NSInteger ronda;          // ignora respostas de uma tentativa anterior
 @end
 
 @implementation FishViewController
 
-- (NSURL *)enderecoDoJogo { return [NSURL URLWithString:@"https://fish-io-2.onrender.com/"]; }
+// para testes, o endereço pode vir do arranque: -endereco http://127.0.0.1:8765/
+- (NSURL *)enderecoDoJogo {
+    NSString *outro = [NSUserDefaults.standardUserDefaults stringForKey:@"endereco"];
+    return [NSURL URLWithString:outro.length ? outro : @"https://fish-io-2.onrender.com/"];
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -35,6 +41,8 @@
     self.roda.color = UIColor.darkGrayColor;
     self.aviso = [UILabel new];
     self.aviso.textColor = UIColor.darkGrayColor;
+    self.aviso.numberOfLines = 0;
+    self.aviso.textAlignment = NSTextAlignmentCenter;
     self.repetir = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.repetir setTitle:@"Tentar de novo" forState:UIControlStateNormal];
     self.repetir.titleLabel.font = [UIFont boldSystemFontOfSize:19];
@@ -62,14 +70,44 @@
     self.repetir.hidden = YES;
     self.aviso.text = @"A ligar ao servidor…";
     [self.roda startAnimating];
-    // o servidor gratuito pode demorar a acordar
-    [self.web loadRequest:[NSURLRequest requestWithURL:[self enderecoDoJogo] cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:90]];
+    self.limite = [NSDate dateWithTimeIntervalSinceNow:150];
+    self.ronda += 1;
+    [self perguntarSeEstaAcordado:self.ronda];
 }
 
-- (void)mostrarErro {
+// O servidor gratuito adormece e demora cerca de um minuto a acordar:
+// só se abre o jogo quando /health responder "ok".
+- (void)perguntarSeEstaAcordado:(NSInteger)ronda {
+    if (ronda != self.ronda) return;
+    NSURL *saude = [NSURL URLWithString:@"/health" relativeToURL:[self enderecoDoJogo]].absoluteURL;
+    NSURLRequest *pedido = [NSURLRequest requestWithURL:saude cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:60];
+    [[NSURLSession.sharedSession dataTaskWithRequest:pedido completionHandler:^(NSData *dados, NSURLResponse *resposta, NSError *erro) {
+        NSInteger codigo = [resposta isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)resposta).statusCode : 0;
+        BOOL acordado = codigo == 200 && [[[NSString alloc] initWithData:dados ?: [NSData data] encoding:NSUTF8StringEncoding] isEqualToString:@"ok"];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ronda != self.ronda) return;
+            if (acordado) {
+                [self.web loadRequest:[NSURLRequest requestWithURL:[self enderecoDoJogo] cachePolicy:NSURLRequestUseProtocolCachePolicy timeoutInterval:60]];
+            } else {
+                [self voltarATentar:erro ? erro.localizedDescription : [NSString stringWithFormat:@"HTTP %ld", (long)codigo]];
+            }
+        });
+    }] resume];
+}
+
+- (void)voltarATentar:(NSString *)motivo {
+    if (self.limite.timeIntervalSinceNow <= 0) { [self mostrarErro:motivo]; return; }
+    self.espera.hidden = NO;
+    [self.roda startAnimating];
+    self.aviso.text = @"A acordar o servidor…\nPode demorar um minuto.";
+    NSInteger ronda = self.ronda;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self perguntarSeEstaAcordado:ronda]; });
+}
+
+- (void)mostrarErro:(NSString *)motivo {
     self.espera.hidden = NO;
     self.repetir.hidden = NO;
-    self.aviso.text = @"Sem ligação ao servidor.";
+    self.aviso.text = [NSString stringWithFormat:@"Sem ligação ao servidor.\n%@", motivo];
     [self.roda stopAnimating];
 }
 
@@ -81,7 +119,9 @@
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
-    if (error.code != NSURLErrorCancelled) [self mostrarErro];
+    // 102: fomos nós que parámos o carregamento (resposta 5xx, tratada abaixo)
+    BOOL foiDeProposito = error.code == NSURLErrorCancelled || ([error.domain isEqualToString:@"WebKitErrorDomain"] && error.code == 102);
+    if (!foiDeProposito) [self mostrarErro:error.localizedDescription];
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView { [self carregarJogo]; }
@@ -90,7 +130,7 @@
     NSHTTPURLResponse *http = (NSHTTPURLResponse *)resposta.response;
     if (resposta.forMainFrame && [http isKindOfClass:NSHTTPURLResponse.class] && http.statusCode >= 500) {
         decidir(WKNavigationResponsePolicyCancel);
-        [self mostrarErro];
+        [self voltarATentar:[NSString stringWithFormat:@"HTTP %ld", (long)http.statusCode]];
         return;
     }
     decidir(WKNavigationResponsePolicyAllow);

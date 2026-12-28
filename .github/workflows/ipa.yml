@@ -10,19 +10,25 @@ permissions:
 jobs:
   ipa:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Construir
         run: |
           set -o pipefail
           { xcodebuild -version; bash ios/construir.sh; } 2>&1 | tee construir.log
+      - name: Testar no simulador
+        run: |
+          set -o pipefail
+          bash ios/teste/simulador.sh 2>&1 | tee teste.log
       - name: Guardar no ramo ipa
         if: always()
         run: |
           git checkout -q --orphan ipa
           git rm -rq --cached .
           git add -f construir.log
+          if [ -f teste.log ]; then git add -f teste.log; fi
+          if [ -d ios/build/ecras ]; then cp -r ios/build/ecras . && git add -f ecras; fi
           if [ -f ios/build/fish-io.ipa ]; then cp ios/build/fish-io.ipa . && git add -f fish-io.ipa; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "IPA de ${GITHUB_SHA}"
           git push -qf origin ipa
