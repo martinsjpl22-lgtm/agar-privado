@@ -1,7 +1,11 @@
-'use strict';
-// Testes: node test.js
-const assert = require('assert');
-const { Room, CFG } = require('./engine');
+// Testes do motor (o tick do servidor) e do ciclo de passo fixo.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { Room } from '../servidor/jogo/sala.js';
+import { CFG } from '../servidor/jogo/constantes.js';
+import { criarCiclo } from '../servidor/jogo/ciclo.js';
+import { NoDeJogo } from '../servidor/jogo/no.js';
+import { Matchmaking } from '../servidor/salas/matchmaking.js';
 const rad = m => 10 * Math.sqrt(m);
 let ok = 0; const t = (n, f) => { f(); ok++; console.log('  ✔', n); };
 const mk = (bots = 0) => { const r = new Room('T', { bots }); r.fill(); r.pCount = 0; r.grid.clear(); r.viruses = []; r.vTarget = 0; return r; };
@@ -11,7 +15,9 @@ const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
 
 console.log('Motor:');
 t('sala vazia há mais de 30 min desaparece (e uma recente não)', () => {
-  const src = require('fs').readFileSync(__dirname + '/server.js', 'utf8'); assert(/ROOM_IDLE_MS = 30 \* 60 \* 1000/.test(src) && /emptySince > ROOM_IDLE_MS/.test(src));
+  const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 0 }); const a = mm.criar({ bots: 0 }), b = mm.criar({ bots: 0 });
+  a.emptySince = Date.now() - 31 * 60 * 1000; b.emptySince = Date.now() - 60 * 1000; mm.limpar();
+  assert(!mm.procurar(a.code) && mm.procurar(b.code) && mm.procurar('GERAL'));
 });
 t('rede: lançada na direção do rato prende o adversário 5 s (não anda nem divide) e depois solta', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1500, 1000, 80);
@@ -198,7 +204,6 @@ console.log(`  bots vivos ${alive.length}/115, maior massa ${masses[0] | 0}, med
 assert(sum / N < 20, 'tick demasiado lento'); assert(masses[0] > 60, 'bots devem crescer'); ok++;
 
 console.log('Passo fixo e semente:');
-const { criarCiclo } = require('./ciclo');
 const contar = envioMs => { let p = 0, e = 0; const c = criarCiclo({ passoMs: 40, envioMs, aoPasso: () => p++, aoEnviar: () => e++ }); c(0); for (let t2 = 7; t2 <= 10000; t2 += 7) c(t2); c(10000); return [p, e]; };
 t('passo fixo: 10 s = 250 passos, seja qual for o intervalo do temporizador', () => assert.deepStrictEqual(contar(40), [250, 250]));
 t('envio desligado da simulação: 12,5 Hz e 20 Hz', () => { assert.deepStrictEqual(contar(80), [250, 125]); assert.deepStrictEqual(contar(50), [250, 200]); });
@@ -209,39 +214,7 @@ const partida = seed => { const r = new Room('D', { bots: 30, seed }); const h =
   return JSON.stringify([...r.players.values()].map(p => p.cells.map(c => [c.x, c.y, c.m]))) + r.pCount + ':' + r.viruses.map(v => v.x | 0); };
 t('mesma semente e mesmas entradas → mesma partida; outra semente → partida diferente', () => { const a = partida(123); assert.strictEqual(partida(123), a); assert.notStrictEqual(partida(124), a); });
 t('o motor não usa o relógio do servidor', () => {
-  const src = require('fs').readFileSync(__dirname + '/engine.js', 'utf8'); assert.strictEqual(src.match(/Date\.now\(\)/g).length, 2, 'só emptySince (limpeza de salas)');
+  const n = ['sala.js', 'bots.js', 'servos.js', 'poderes.js', 'vista.js'].reduce((s, f) => s + (fs.readFileSync(new URL('../servidor/jogo/' + f, import.meta.url), 'utf8').match(/Date\.now\(\)/g) || []).length, 0);
+  assert.strictEqual(n, 2, 'só emptySince (limpeza de salas)');
 });
-
-console.log('Rede (WebSocket real):');
-const { server, rooms } = require('./server');
-(async () => {
-  await new Promise(res => server.listen(0, res)); const port = server.address().port;
-  const open = () => new Promise((res, rej) => { const ws = new WebSocket('ws://127.0.0.1:' + port + '/ws'); ws.msgs = []; ws.onmessage = e => ws.msgs.push(JSON.parse(e.data)); ws.onopen = () => res(ws); ws.onerror = rej; });
-  const wait = ms => new Promise(r => setTimeout(r, ms)); const get = (ws, t) => ws.msgs.filter(m => m.t === t);
-  const a = await open(); a.send(JSON.stringify({ t: 'join', create: true, bots: 5, name: 'Ana' })); await wait(300);
-  const init = get(a, 'init')[0]; assert(init && /^\d{4}$/.test(init.code) && init.host === init.id); console.log('  ✔ criar sala privada, código', init.code, 'host');
-  const b = await open(); b.send(JSON.stringify({ t: 'join', room: init.code.toLowerCase(), name: 'Rui' })); await wait(400);
-  const ib = get(b, 'init')[0]; assert(ib && ib.code === init.code && ib.host === init.id); assert(get(a, 'pl').some(m => m.p[1] === 'Rui')); console.log('  ✔ amigo entra pelo código; Ana é avisada');
-  const snaps = get(b, 's'); assert(snaps.length > 5 && snaps[0].pa.length > 0 && snaps.at(-1).c.some(c => c[1] === ib.id)); console.log('  ✔ snapshots a chegar (', snaps.length, 'em 0.4s ), pellets enviados por delta');
-  a.send(JSON.stringify({ t: 'cfg', bots: 12 })); b.send(JSON.stringify({ t: 'cfg', bots: 0 })); await wait(150);
-  assert.strictEqual(rooms.get(init.code).botTarget, 12); console.log('  ✔ só o host muda o nº de bots');
-  const c = await open(); c.send(JSON.stringify({ t: 'join', room: 'NAOEXISTE', name: 'x' })); await wait(150); assert(get(c, 'err').length); console.log('  ✔ sala inexistente devolve erro');
-  const g = await open(); g.send(JSON.stringify({ t: 'join', room: 'GERAL', name: 'Geral' })); await wait(200); assert(get(g, 'init')[0].def); console.log('  ✔ Sala Geral pública');
-  b.send(JSON.stringify({ t: 'm', x: 6000, y: 6000 })); b.send(JSON.stringify({ t: 'sp' })); b.send(JSON.stringify({ t: 'w' })); await wait(500);
-  const last = get(b, 's').at(-1); assert(last.c.filter(x => x[1] === ib.id).length >= 1); console.log('  ✔ rato/split/eject processados no servidor');
-  a.send(JSON.stringify({ t: 'restart' })); await wait(200); assert(get(b, 'restart').length); console.log('  ✔ host reinicia a partida');
-  a.close(); await wait(200); const rr = rooms.get(init.code); assert.strictEqual(rr.hostId, ib.id); console.log('  ✔ host sai → Rui passa a host');
-  const http = await fetch('http://127.0.0.1:' + port + '/'); assert(http.ok && (await http.text()).includes('fish.io')); const js = await fetch('http://127.0.0.1:' + port + '/game.js'); assert(js.ok);
-  assert.strictEqual((await fetch('http://127.0.0.1:' + port + '/../server.js')).status === 200 && false, false); console.log('  ✔ ficheiros estáticos servidos');
-  const net = require('net');
-  const raw = path => new Promise(res => { const s = net.connect(port, '127.0.0.1', () => s.write('GET ' + path + ' HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')); let d = ''; s.on('data', x => (d += x)); s.on('close', () => res(d.split('\r\n')[0])); });
-  assert(/ 400 /.test(await raw('/%'))); assert(/ 400 /.test(await raw('/%00'))); assert((await fetch('http://127.0.0.1:' + port + '/health')).ok); console.log('  ✔ endereços mal formados não derrubam o servidor');
-  const rawWs = () => new Promise(res => { const s = net.connect(port, '127.0.0.1', () => s.write('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')); s.on('error', () => {}); s.once('data', () => res(s)); });
-  const rawFrame = (op, len, fin) => { const h = Buffer.from([(fin ? 0x80 : 0) | op, 0x80 | 126, len >> 8, len & 255, 0, 0, 0, 0]); return Buffer.concat([h, Buffer.alloc(len, 97)]); }; // máscara a zeros
-  const fa = await rawWs(); let shut = false; fa.on('close', () => (shut = true)); fa.resume(); fa.write(rawFrame(1, 16000, false)); fa.write(rawFrame(0, 16000, false)); await wait(300); assert(shut, 'fragmentos sem fim deviam fechar a ligação');
-  const fb = await rawWs(); shut = false; fb.on('close', () => (shut = true)); fb.resume(); for (let i = 0; i < 40; i++) fb.write(rawFrame(i ? 0 : 1, 1 + 200, false)); await wait(300); assert(shut, 'fragmentos a mais'); console.log('  ✔ mensagem em fragmentos tem limite');
-  const fc = await rawWs(); shut = false; fc.on('close', () => (shut = true)); fc.pause(); const ping = rawFrame(9, 16000, true);
-  for (let i = 0; i < 4000 && !shut && fc.writable; i++) if (!fc.write(ping)) await new Promise(r => { const done = () => { fc.off('drain', done); fc.off('close', done); clearTimeout(to); r(); }; const to = setTimeout(done, 1000); fc.on('drain', done); fc.on('close', done); });
-  await wait(300); assert(shut || !fc.writable, 'quem não lê as respostas é desligado'); fc.destroy(); console.log('  ✔ quem não lê as respostas é desligado');
-  console.log('\nTodos os testes passaram (' + (ok + 11) + ').'); process.exit(0);
-})().catch(e => { console.error('FALHOU', e); process.exit(1); });
+console.log('\nTodos os testes do motor passaram (' + ok + ').'); process.exit(0);

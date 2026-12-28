@@ -1,17 +1,17 @@
-'use strict';
 // Camada de dados. Com DATABASE_URL usa PostgreSQL (ex.: Neon); sem ela usa um ficheiro JSON local.
-const fs = require('fs'), path = require('path');
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as daily from './diaria.js';
 // Saldo das contas novas. OLD_COINS é o saldo das contas criadas antes de existirem moedas (não mudar: protege quem já tem conta).
-const START_COINS = 300, OLD_COINS = 9999, MAX_COINS = 999999999;
+export const START_COINS = 300, OLD_COINS = 9999, MAX_COINS = 999999999;
 // Estatísticas por conta (contam a partir de 22/12/2026).
 const STATS = ['games', 'deaths', 'play_secs', 'eaten', 'best', 'total_pts', 'last_seen'];
 const statsOf = r => Object.fromEntries(STATS.map(k => [k, Number(r[k]) || 0]));
-const daily = require('./daily');
-class DbError extends Error { constructor(code) { super(code); this.code = code; } }
+export class DbError extends Error { constructor(code) { super(code); this.code = code; } }
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 const clone = o => (o ? JSON.parse(JSON.stringify(o)) : null);
 
-class FileDb {
+export class FileDb {
   constructor(file) {
     this.file = file; this.timer = null; this.d = { users: [], fr: [], next: 1 };
     try { this.d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}
@@ -27,7 +27,7 @@ class FileDb {
   async createUser({ email, username, pass }) {
     if (this.d.users.some(u => u.email === email)) throw new DbError('email_taken');
     const lc = username.toLowerCase(); if (this.d.users.some(u => u.lc === lc)) throw new DbError('name_taken');
-    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], coins: START_COINS, created: Date.now() };
+    const u = { id: this.d.next++, email, username, lc, pass, skin: '', owned: [], coins: START_COINS, role: 'jogador', created: Date.now() };
     this.d.users.push(u); this.save(); return clone(u);
   }
   async findByEmail(e) { return clone(this.d.users.find(u => u.email === e)); }
@@ -37,7 +37,7 @@ class FileDb {
   async updateUser(id, f) {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
     if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
-    if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice();
+    if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice(); if ('role' in f) u.role = f.role;
     this.save(); return clone(u);
   }
   // Recompensa diária: devolve { user, amount } ou null se hoje já foi recebida.
@@ -75,7 +75,7 @@ class FileDb {
   async deleteFriendship(x, y) { const [a, b] = pair(x, y); this.d.fr = this.d.fr.filter(r => !(r.a === a && r.b === b)); this.save(); }
 }
 
-class PgDb {
+export class PgDb {
   constructor(pool) { this.pool = pool; }
   async init() {
     await this.pool.query(`CREATE TABLE IF NOT EXISTS users(
@@ -87,9 +87,10 @@ class PgDb {
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INT NOT NULL DEFAULT ${OLD_COINS}`);
     await this.pool.query('ALTER TABLE users ' + STATS.map(k => `ADD COLUMN IF NOT EXISTS ${k} BIGINT NOT NULL DEFAULT 0`).join(', '));
     await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_day INT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS daily_streak INT NOT NULL DEFAULT 0');
+    await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'jogador'");
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0 } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0 } : null; }
   async createUser({ email, username, pass }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS]);
@@ -119,6 +120,7 @@ class PgDb {
     }
     if ('skin' in f) await this.pool.query('UPDATE users SET skin=$1 WHERE id=$2', [f.skin, id]);
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
+    if ('role' in f) await this.pool.query('UPDATE users SET role=$1 WHERE id=$2', [f.role, id]);
     return this.findById(id);
   }
   async claimDaily(id, today) {
@@ -157,14 +159,13 @@ class PgDb {
   async deleteFriendship(x, y) { const [a, b] = pair(x, y); await this.pool.query('DELETE FROM friendships WHERE a=$1 AND b=$2', [a, b]); }
 }
 
-async function openDb() {
+export async function openDb({ databaseUrl, dataFile } = {}) {
   let db, kind;
-  if (process.env.DATABASE_URL) {
-    const { Pool } = require('pg');
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 20000, connectionTimeoutMillis: 15000 });
+  if (databaseUrl) {
+    const { default: pg } = await import('pg');
+    const pool = new pg.Pool({ connectionString: databaseUrl, max: 5, idleTimeoutMillis: 20000, connectionTimeoutMillis: 15000 });
     pool.on('error', e => console.error('pg pool:', e.message)); // ligações inativas fechadas pelo Neon não podem derrubar o servidor
     db = new PgDb(pool); kind = 'PostgreSQL';
-  } else { db = new FileDb(process.env.DATA_FILE || path.join(__dirname, 'data.json')); kind = 'ficheiro local (os dados perdem-se no Render gratuito!)'; }
+  } else { db = new FileDb(dataFile || fileURLToPath(new URL('../../data.json', import.meta.url))); kind = 'ficheiro local (os dados perdem-se no Render gratuito!)'; }
   await db.init(); db.kind = kind; return db;
 }
-module.exports = { openDb, FileDb, PgDb, DbError, START_COINS, MAX_COINS };

@@ -2,16 +2,18 @@
   "name": "fish-io-2",
   "version": "2.0.0",
   "description": "fish.io: jogo .io privado (servidor autoritativo em Node.js, protocolo binário próprio)",
-  "main": "server.js",
+  "main": "servidor/main.js",
   "scripts": {
-    "start": "node server.js",
-    "test": "node test.js && node test-accounts.js"
+    "start": "node servidor/main.js",
+    "test": "node --test testes/*.test.js",
+    "carga": "node ferramentas/carga.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "license": "MIT",
   "dependencies": {
     "pg": "^8.23.1"
-  }
+  },
+  "type": "module"
 }

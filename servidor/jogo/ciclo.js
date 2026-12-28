@@ -1,7 +1,6 @@
-'use strict';
 // Ciclo de jogo com passo fixo. A simulação anda sempre em passos iguais (passoMs), seja qual for o atraso do
 // temporizador; o envio de estado tem o seu próprio ritmo (envioMs), desligado do da simulação.
-function criarCiclo({ passoMs, envioMs, aoPasso, aoEnviar, maxPassos = 5 }) {
+export function criarCiclo({ passoMs, envioMs, aoPasso, aoEnviar, maxPassos = 5 }) {
   let ultimo = null, acumulado = 0, porEnviar = 0;
   return function avancar(agora) {
     if (ultimo === null) { ultimo = agora; return 0; }
@@ -14,4 +13,3 @@ function criarCiclo({ passoMs, envioMs, aoPasso, aoEnviar, maxPassos = 5 }) {
     return n;
   };
 }
-module.exports = { criarCiclo };

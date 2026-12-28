@@ -1,39 +1,27 @@
-'use strict';
-// Testes de contas, skins, amigos e presença: node test-accounts.js
-const assert = require('assert'), os = require('os'), path = require('path'), fs = require('fs');
-const tmp = path.join(os.tmpdir(), 'agar-test-' + process.pid + '.json');
-process.env.DATA_FILE = tmp; process.env.SESSION_SECRET = 'teste-secreto'; process.env.ADMIN_EMAILS = 'chefe@ex.pt'; delete process.env.DATABASE_URL;
-const { FileDb, PgDb } = require('./db');
+// Testes de contas, skins, amigos, presença, sessões (JWT) e papéis.
+import assert from 'node:assert';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { FileDb, PgDb } from '../servidor/contas/db.js';
+import * as D from '../servidor/contas/diaria.js';
+import { assinar } from '../servidor/contas/jwt.js';
+import { coinsFor } from '../servidor/jogo/constantes.js';
+import { criarServidor } from '../servidor/app.js';
+import { contratoDb } from './contrato-db.js';
+
+const tmp = path.join(os.tmpdir(), 'fish-test-' + process.pid + '.json');
 let n = 0; const ok = m => { n++; console.log('  ✔', m); };
 
-async function dbContract(name, db) {
-  console.log('Base de dados (' + name + '):');
-  await db.init();
-  const a = await db.createUser({ email: 'a@x.pt', username: 'Ana', pass: 'h' });
-  const b = await db.createUser({ email: 'b@x.pt', username: 'Rui', pass: 'h' });
-  assert(a.id !== b.id && Array.isArray(a.owned)); ok('criar utilizadores');
-  await assert.rejects(db.createUser({ email: 'a@x.pt', username: 'Outro', pass: 'h' }), e => e.code === 'email_taken'); ok('email duplicado rejeitado');
-  await assert.rejects(db.createUser({ email: 'c@x.pt', username: 'ANA', pass: 'h' }), e => e.code === 'name_taken'); ok('nome duplicado (sem distinguir maiúsculas) rejeitado');
-  assert.strictEqual((await db.findByName('rui')).id, b.id); assert.strictEqual((await db.findByEmail('a@x.pt')).id, a.id); assert.strictEqual((await db.findByIds([a.id, b.id])).length, 2); ok('pesquisas');
-  const u = await db.updateUser(a.id, { skin: 'solar', owned: ['solar', 'orca'] }); assert.strictEqual(u.skin, 'solar'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['solar', 'orca']); ok('atualizar skin e skins compradas');
-  await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
-  assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
-  await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
-  await db.deleteFriendship(a.id, b.id); assert.strictEqual((await db.listFriendships(a.id)).length, 0); ok('remover amizade');
-  { const c0 = (await db.findById(b.id)).coins, got = []; const T = 20000;
-    for (const day of [T, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 9]) got.push((await db.claimDaily(b.id, day)).amount);
-    assert.deepStrictEqual(got, [10, 15, 20, 25, 30, 40, 75, 10, 10]); assert(!(await db.claimDaily(b.id, T + 9)));
-    const two = await Promise.all([db.claimDaily(b.id, T + 10), db.claimDaily(b.id, T + 10)]); assert.strictEqual(two.filter(Boolean).length, 1);
-    assert.strictEqual((await db.findById(b.id)).coins, c0 + 235 + 15); ok('recompensa diária: sequência, recomeço, falha de um dia e nunca paga duas vezes'); }
-}
-
 (async () => {
-  await dbContract('ficheiro', new FileDb(path.join(os.tmpdir(), 'agar-db-' + process.pid + '.json')));
-  try { const { newDb } = require('pg-mem'); const m = newDb(); const { Pool } = m.adapters.createPg(); await dbContract('PostgreSQL simulado', new PgDb(new Pool())); }
-  catch (e) { if (e.code === 'MODULE_NOT_FOUND') console.log('  (pg-mem não instalado: teste do Postgres ignorado)'); else throw e; }
+  await contratoDb('ficheiro', new FileDb(path.join(os.tmpdir(), 'fish-db-' + process.pid + '.json')), ok);
+  const pgmem = await import('pg-mem').catch(() => null);
+  if (!pgmem) console.log('  (pg-mem não instalado: teste do Postgres ignorado)');
+  else { const { Pool } = (pgmem.default || pgmem).newDb().adapters.createPg(); await contratoDb('PostgreSQL simulado', new PgDb(new Pool()), ok); }
 
   console.log('API + WebSocket:');
-  const { server, rooms, ready } = require('./server'); await ready;
+  const app = criarServidor({ porta: 0, tickHz: 25, envioHz: 25, botsGeral: 23, segredo: 'teste-secreto', admins: new Set(['chefe@ex.pt']), databaseUrl: '', dataFile: tmp });
+  const { server } = app, rooms = app.no.salas; await app.pronto;
   await new Promise(r => server.listen(0, r)); const base = 'http://127.0.0.1:' + server.address().port;
   const call = async (p, method = 'GET', body, tok) => { const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, d: await r.json() }; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -53,11 +41,15 @@ async function dbContract(name, db) {
   r = await call('/api/login', 'POST', { login: 'ana', password: 'senha-forte-1' }); assert.strictEqual(r.s, 200); ok('login por nome de utilizador');
   r = await call('/api/login', 'POST', { login: 'ana@ex.pt', password: 'errada-errada' }); assert.strictEqual(r.s, 401); r = await call('/api/login', 'POST', { login: 'ninguem@ex.pt', password: 'qualquer-coisa' }); assert.strictEqual(r.s, 401); ok('senha errada / conta inexistente → 401');
   r = await call('/api/me', 'GET', null, ta); assert.strictEqual(r.d.user.email, 'ana@ex.pt'); r = await call('/api/me', 'GET', null, ta + 'x'); assert.strictEqual(r.s, 401); r = await call('/api/me'); assert.strictEqual(r.s, 401); ok('sessão válida / adulterada / ausente');
-  { const D = require('./daily'), day = x => D.dayOf(Date.parse(x));
+  { const day = x => D.dayOf(Date.parse(x));
     assert.strictEqual(day('2026-07-01T22:59:00Z') + 1, day('2026-07-01T23:01:00Z')); assert.strictEqual(day('2026-12-24T23:59:00Z') + 1, day('2026-12-25T00:01:00Z')); ok('o dia muda à meia-noite de Lisboa (verão e inverno)');
     const nv = (await call('/api/register', 'POST', { email: 'dia@ex.pt', username: 'Diana', password: 'senha-da-diana' })).d; assert(nv.user.daily.ready && nv.user.daily.done === 0);
     r = await call('/api/daily', 'POST', {}); assert.strictEqual(r.s, 401); r = await call('/api/daily', 'POST', {}, nv.token); assert(r.d.amount === 10 && r.d.user.coins === 310 && !r.d.user.daily.ready && r.d.user.daily.done === 1);
     r = await call('/api/daily', 'POST', {}, nv.token); assert.strictEqual(r.s, 409); ok('recompensa diária pela API: 1 vez por dia, só com conta'); }
+  { const [h, corpo, sig] = ta.split('.'), b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+    for (const mau of [h + '.' + b64({ sub: 1, exp: 9e9 }) + '.' + sig, b64({ alg: 'none' }) + '.' + corpo + '.', assinar({ sub: 1 }, 'outro-segredo', 60), assinar({ sub: 1 }, 'teste-secreto', -1)]) { r = await call('/api/me', 'GET', null, mau); assert.strictEqual(r.s, 401); }
+    ok('JWT adulterado, sem assinatura, de outro segredo ou expirado → 401');
+    assert.strictEqual((await app.db.findByName('Chefe')).role, 'admin'); assert.strictEqual((await app.db.findByName('Rui')).role, 'jogador'); ok('o papel fica gravado na conta (ADMIN_EMAILS promove)'); }
   r = await call('/api/skins'); assert(r.d.skins.length === 28 && r.d.skins.every(s => ['comum', 'rara', 'epica', 'lendaria'].includes(s.rar)) && new Set(r.d.skins.map(s => s.id)).size === 28); ok('catálogo com 28 skins, todas com raridade');
   r = await call('/api/skin/buy', 'POST', { id: 'ouroreal' }, tr); assert(r.s === 400 && /insuficientes/.test(r.d.error)); ok('skin lendária não se compra com o saldo inicial');
   r = await call('/api/skin/equip', 'POST', { id: 'orca' }, ta); assert.strictEqual(r.s, 403); ok('não se equipa skin por comprar');
@@ -114,10 +106,11 @@ async function dbContract(name, db) {
   wa.msgs.length = 0; wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 0); ok('sem comprar o poder, o servidor ignora o uso');
   r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.inv.rede === 1); r = await call('/api/skin/buy', 'POST', { id: 'rede' }, ta); assert(r.d.user.inv.rede === 2); ok('comprar poder por unidade (2 unidades)');
   { const rm = rooms.get(initR.code); const pa = [...rm.players.values()].find(x => x.name === 'Ana'), pr = rm.players.get(initR.id); pr.cells[0].x = pa.cells[0].x + 300; pr.cells[0].y = pa.cells[0].y; }
-  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000); await wait(300); assert(get(wa, 'inv').pop().inv.rede === 1); ok('poder comprado funciona em jogo (alvo automático), gasta 1 unidade e envia a recarga');
+  wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); const pwm = get(wa, 'pw'); assert(pwm.length === 1 && pwm[0].id === 'rede' && pwm[0].cd === 25000);
+  { const rm = rooms.get(initR.code), pa = [...rm.players.values()].find(x => x.name === 'Ana'); assert(pa.cd.rede <= rm.agora + 25000, 'a recarga usa o relógio do jogo'); } await wait(300); assert(get(wa, 'inv').pop().inv.rede === 1); ok('poder comprado funciona em jogo (alvo automático), gasta 1 unidade e envia a recarga');
   wa.send(JSON.stringify({ t: 'pw', id: 'rede' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder em recarga não dispara outra vez');
   wa.send(JSON.stringify({ t: 'pw', id: 'jato' })); await wait(150); assert.strictEqual(get(wa, 'pw').length, 1); ok('poder não comprado continua bloqueado');
-  { const { coinsFor } = require('./engine'); assert.deepStrictEqual([coinsFor(40, 0), coinsFor(812.6, 3), coinsFor(300, 0), coinsFor(22500, 50)], [0, 10, 2, 100]);
+  { assert.deepStrictEqual([coinsFor(40, 0), coinsFor(812.6, 3), coinsFor(300, 0), coinsFor(22500, 50)], [0, 10, 2, 100]);
     const c0 = (await call('/api/me', 'GET', null, tr)).d.user.coins; wr.msgs.length = 0;
     const rm = rooms.get(initR.code), pr = rm.players.get(initR.id); pr.born = rm.agora - 65000; pr.eaten = 3; pr.peak = 812.6; rm.die(pr, rm.agora); pr.cells = [];
     await wait(200); let st = (await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats;
@@ -148,5 +141,5 @@ async function dbContract(name, db) {
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');
   await wait(500); const raw = fs.readFileSync(tmp, 'utf8'); assert(!raw.includes('senha-forte-1') && raw.includes('s1$')); ok('senhas guardadas só em hash (scrypt)');
   r = await call('/api/register', 'POST', 'x'); assert(r.s === 400 || r.s === 200 || r.s === 429); const big = await fetch(base + '/api/login', { method: 'POST', body: 'x'.repeat(10000) }); assert.strictEqual(big.status, 400); ok('corpo gigante recusado');
-  console.log('\nTodos os testes de contas passaram (' + n + ').'); process.exit(0);
+  console.log('\nTodos os testes de contas passaram (' + n + ').'); app.fechar(); process.exit(0);
 })().catch(e => { console.error('FALHOU', e); process.exit(1); });

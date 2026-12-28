@@ -1,33 +1,13 @@
-'use strict';
-// API HTTP de contas, skins e amigos. Sessões = token assinado (HMAC), sem estado no servidor.
-const crypto = require('crypto');
-const { SKINS, POWERS, POWER_IDS, skinById, byId, parseOwned, packOwned } = require('./skins');
+// API HTTP de contas, skins, amigos e administração. Sessões = JWT (HS256), sem estado no servidor.
+import { SKINS, POWERS, POWER_IDS, byId, parseOwned, packOwned } from './catalogo.js';
+import * as daily from './diaria.js';
+import { assinar, verificar } from './jwt.js';
+import { hashPw, checkPw } from './senhas.js';
+import { papelDe, eAdmin } from './papeis.js';
 
-const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-if (!process.env.SESSION_SECRET) console.warn('AVISO: SESSION_SECRET não definido; as sessões terminam sempre que o servidor reinicia.');
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
-// Administradores: hash SHA-256 do email (minúsculas), para o email não ficar no código. ADMIN_EMAILS (opcional) acrescenta mais, separados por vírgulas.
-const ADMIN_HASHES = new Set(['0dfcae5f57d731dd4f93bcf9afd986f32e35fd35b5b9313a519a837b19e82620',
-  ...String(process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean).map(e => crypto.createHash('sha256').update(e).digest('hex'))]);
-const isAdmin = u => !!u && ADMIN_HASHES.has(crypto.createHash('sha256').update(String(u.email).toLowerCase()).digest('hex'));
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
-
-const scrypt = (pw, salt) => new Promise((res, rej) => crypto.scrypt(pw, salt, 32, (e, k) => (e ? rej(e) : res(k))));
-async function hashPw(pw) { const salt = crypto.randomBytes(16); const k = await scrypt(pw, salt); return 's1$' + salt.toString('base64') + '$' + k.toString('base64'); }
-async function checkPw(pw, stored) {
-  const [v, s, h] = String(stored).split('$'); if (v !== 's1' || !s || !h) return false;
-  const k = await scrypt(pw, Buffer.from(s, 'base64')), hb = Buffer.from(h, 'base64');
-  return hb.length === k.length && crypto.timingSafeEqual(hb, k);
-}
-let dummy = null;
-const hmac = s => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
-const sign = id => { const b = id + '.' + (Date.now() + 30 * 864e5); return b + '.' + hmac(b); };
-function verify(h) {
-  const p = String(h || '').replace(/^Bearer /, '').split('.'); if (p.length !== 3) return 0;
-  const id = +p[0], exp = +p[1]; if (!(id > 0) || !(exp > Date.now())) return 0;
-  const a = Buffer.from(hmac(p[0] + '.' + p[1])), b = Buffer.from(p[2]);
-  return a.length === b.length && crypto.timingSafeEqual(a, b) ? id : 0;
-}
+const VALIDADE_SESSAO = 30 * 86400;
 const hits = new Map();
 function limited(key, max, win) {
   const n = Date.now(); let h = hits.get(key); if (!h || n > h.t) { h = { n: 0, t: n + win }; hits.set(key, h); } return ++h.n > max;
@@ -44,10 +24,23 @@ function readBody(req) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const daily = require('./daily');
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), ...(isAdmin(u) ? { admin: true } : {}) });
+const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), ...(eAdmin(u) ? { admin: true } : {}) });
 
-function createApi(db, hooks) {
+export function createApi(db, hooks, { segredo, admins = new Set() }) {
+  let dummy = null;
+  const sign = id => assinar({ sub: id }, segredo, VALIDADE_SESSAO);
+  // id da conta de um token válido (0 se não for)
+  const verificarToken = h => { const d = verificar(String(h || '').replace(/^Bearer /, ''), segredo); return d && d.sub > 0 ? d.sub : 0; };
+  // conta com o papel atualizado (promove quem está em ADMIN_EMAILS)
+  async function utilizador(id) {
+    const u = await db.findById(id); if (!u) return null;
+    return comPapel(u);
+  }
+  async function comPapel(u) {
+    const papel = papelDe(u, admins);
+    if (papel !== u.role) { await db.updateUser(u.id, { role: papel }); u.role = papel; }
+    return u;
+  }
   async function listFriends(me) {
     const rows = await db.listFriendships(me.id);
     const users = await db.findByIds(rows.map(r => r.other)); const m = new Map(users.map(u => [u.id, u]));
@@ -76,7 +69,7 @@ function createApi(db, hooks) {
         if (email.length > 254 || !EMAIL.test(email)) return fail(400, 'Email inválido.');
         if (!/^[A-Za-z0-9_]{3,15}$/.test(username)) return fail(400, 'Nome de utilizador: 3 a 15 letras, números ou _.');
         if (pw.length < 8 || pw.length > 128) return fail(400, 'A senha deve ter entre 8 e 128 caracteres.');
-        try { const u = await db.createUser({ email, username, pass: await hashPw(pw) }); return send(200, { token: sign(u.id), user: pub(u) }); }
+        try { const u = await comPapel(await db.createUser({ email, username, pass: await hashPw(pw) })); return send(200, { token: sign(u.id), user: pub(u) }); }
         catch (e) {
           if (e.code === 'email_taken') return fail(409, 'Esse email já está registado.');
           if (e.code === 'name_taken') return fail(409, 'Esse nome de utilizador já existe.');
@@ -89,10 +82,10 @@ function createApi(db, hooks) {
         const u = login.includes('@') ? await db.findByEmail(login.toLowerCase()) : (login ? await db.findByName(login) : null);
         if (!u) { dummy = dummy || await hashPw('x'); await checkPw(pw, dummy); return fail(401, 'Email ou senha incorretos.'); }
         if (!(await checkPw(pw, u.pass))) return fail(401, 'Email ou senha incorretos.');
-        return send(200, { token: sign(u.id), user: pub(u) });
+        return send(200, { token: sign(u.id), user: pub(await comPapel(u)) });
       }
 
-      const uid = verify(req.headers.authorization); const me = uid ? await db.findById(uid) : null;
+      const uid = verificarToken(req.headers.authorization); const me = uid ? await utilizador(uid) : null;
       if (!me) return fail(401, 'Sessão inválida. Entra outra vez.');
       if (route === 'GET /api/me') return send(200, { user: pub(me) });
       if (route === 'POST /api/daily') {
@@ -132,11 +125,11 @@ function createApi(db, hooks) {
       }
 
       if (route === 'GET /api/admin/users') {
-        if (!isAdmin(me)) return fail(403, 'Só para administradores.');
+        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
         return send(200, { users: (await db.listUsers()).map(u => u.username).sort((a, b) => a.localeCompare(b, 'pt', { sensitivity: 'base' })) });
       }
       if (route.startsWith('POST /api/admin/')) {
-        if (!isAdmin(me)) return fail(403, 'Só para administradores.');
+        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
         const t = await db.findByName(String(body.username || '').trim());
         if (!t) return fail(404, 'Jogador não encontrado (só contas registadas têm moedas).');
         const info = u => ({ username: u.username, coins: u.coins ?? 9999 });
@@ -178,6 +171,5 @@ function createApi(db, hooks) {
       return fail(404, 'Não encontrado.');
     } catch (e) { console.error('api', e); return fail(500, 'Erro interno. Tenta outra vez.'); }
   }
-  return { handle, verify };
+  return { handle, verificarToken, utilizador };
 }
-module.exports = { createApi, verify, sign, isAdmin };

@@ -1,0 +1,24 @@
+// O que qualquer base de dados tem de cumprir (ficheiro JSON e PostgreSQL correm exatamente o mesmo).
+import assert from 'node:assert';
+
+export async function contratoDb(name, db, ok) {
+  console.log('Base de dados (' + name + '):');
+  await db.init();
+  const a = await db.createUser({ email: 'a@x.pt', username: 'Ana', pass: 'h' });
+  const b = await db.createUser({ email: 'b@x.pt', username: 'Rui', pass: 'h' });
+  assert(a.id !== b.id && Array.isArray(a.owned)); ok('criar utilizadores');
+  await assert.rejects(db.createUser({ email: 'a@x.pt', username: 'Outro', pass: 'h' }), e => e.code === 'email_taken'); ok('email duplicado rejeitado');
+  await assert.rejects(db.createUser({ email: 'c@x.pt', username: 'ANA', pass: 'h' }), e => e.code === 'name_taken'); ok('nome duplicado (sem distinguir maiúsculas) rejeitado');
+  assert.strictEqual((await db.findByName('rui')).id, b.id); assert.strictEqual((await db.findByEmail('a@x.pt')).id, a.id); assert.strictEqual((await db.findByIds([a.id, b.id])).length, 2); ok('pesquisas');
+  assert.strictEqual((await db.findById(a.id)).role, 'jogador'); await db.updateUser(a.id, { role: 'admin' }); assert.strictEqual((await db.findById(a.id)).role, 'admin'); ok('papel guardado na conta');
+  const u = await db.updateUser(a.id, { skin: 'solar', owned: ['solar', 'orca'] }); assert.strictEqual(u.skin, 'solar'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['solar', 'orca']); ok('atualizar skin e skins compradas');
+  await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
+  assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });
+  await db.acceptFriendship(b.id, a.id); assert.strictEqual((await db.listFriendships(a.id))[0].status, 'accepted'); assert.strictEqual((await db.listFriendships(b.id))[0].other, a.id); ok('pedido de amizade → aceitar');
+  await db.deleteFriendship(a.id, b.id); assert.strictEqual((await db.listFriendships(a.id)).length, 0); ok('remover amizade');
+  { const c0 = (await db.findById(b.id)).coins, got = []; const T = 20000;
+    for (const day of [T, T + 1, T + 2, T + 3, T + 4, T + 5, T + 6, T + 7, T + 9]) got.push((await db.claimDaily(b.id, day)).amount);
+    assert.deepStrictEqual(got, [10, 15, 20, 25, 30, 40, 75, 10, 10]); assert(!(await db.claimDaily(b.id, T + 9)));
+    const two = await Promise.all([db.claimDaily(b.id, T + 10), db.claimDaily(b.id, T + 10)]); assert.strictEqual(two.filter(Boolean).length, 1);
+    assert.strictEqual((await db.findById(b.id)).coins, c0 + 235 + 15); ok('recompensa diária: sequência, recomeço, falha de um dia e nunca paga duas vezes'); }
+}
