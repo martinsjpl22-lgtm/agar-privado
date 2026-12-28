@@ -15,7 +15,7 @@
 // para testes, o endereço pode vir do arranque: -endereco http://127.0.0.1:8765/
 - (NSURL *)enderecoDoJogo {
     NSString *outro = [NSUserDefaults.standardUserDefaults stringForKey:@"endereco"];
-    return [NSURL URLWithString:outro.length ? outro : @"https://fish-io-2.onrender.com/"];
+    return [NSURL URLWithString:outro.length ? outro : @"https://agar-privado.onrender.com/"];
 }
 
 - (void)viewDidLoad {

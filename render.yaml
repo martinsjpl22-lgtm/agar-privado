@@ -1,10 +1,10 @@
 services:
   - type: web
-    name: fish-io-2
+    name: agar-privado
     runtime: node
     plan: free
     buildCommand: npm install
-    startCommand: node servidor/main.js
+    startCommand: node server.js
     healthCheckPath: /health
     envVars:
       - key: SESSION_SECRET

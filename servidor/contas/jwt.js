@@ -11,6 +11,14 @@ export function assinar(dados, segredo, validadeSeg, agora = Date.now()) {
   return corpo + '.' + hmac(corpo, segredo);
 }
 
+// Sessões do jogo antigo ("id.validade.assinatura"): continuam válidas até expirarem. Devolve o id, ou 0.
+export function verificarAntigo(token, segredo, agora = Date.now()) {
+  const p = String(token || '').split('.');
+  if (p.length !== 3 || !/^\d+$/.test(p[0]) || !/^\d+$/.test(p[1]) || !(+p[0] > 0) || !(+p[1] > agora)) return 0;
+  const a = Buffer.from(hmac(p[0] + '.' + p[1], segredo)), b = Buffer.from(p[2]);
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? +p[0] : 0;
+}
+
 // Devolve o conteúdo do token, ou null se for inválido, adulterado ou tiver expirado.
 export function verificar(token, segredo, agora = Date.now()) {
   const p = String(token || '').split('.');

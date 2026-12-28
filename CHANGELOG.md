@@ -2,6 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## No endereço do jogo antigo
+- Publicada em https://agar-privado.onrender.com com as contas que já existiam (moedas, skins, poderes, amigos, administrador). As sessões abertas continuam válidas.
+- A app iOS passa a abrir este endereço (versão 1.1).
+- Repor a versão antiga: voltar ao commit `d96a67a` (a base de dados continua compatível).
+- Testar: `npm test` (inclui `testes/migracao.test.js`).
+
 ## App iOS
 - `ios/`: app que abre o jogo em ecrã inteiro; o `.ipa` é compilado num Mac do GitHub.
 - Testar: instalar o `fish-io.ipa` no iPhone com o Sideloadly.

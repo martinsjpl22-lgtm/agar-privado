@@ -14,7 +14,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 ## Variáveis de ambiente
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
 - `SESSION_SECRET` (opcional): texto aleatório longo que assina os JWT. Sem ele, o servidor cria um no primeiro arranque e guarda-o na base de dados.
-- `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador. Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
+- `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador, além do dono (reconhecido pelo hash em `contas/papeis.js`). Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
 - `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
 - `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.
 - `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
@@ -25,7 +25,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 Para instalar no iPhone: Sideloadly (assina com o teu Apple ID; com conta gratuita dura 7 dias) e ligar o Modo de Programador no iPhone. Para inspecionar o jogo a partir do Mac: ativar o Inspetor Web do Safari no iPhone e usar o menu de programador do Safari no Mac.
 
 ## Render
-Build Command: `npm install` · Start Command: `node servidor/main.js` · Health Check: `/health`
+Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
 ## Jogar
 - Menu inicial: **Jogar** (Sala Geral) e **Salas** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).

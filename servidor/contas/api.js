@@ -1,7 +1,7 @@
 // API HTTP de contas, skins, amigos e administração. Sessões = JWT (HS256), sem estado no servidor.
 import { SKINS, POWERS, POWER_IDS, byId, parseOwned, packOwned } from './catalogo.js';
 import * as daily from './diaria.js';
-import { assinar, verificar } from './jwt.js';
+import { assinar, verificar, verificarAntigo } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
 import { papelDe, eAdmin } from './papeis.js';
 import { emFila } from './fila.js';
@@ -39,7 +39,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
   const listaRegioes = lerRegioes(regioes);
   const sign = id => assinar({ sub: id }, segredo, VALIDADE_SESSAO);
   // id da conta de um token válido (0 se não for)
-  const verificarToken = h => { const d = verificar(String(h || '').replace(/^Bearer /, ''), segredo); return d && d.sub > 0 ? d.sub : 0; };
+  const verificarToken = h => { const t = String(h || '').replace(/^Bearer /, ''), d = verificar(t, segredo); return d && d.sub > 0 ? d.sub : verificarAntigo(t, segredo); };
   // conta com o papel atualizado (promove quem está em ADMIN_EMAILS)
   async function utilizador(id) {
     const u = await db.findById(id); if (!u) return null;

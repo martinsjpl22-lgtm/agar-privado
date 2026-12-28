@@ -10,7 +10,6 @@
 - Separador Servidor no painel de administrador e teste de carga (`npm run carga`).
 
 ## O que falta
-- Administrador: registar a conta no jogo novo e só depois definir `ADMIN_EMAILS` no Render.
 - Testar num iPhone real: sons, rotação, sensação da interpolação, macros, zoom com dois dedos, replay, Relâmpago e grupos.
 - Regiões: a escolha está pronta, mas só há uma (Europa).
 - Transporte UDP/WebRTC: só está preparada a separação; não há implementação.
