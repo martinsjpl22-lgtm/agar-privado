@@ -4,7 +4,7 @@ import { listaAdmins } from './contas/papeis.js';
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TICK_HZ = 25; // simulação
 // ID de cliente "Aplicação Web" da Google. É público (vai no endereço de início de sessão). Vazio = sem botão.
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '705758363246-hr44daiq0iona21pfn6h7mglhs33gnck.apps.googleusercontent.com';
 
 export function lerConfig(env = process.env) {
   return {
