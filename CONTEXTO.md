@@ -28,10 +28,7 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 - **Poderes** (`jogo/poderes.js`): Rede, Jato, Escudo de bolha, Íman, Concha do cardume.
 
 ## Interface (para não estragar)
-- `public/style.css`: variáveis no topo, letra Archivo local; alterar a regra certa, não empilhar no fim.
-- Aspeto claro e minimalista, pedido do dono: superfícies brancas, uma só cor de destaque (`--sea`), ícones de linha (`index.html` e `js/ui/icones.js`), sem emojis nem botões às cores.
-- Menu principal: coluna à esquerda (Loja, Amigos, Perfil, Prémio diário, Opções), peixe ao meio e Jogar/Relâmpago. **Salas e Grupo são separadores dentro de Amigos.**
-- Janelas: cabeçalho com `cabecalho()` e `separadores()` de `js/ui/janelas.js`.
+- `public/style.css`: variáveis no topo, letra Baloo 2 local; alterar a regra certa, não empilhar no fim.
 - `#hud div` tem `pointer-events:none`: só botões, campos e `#mnBox` recebem toques (sem isto as listas não abrem no iPhone).
 - O canvas confirma o tamanho em cada imagem (o iPhone desfocava ao rodar). Só horizontal no telemóvel.
 - No telemóvel as janelas não focam campos sozinhas (não abre o teclado).

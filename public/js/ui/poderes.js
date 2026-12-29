@@ -5,7 +5,6 @@ import { api } from '../api.js';
 import { enviar } from '../rede.js';
 import { h, menuOpen } from './dom.js';
 import { renderMinions } from './servos.js';
-import { iconePoder } from './icones.js';
 
 export const cdEnd = {};
 export const invOf = () => (A.user && A.user.inv) || {};
@@ -17,7 +16,7 @@ export function renderPowerBar() {
   const mine = A.powers.map((p, i) => [p, i]).filter(([p]) => inv[p.id] > 0);
   if (!mine.length) bar.append(h('p', { class: 'pnone' }, 'Sem poderes. Compra na Loja.'));
   mine.forEach(([p, i]) => bar.append(h('button', { class: 'pw', id: 'pw_' + p.id, title: p.name + ' (tecla ' + (i + 1) + ')', onclick: () => { usePower(p.id); bar.classList.add('hidden'); } },
-    h('span', { class: 'pe' }, iconePoder(p.id)), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
+    h('span', { class: 'pe' }, p.emoji), h('span', { class: 'px' }, '\u00d7' + inv[p.id]), h('span', { class: 'pcd' }))));
   tickBar();
 }
 let pbarT = 0;

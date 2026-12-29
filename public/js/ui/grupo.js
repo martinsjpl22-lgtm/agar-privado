@@ -4,7 +4,7 @@ import { S, G } from '../estado.js';
 import { enviar, quandoLigado } from '../rede.js';
 import { nick } from '../jogar.js';
 import { h, toast } from './dom.js';
-import { openModal, registarJanela, cabecalhoAmigos, nomeGrupo } from './janelas.js';
+import { openModal, registarJanela } from './janelas.js';
 
 const guardado = () => { try { return JSON.parse(sessionStorage.getItem('fish_grupo')); } catch (e) { return null; } };
 const guardar = v => { try { v ? sessionStorage.setItem('fish_grupo', JSON.stringify(v)) : sessionStorage.removeItem('fish_grupo'); } catch (e) {} };
@@ -13,12 +13,7 @@ let modo = store.get('agar_modo_grupo') === 'relampago' ? 'relampago' : 'classic
 
 const entrar = (codigo, chave) => quandoLigado(() => enviar('grupoEntrar', { codigo, chave: chave || '', nome: nick() }));
 
-// quando estás num grupo, o menu mostra-o e o separador diz quantos são
-function crachá() {
-  const n = G.membros.length, b = $('pgrupo'), aba = document.querySelector('#mbody .tab[data-aba=grupo]');
-  b.textContent = 'Grupo com ' + n + (n === 1 ? ' pessoa' : ' pessoas'); b.classList.toggle('hidden', !G.codigo || $('menu').classList.contains('deadmode'));
-  if (aba) aba.textContent = nomeGrupo();
-}
+function crachá() { const n = G.membros.length, b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n); $('pgrupo').textContent = 'Grupo (' + n + ')'; }
 
 // chamada por mensagens.js
 export function aoGrupo(d) {
@@ -50,7 +45,7 @@ function semGrupo() {
   codigo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ir(); } };
   return [
     h('p', { class: 'phint' }, 'Junta os teus amigos: partilha o código e o líder leva todos para a mesma partida.'),
-    h('button', { class: 'btn pri full', type: 'button', onclick: () => quandoLigado(() => enviar('grupoCriar', { nome: nick() })) }, 'Criar grupo'),
+    h('button', { class: 'btn green full', type: 'button', onclick: () => quandoLigado(() => enviar('grupoCriar', { nome: nick() })) }, 'Criar grupo'),
     h('h3', { class: 'shsec' }, 'Entrar num grupo'),
     h('div', { class: 'addrow' }, codigo, h('button', { class: 'btn', type: 'button', onclick: ir }, 'Entrar')),
   ];
@@ -58,18 +53,18 @@ function semGrupo() {
 function comGrupo() {
   const eu = G.membros.find(m => m.id === G.eu), lider = !!eu && eu.lider;
   const lista = h('ul', { class: 'flist glist' }, G.membros.map(m => h('li', { class: 'frow' },
-    h('span', { class: 'nm' }, m.nome + (m.id === G.eu ? ' (tu)' : ''), m.ausente ? h('small', null, 'sem ligação…') : null), m.lider ? h('span', { class: 'etiqueta' }, 'Líder') : null)));
+    h('span', { class: 'nm' }, (m.lider ? '\u{1F451} ' : '') + m.nome + (m.id === G.eu ? ' (tu)' : ''), m.ausente ? h('small', null, 'sem ligação…') : null))));
   const aba = (v, t) => h('button', { class: 'tab' + (modo === v ? ' on' : ''), type: 'button', onclick: () => { modo = v; store.set('agar_modo_grupo', v); desenhar(); } }, t);
   const priv = h('input', { type: 'checkbox', id: 'gpriv', checked: privada, onchange: e => { privada = e.target.checked; } });
   const copia = h('button', { class: 'btn sm', type: 'button', onclick: () => copiar(copia) }, 'Copiar convite');
   return [
-    h('div', { class: 'gtop' }, h('b', { id: 'gcodigo' }, G.codigo), copia, h('button', { class: 'btn sm danger', type: 'button', onclick: () => enviar('grupoSair') }, 'Sair do grupo')),
+    h('div', { class: 'gtop' }, h('b', { id: 'gcodigo' }, G.codigo), copia, h('button', { class: 'btn sm gray', type: 'button', onclick: () => enviar('grupoSair') }, 'Sair do grupo')),
     h('div', { class: 'xgrid' },
       h('div', { class: 'xcol' }, h('h3', { class: 'shsec' }, 'Membros (' + G.membros.length + ')'), lista),
       h('div', { class: 'xcol' }, lider
         ? [h('h3', { class: 'shsec' }, 'Começar partida'), h('div', { class: 'tabs' }, aba('classico', 'Clássico'), aba('relampago', 'Relâmpago')),
           h('label', { class: 'chk' }, priv, 'Sala só para o grupo'),
-          h('button', { class: 'btn pri full', id: 'gstart', type: 'button', onclick: () => enviar('grupoIniciar', { modo, privada }) }, 'Começar')]
+          h('button', { class: 'btn green full', id: 'gstart', type: 'button', onclick: () => enviar('grupoIniciar', { modo, privada }) }, 'Começar')]
         : [h('h3', { class: 'shsec' }, 'À espera do líder'), h('p', { class: 'phint' }, 'Quando o líder começar, entras automaticamente na partida.')])),
   ];
 }
@@ -79,6 +74,6 @@ function desenhar() {
   if (erro) corpo.append(h('p', { class: 'err', role: 'alert' }, erro));
 }
 export function iniciarGrupo() {
-  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(cabecalhoAmigos('grupo'), h('div', { id: 'gbody' })); desenhar(); });
-  $('pgrupo').onclick = () => openModal('grupo');
+  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('h2', { id: 'mtitle' }, 'Grupo'), h('div', { id: 'gbody' })); desenhar(); });
+  $('bGrupo').onclick = $('pgrupo').onclick = () => openModal('grupo');
 }

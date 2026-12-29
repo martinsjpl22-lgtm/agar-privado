@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { h, icon, toast } from './dom.js';
-import { registarJanela, openModal, cabecalho, separadores } from './janelas.js';
+import { registarJanela, openModal } from './janelas.js';
 import { setUser, logout } from './conta.js';
 
 let aba = 'missoes';
@@ -17,18 +17,18 @@ export function crachaMissoes() {
 // aviso do servidor: uma vida na Sala Geral avançou as missões
 export function missoesMudaram(d) {
   if (!A.user || !A.user.missoes) return;
-  if (d.prontas > A.user.missoes.prontas) toast('Missão concluída. Recebe o prémio no Perfil.');
+  if (d.prontas > A.user.missoes.prontas) toast('\u{1F3C6} Missão concluída! Recebe o prémio no Perfil.');
   A.user.missoes.prontas = d.prontas; crachaMissoes();
   if (A.modal === 'perfil') desenhar();
 }
 
-const semConta = texto => [h('p', null, texto), h('div', { class: 'addrow' }, h('button', { class: 'btn pri', onclick: () => openModal('auth', 'register') }, 'Criar conta'), h('button', { class: 'btn', onclick: () => openModal('auth', 'login') }, 'Entrar'))];
+const semConta = texto => [h('p', null, texto), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'register') }, 'Criar conta'), h('button', { class: 'btn', onclick: () => openModal('auth', 'login') }, 'Entrar'))];
 const horas = s => { const hh = Math.floor(s / 3600), mm = Math.ceil(s % 3600 / 60); return hh ? hh + ' h ' + mm + ' min' : mm + ' min'; };
 
 function linhaMissao(m) {
   const feita = m.feito >= m.meta, valor = v => (m.tempo ? fmtT(v) : fmtN(v));
-  const botao = m.recebida ? h('span', { class: 'mok' }, 'Recebida')
-    : feita ? h('button', { class: 'btn sm pri', onclick: async e => {
+  const botao = m.recebida ? h('span', { class: 'mok' }, '✓ Recebida')
+    : feita ? h('button', { class: 'btn sm green', onclick: async e => {
       e.currentTarget.disabled = true; const r = await api('/api/missoes/receber', 'POST', { id: m.id });
       if (r.status === 401) return logout(true);
       if (r.ok) { SFX.play('coin'); toast('+' + r.d.premio + ' moedas'); setUser(r.d.user); } else toast(r.d.error || 'Erro.');
@@ -75,7 +75,8 @@ async function desenhar() {
   corpo.textContent = ''; corpo.append(...conteudo);
 }
 function renderPerfil() {
-  $('mbody').append(cabecalho('Perfil', separadores([['missoes', 'Missões'], ['top', 'Top 10'], ['eu', 'Estatísticas']], aba, id => { aba = id; $('pbody').textContent = ''; desenhar(); })), h('div', { id: 'pbody' }));
+  const tab = (id, t) => h('button', { class: 'tab', type: 'button', 'data-aba': id, onclick: () => { aba = id; $('pbody').textContent = ''; desenhar(); } }, t);
+  $('mbody').append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Perfil'), h('div', { class: 'tabs' }, tab('missoes', 'Missões'), tab('top', 'Top 10'), tab('eu', 'Estatísticas'))), h('div', { id: 'pbody' }));
   desenhar();
 }
 export function iniciarPerfil() {

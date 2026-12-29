@@ -214,14 +214,8 @@ function drawShell(g, x, y, s, T) { // concha de bónus (vieira com pérola)
 }
 function paintSkin(canvas, id) {
   const g = canvas.getContext('2d'), w = canvas.width; g.clearRect(0, 0, w, w); g.save(); g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, TAU); g.clip();
-  const bg = g.createLinearGradient(0, 0, 0, w); bg.addColorStop(0, '#eef4f7'); bg.addColorStop(1, '#dbe7ed'); g.fillStyle = bg; g.fillRect(0, 0, w, w);
+  const bg = g.createLinearGradient(0, 0, 0, w); bg.addColorStop(0, '#e4f8ff'); bg.addColorStop(1, '#9fe0ef'); g.fillStyle = bg; g.fillRect(0, 0, w, w);
   g.translate(w * 0.5, w * 0.5); g.scale(w * 0.36, w * 0.36); g.rotate(-0.3); g.translate(0.1, 0); drawCr(g, 1, stOf(id, 195), 1.2); g.restore();
 }
 
-// o teu peixe em grande no menu: sem fundo, virado para o botão de jogar
-function paintHero(canvas, id, ph) {
-  const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height; g.clearRect(0, 0, w, h); g.save();
-  g.translate(w * 0.56, h * 0.5 + Math.sin(ph * 0.35) * h * 0.02); g.rotate(-0.1); g.scale(w * 0.27, w * 0.27); drawCr(g, 1, stOf(id, 195), ph); g.restore();
-}
-
-export { TIERS, tierLv, tierOf, SK, hueStyle, stOf, SHOAL_ST, drawCr, drawShell, paintSkin, paintHero };
+export { TIERS, tierLv, tierOf, SK, hueStyle, stOf, SHOAL_ST, drawCr, drawShell, paintSkin };

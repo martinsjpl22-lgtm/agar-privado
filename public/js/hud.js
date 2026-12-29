@@ -29,9 +29,9 @@ function updateActBtns() {
   $('bEject').classList.toggle('off', !(ok && big >= 35));
 }
 export function onEvent(m) {
-  if (m.tipo === 'shellspawn') banner('Concha dourada no mapa');
-  else if (m.tipo === 'net') banner(m.id === S.me ? 'Preso durante 5 s' : (m.por || 'Alguém') + ' prendeu ' + (m.nome || 'alguém'));
-  else if (m.tipo === 'shell') banner(m.id === S.me ? 'Concha: +100 peixes' : (m.nome || 'Alguém') + ' apanhou a concha');
+  if (m.tipo === 'shellspawn') banner('\u{1F41A} Concha dourada no mapa');
+  else if (m.tipo === 'net') banner(m.id === S.me ? '\u{1F578}\uFE0F Preso 5 s' : (m.por || 'Alguém') + ' prendeu ' + (m.nome || 'alguém'));
+  else if (m.tipo === 'shell') banner(m.id === S.me ? '\u{1F41F} +100 peixes' : (m.nome || 'Alguém') + ' apanhou a concha');
 }
 
 // classificação retrátil (abre ao clicar, fecha em 5 s)
@@ -49,7 +49,7 @@ export function setLb(open) {
 }
 
 export function updateHud() {
-  $('rcode').textContent = 'Sala ' + S.code + (S.def ? '' : S.pub ? ', p\u00fablica' : ', privada') + (S.flags.macros ? ', macros' : '') + (S.flags.zoomLivre ? ', zoom' : '');
+  $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada') + (S.flags.macros ? ' \u00b7 macros' : '') + (S.flags.zoomLivre ? ' \u00b7 zoom' : '');
   $('hmacros').checked = S.flags.macros; $('hzoom').checked = S.flags.zoomLivre;
   $('bM2').classList.toggle('hidden', !S.flags.macros); $('bM4').classList.toggle('hidden', !S.flags.macros);
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
