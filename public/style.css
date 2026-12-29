@@ -41,8 +41,10 @@ svg.traco{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;st
 #info button{font-size:12px;font-weight:600;border:1px solid var(--line2);border-radius:6px;padding:3px 8px;margin-left:6px;background:var(--surface)}
 #info input{vertical-align:middle;width:110px}
 #host{margin-top:6px;border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-#host.hidden{display:none}#host #restart{margin:0}
-#host .hrow{display:flex;gap:12px}#host .hchk{display:flex;align-items:center;gap:5px}#host .hchk input{width:auto}
+#host.hidden{display:none}#host #restart{margin:0}#host input[type=range]{margin-left:8px}
+#host .hrow{display:flex;gap:14px}#host .hchk{display:flex;align-items:center;gap:6px}
+#host .hchk input{order:2;-webkit-appearance:none;appearance:none;width:34px;height:20px;margin:0;border-radius:10px;cursor:pointer;background:radial-gradient(circle at 10px 50%,#fff 7px,transparent 7.5px) var(--line2)}
+#host .hchk input:checked{background:radial-gradient(circle at 24px 50%,#fff 7px,transparent 7.5px) var(--sea)}
 #topr{position:fixed;top:var(--et);right:var(--er);display:flex;align-items:center;gap:12px}
 #count,#fhud{font-size:15px;font-weight:650;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
 #count svg,#fhud svg{width:17px;height:17px;opacity:.7}
