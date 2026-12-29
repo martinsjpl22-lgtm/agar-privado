@@ -4,17 +4,19 @@ import { S, A, convite, opcoes } from '../estado.js';
 import { api } from '../api.js';
 import { enviar, regiao } from '../rede.js';
 import { SFX } from '../som.js';
-import { paintSkin } from '../desenho/criaturas.js';
+import { paintSkin, paintHero } from '../desenho/criaturas.js';
 import { updateFriendsHud } from '../hud.js';
 import { h, icon, toast, showMsg } from './dom.js';
-import { registarJanela, openModal, closeModal } from './janelas.js';
+import { registarJanela, openModal, closeModal, cabecalho, separadores } from './janelas.js';
 import { renderPowerBar } from './poderes.js';
 import { renderMinions } from './servos.js';
 import { refreshFriends, renderBadge } from './amigos.js';
 import { nick } from '../jogar.js';
 import { crachaMissoes } from './perfil.js';
 
-export function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
+const calmo = matchMedia('(prefers-reduced-motion:reduce)');
+const pintarPeixe = () => paintHero($('avc'), A.user && A.user.skin, calmo.matches ? 1 : performance.now() / 260);
+export function renderProfile() { pintarPeixe(); $('saldo').classList.toggle('hidden', !A.user); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
 // ---------- recompensa diária ----------
 let dailyT = 0, dailyShown = false;
 function syncDaily() {
@@ -32,9 +34,9 @@ function renderDaily() {
     if (r.ok) { SFX.play('coin'); setUser(r.d.user); toast('+' + r.d.amount + ' moedas'); } else { toast(r.d.error || 'Erro.'); await loadMe(); }
     if (A.modal === 'daily') renderDaily();
   };
-  body.append(h('h2', { id: 'mtitle' }, 'Recompensa diária'), msg,
+  body.append(cabecalho('Prémio diário'), msg,
     h('ol', { class: 'days' }, d.amounts.map((n, i) => h('li', { class: i < d.done ? 'done' : d.ready && i === d.done ? 'now' : '' }, h('span', null, 'Dia ' + (i + 1)), i < d.done ? h('i', { 'aria-label': 'recebido' }, '✓') : icon('coin'), h('b', null, String(n))))),
-    d.ready ? h('button', { class: 'btn green full', onclick: claim }, 'Receber ' + d.amounts[d.done] + ' moedas') : h('button', { class: 'btn full', onclick: closeModal }, 'Fechar'));
+    d.ready ? h('button', { class: 'btn pri full', onclick: claim }, 'Receber ' + d.amounts[d.done] + ' moedas') : h('button', { class: 'btn full', onclick: closeModal }, 'Fechar'));
 }
 export function setUser(u) { A.user = u; syncDaily(); renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 export async function loadMe() {
@@ -85,8 +87,8 @@ function renderSettings() {
   br.oninput = () => { move('bg', br, 'vol')(); SFX.demo(true); };
   const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
   const acc = u
-    ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
-    : h('div', { class: 'accbox guest' }, h('p', null, 'Entra para guardares skins, poderes e amigos.'), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'login') }, 'Entrar'), h('button', { class: 'btn blue', onclick: () => openModal('auth', 'register') }, 'Criar conta')));
+    ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn danger sm', onclick: () => logout() }, 'Terminar sessão'))
+    : h('div', { class: 'accbox guest' }, h('p', null, 'Entra para guardares skins, poderes e amigos.'), h('div', { class: 'addrow' }, h('button', { class: 'btn pri', onclick: () => openModal('auth', 'login') }, 'Entrar'), h('button', { class: 'btn', onclick: () => openModal('auth', 'register') }, 'Criar conta')));
   let nameBox = null;
   if (u) {
     const inp = h('input', { type: 'text', value: u.username, maxlength: 15, autocomplete: 'off', 'aria-label': 'Nome de utilizador' }), msg = h('p', { class: 'err', role: 'alert' });
@@ -95,21 +97,20 @@ function renderSettings() {
       const r = await api('/api/username', 'POST', { username: v });
       if (r.ok) { const old = u.username; setUser(r.d.user); if ($('nick').value === old) { $('nick').value = r.d.user.username; nick(); } toast('Nome alterado para ' + r.d.user.username); refreshFriends(); }
       else if (r.status === 401) logout(true); else msg.textContent = r.d.error || 'Erro.';
-    } }, h('label', { class: 'field' }, h('span', null, 'Mudar de nome'), h('div', { class: 'addrow' }, inp, h('button', { class: 'btn green', type: 'submit' }, 'Guardar'))), msg);
+    } }, h('label', { class: 'field' }, h('span', null, 'Mudar de nome'), h('div', { class: 'addrow' }, inp, h('button', { class: 'btn', type: 'submit' }, 'Guardar'))), msg);
   }
-  const inRoomHost = S.inRoom && !S.def && S.host === S.me;
-  const lvlSel = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (inRoomHost ? S.level : (store.get('agar_lvl') || 'normal')) }, t)));
-  lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) enviar('configurarSala', { nivel: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
-  // região: só se escolhe quando o servidor anuncia mais do que uma
-  const regSel = h('select', { class: 'sel', disabled: true, 'aria-label': 'Região' }, h('option', null, 'Europa'));
+  // região: só aparece quando o servidor anuncia mais do que uma
+  const regSel = h('select', { class: 'sel', 'aria-label': 'Região' }), regRow = h('label', { class: 'row hidden' }, 'Região', regSel);
   carregarRegioes().then(l => {
-    regSel.textContent = ''; regSel.append(...l.map(r => h('option', { value: r.url, selected: r.url === regiao() }, r.nome))); regSel.disabled = l.length < 2;
+    if (l.length < 2) return;
+    regSel.textContent = ''; regSel.append(...l.map(r => h('option', { value: r.url, selected: r.url === regiao() }, r.nome))); regRow.classList.remove('hidden');
   });
   regSel.onchange = () => { store.set('agar_regiao', regSel.value); location.reload(); };
-  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Região', regSel), h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
-    h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
-    isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
+  body.append(cabecalho('Opções'), h('div', { class: 'duas' },
+    h('div', null, h('h3', null, 'Conta'), acc, nameBox),
+    h('div', null, h('h3', null, 'Jogo'), regRow, h('label', { class: 'chk' }, 'Mostrar os pontos dos outros', c),
+      h('h3', null, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
+      isTouch ? null : h('p', { class: 'phint' }, 'Rato para mover, Espaço para dividir, W para soltar bolha, 1-5 para poderes, Esc para o menu.'))));
 }
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
@@ -123,12 +124,10 @@ function renderAuth(mode = 'login') {
     reg ? inp('Email', 'email', 'email') : inp('Email ou nome de utilizador', 'text', 'login'),
     reg ? inp('Nome de utilizador (3 a 15 letras, números ou _)', 'text', 'username', { maxlength: 15 }) : null,
     inp(reg ? 'Senha (mínimo 8 caracteres)' : 'Senha', 'password', 'password', { maxlength: 128 }), err,
-    h('button', { class: 'btn green full', type: 'submit' }, reg ? 'Criar conta' : 'Entrar'));
-  const google = h('div', { class: 'gbox hidden' }, h('button', { class: 'btn full gbtn', type: 'button', onclick: entrarComGoogle }, 'Entrar com Google'), h('p', { class: 'ou' }, 'ou'));
+    h('button', { class: 'btn pri full', type: 'submit' }, reg ? 'Criar conta' : 'Entrar'));
+  const google = h('div', { class: 'gbox hidden' }, h('button', { class: 'btn full gbtn', type: 'button', onclick: entrarComGoogle }, 'Entrar com Google'), h('p', { class: 'phint' }, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
   perguntarGoogle().then(sim => google.classList.toggle('hidden', !sim));
-  body.append(h('h2', { id: 'mtitle' }, reg ? 'Criar conta' : 'Entrar'),
-    h('div', { class: 'tabs' }, h('button', { class: 'tab' + (reg ? '' : ' on'), type: 'button', onclick: () => { body.textContent = ''; renderAuth('login'); } }, 'Entrar'), h('button', { class: 'tab' + (reg ? ' on' : ''), type: 'button', onclick: () => { body.textContent = ''; renderAuth('register'); } }, 'Criar conta')),
-    google, form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
+  body.append(cabecalho('Conta', separadores([['login', 'Entrar'], ['register', 'Criar conta']], mode, m => { body.textContent = ''; renderAuth(m); })), h('div', { class: 'auth' }, google, form));
 }
 
 let regioes = null;
@@ -142,5 +141,7 @@ export function iniciarConta() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
   $('bDaily').onclick = () => openModal(A.user ? 'daily' : 'auth');
   addEventListener('hashchange', voltaDoGoogle); // na app iOS o código chega sem recarregar a página
+  // o peixe do menu nada enquanto o menu principal está à vista
+  if (!calmo.matches) setInterval(() => { const m = $('menu').classList; if (!A.modal && !m.contains('hidden') && !m.contains('pausemode') && !m.contains('deadmode')) pintarPeixe(); }, 40);
   registarJanela('daily', renderDaily); registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);
 }

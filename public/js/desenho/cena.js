@@ -32,7 +32,7 @@ function drawVirus(x, y, r, T) {
   const s = r * 2.5 * (1 + Math.sin(T * 1.6 + x) * 0.012); ctx.save(); ctx.translate(x, y); ctx.drawImage(urchin, -s / 2, -s / 2, s, s); ctx.restore();
 }
 function label(text, x, y, fs) {
-  ctx.font = '700 ' + fs + "px 'Baloo 2',system-ui,sans-serif"; ctx.lineWidth = fs * 0.18; ctx.lineJoin = 'round';
+  ctx.font = '700 ' + fs + "px 'Archivo',system-ui,sans-serif"; ctx.lineWidth = fs * 0.18; ctx.lineJoin = 'round';
   ctx.strokeStyle = 'rgba(8,48,68,.82)'; ctx.strokeText(text, x, y); ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
 }
 const list = [], pelB = PEL.map(() => []);

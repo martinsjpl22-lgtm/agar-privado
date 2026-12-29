@@ -68,7 +68,7 @@ const tratadores = {
   sessao(d) { if (!d.ok && A.token) logout(true); },
   evento(d) { SFX.play('event'); onEvent(d); },
   poder(d) {
-    if (d.semAlvo) return banner('\u{1F578}\uFE0F Sem alvo ao alcance');
+    if (d.semAlvo) return banner('Sem alvo ao alcance');
     SFX.play('power'); cdEnd[d.poder] = performance.now() + d.recargaMs; tickBar();
   },
   inventario(d) { if (A.user) { A.user.inv = Object.fromEntries(d.itens.map(i => [i.poder, i.quantidade])); renderPowerBar(); } },

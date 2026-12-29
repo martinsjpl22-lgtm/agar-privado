@@ -2,6 +2,13 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Menus novos
+- Aspeto claro e minimalista em todos os ecrãs: letra Archivo, coluna de menu à esquerda, ícones de linha, sem emojis.
+- **Salas** e **Grupo** passaram para separadores dentro de **Amigos**; continuam a funcionar como antes (os convites por ligação também).
+- "Nível dos bots" saiu das Opções: escolhe-se em Salas ou no painel do anfitrião.
+- A app iOS não precisa de atualização.
+- Testar: `npm test`; abrir o jogo na horizontal.
+
 ## Entrar com Google
 - Botão **Entrar com Google** (site, PWA e app iOS 1.2), visível quando há um ID de cliente configurado. Conta com o mesmo email: entra nela; senão cria uma nova com 300 moedas.
 - Testar: `npm test` (inclui `testes/google.test.js`, com uma Google de mentira).
