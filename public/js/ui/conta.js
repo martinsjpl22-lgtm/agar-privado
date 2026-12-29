@@ -1,12 +1,12 @@
 // Conta: perfil no menu, recompensa diária, opções, entrar e criar conta.
 import { $, store, fmtN, isTouch } from '../util.js';
-import { S, A, convite, opcoes } from '../estado.js';
+import { S, A, opcoes } from '../estado.js';
 import { api } from '../api.js';
 import { enviar, regiao } from '../rede.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { updateFriendsHud } from '../hud.js';
-import { h, icon, toast, showMsg } from './dom.js';
+import { h, toast, showMsg } from './dom.js';
 import { registarJanela, openModal, closeModal } from './janelas.js';
 import { renderPowerBar } from './poderes.js';
 import { renderMinions } from './servos.js';
@@ -15,37 +15,36 @@ import { nick } from '../jogar.js';
 import { crachaMissoes } from './perfil.js';
 
 export function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
-// ---------- recompensa diária ----------
-let dailyT = 0, dailyShown = false;
+// ---------- presente diário: está dentro das moedas e muda de cor todos os dias ----------
+const CORES_DIA = ['#e5484d', '#f2711c', '#12a150', '#0e9aa7', '#2f6fed', '#8b5cf6', '#e0457b'];
+const diaLisboa = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(Date.now()).map(x => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day) / 864e5; };
+let dailyT = 0;
 function syncDaily() {
-  const d = A.user && A.user.daily; $('dbadge').classList.toggle('hidden', !(d && d.ready)); clearTimeout(dailyT);
-  if (d && !d.ready) dailyT = setTimeout(loadMe, (d.wait + 5) * 1000); // à meia-noite volta a haver prémio
+  const d = A.user && A.user.daily, ha = !!(d && d.ready), b = $('bDaily'); clearTimeout(dailyT);
+  b.classList.toggle('hidden', !ha); $('saldo').classList.toggle('pronto', ha);
+  if (d && !d.ready) dailyT = setTimeout(loadMe, (d.wait + 5) * 1000); // à meia-noite volta a haver presente
+  if (!ha) return;
+  b.style.background = CORES_DIA[diaLisboa() % CORES_DIA.length];
+  $('dqtd').textContent = '+' + d.amounts[d.done]; b.setAttribute('aria-label', 'Receber o presente de hoje: ' + d.amounts[d.done] + ' moedas');
 }
-// abre sozinha uma vez por visita, só no menu e se houver prémio
-function offerDaily() { if (dailyShown || convite.sala || S.inRoom || A.modal || !A.user || !A.user.daily.ready) return; dailyShown = true; openModal('daily'); }
-function renderDaily() {
-  const body = $('mbody'), d = A.user.daily, msg = h('p', { class: 'phint' }); body.textContent = '';
-  msg.textContent = d.ready ? 'Entra todos os dias para receberes mais. Se falhares um dia, recomeça no dia 1.' : 'Volta amanhã para receberes ' + d.amounts[d.done % 7] + ' moedas.';
-  const claim = async e => {
-    const b = e.currentTarget; b.disabled = true; const r = await api('/api/daily', 'POST', {});
-    if (r.status === 401) return logout(true);
-    if (r.ok) { SFX.play('coin'); setUser(r.d.user); toast('+' + r.d.amount + ' moedas'); } else { toast(r.d.error || 'Erro.'); await loadMe(); }
-    if (A.modal === 'daily') renderDaily();
-  };
-  body.append(h('h2', { id: 'mtitle' }, 'Recompensa diária'), msg,
-    h('ol', { class: 'days' }, d.amounts.map((n, i) => h('li', { class: i < d.done ? 'done' : d.ready && i === d.done ? 'now' : '' }, h('span', null, 'Dia ' + (i + 1)), i < d.done ? h('i', { 'aria-label': 'recebido' }, '✓') : icon('coin'), h('b', null, String(n))))),
-    d.ready ? h('button', { class: 'btn green full', onclick: claim }, 'Receber ' + d.amounts[d.done] + ' moedas') : h('button', { class: 'btn full', onclick: closeModal }, 'Fechar'));
+async function receberPresente() {
+  const b = $('bDaily'); if (b.disabled || !A.user || !A.user.daily.ready) return;
+  b.disabled = true; const r = await api('/api/daily', 'POST', {}); b.disabled = false;
+  if (r.status === 401) return logout(true);
+  if (!r.ok) { toast(r.d.error || 'Erro.'); return loadMe(); }
+  SFX.play('coin'); setUser(r.d.user);
+  const d = r.d.user.daily; toast('+' + r.d.amount + ' moedas. Amanhã há mais ' + d.amounts[d.done % 7] + '.');
 }
 export function setUser(u) { A.user = u; syncDaily(); renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 export async function loadMe() {
   if (!A.token) { renderProfile(); return; }
   const r = await api('/api/me');
-  if (r.ok) { setUser(r.d.user); refreshFriends(); if (!$('nick').value) $('nick').value = r.d.user.username; offerDaily(); }
+  if (r.ok) { setUser(r.d.user); refreshFriends(); if (!$('nick').value) $('nick').value = r.d.user.username; }
   else if (r.status === 401) logout(true); else renderProfile();
 }
 function onAuthed(d) {
   A.token = d.token; store.set('agar_token', d.token); setUser(d.user); enviar('autenticar', { token: d.token });
-  if (!$('nick').value) $('nick').value = d.user.username; refreshFriends(); closeModal(); toast('Bem-vindo, ' + d.user.username + '!'); offerDaily();
+  if (!$('nick').value) $('nick').value = d.user.username; refreshFriends(); closeModal(); toast('Bem-vindo, ' + d.user.username + '!');
 }
 export function logout(silent) {
   A.token = ''; store.set('agar_token', ''); A.fr = null; setUser(null); enviar('terminarSessao'); renderBadge(); updateFriendsHud();
@@ -140,7 +139,7 @@ export function iniciarConta() {
   // uma região guardada que deixou de existir impediria de ligar
   if (regiao()) carregarRegioes().then(l => { if (regioes && !l.some(r => r.url === regiao())) { store.set('agar_regiao', ''); location.reload(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
-  $('bDaily').onclick = () => openModal(A.user ? 'daily' : 'auth');
+  $('saldo').onclick = e => { if (!e.target.closest('.plus')) receberPresente(); };
   addEventListener('hashchange', voltaDoGoogle); // na app iOS o código chega sem recarregar a página
-  registarJanela('daily', renderDaily); registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);
+  registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);
 }

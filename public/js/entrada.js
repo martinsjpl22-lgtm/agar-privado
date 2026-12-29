@@ -7,7 +7,7 @@ import { SFX } from './som.js';
 import { meuCorpo, marcarDivisao } from './mundo.js';
 import { menuOpen } from './ui/dom.js';
 import { showMenu } from './ui/menu.js';
-import { closeModal } from './ui/janelas.js';
+import { closeModal, fecharNav } from './ui/janelas.js';
 import { usePower } from './ui/poderes.js';
 
 const mouse = { x: 0, y: 0, visto: false };
@@ -32,7 +32,7 @@ function enviarDirecao() {
 
 function teclas() {
   addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
+    if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (fecharNav()) return; if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
     if (menuOpen() || !S.inRoom || e.ctrlKey || e.metaKey) return;
     if (e.key >= '1' && e.key <= '9' && A.powers && A.powers[+e.key - 1]) { usePower(A.powers[+e.key - 1].id); return; }
     const k = e.key.toLowerCase();

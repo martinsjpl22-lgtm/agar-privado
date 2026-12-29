@@ -4,7 +4,7 @@ import { S, A } from '../estado.js';
 import { enviar } from '../rede.js';
 import { joinRoom } from '../jogar.js';
 import { h } from './dom.js';
-import { registarJanela } from './janelas.js';
+import { registarJanela, cabecalhoAmigos } from './janelas.js';
 
 export function fillRooms() {
   const ul = $('xrooms'); if (!ul) return; ul.textContent = '';
@@ -37,7 +37,7 @@ function renderExtra() {
     h('label', { class: 'row' }, 'Bots', bv, bots),
     h('label', { class: 'row' }, 'N\u00edvel dos bots', lvl),
     h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, modo, bots: +bots.value, level: lvl.value, macros: macros.checked, zoomLivre: zoom.checked }) }, 'Criar sala'));
-  body.append(h('h2', { id: 'mtitle' }, 'Salas'), msg, h('div', { class: 'xgrid' }, colA, colB));
+  body.append(cabecalhoAmigos('extra'), msg, h('div', { class: 'xgrid' }, colA, colB));
   fillRooms(); enviar('listarSalas');
 }
 

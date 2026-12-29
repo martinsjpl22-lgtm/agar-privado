@@ -6,7 +6,7 @@ import { paintSkin } from '../desenho/criaturas.js';
 import { updateFriendsHud } from '../hud.js';
 import { joinRoom } from '../jogar.js';
 import { h, toast } from './dom.js';
-import { registarJanela, openModal, closeModal } from './janelas.js';
+import { registarJanela, openModal, closeModal, cabecalhoAmigos, crachaMenu } from './janelas.js';
 import { logout } from './conta.js';
 
 export async function refreshFriends() {
@@ -16,7 +16,7 @@ export async function refreshFriends() {
 }
 export function renderBadge() {
   const b = $('fbadge'); const inc = A.fr ? A.fr.incoming.length : 0, on = A.fr ? A.fr.friends.filter(f => f.online).length : 0;
-  b.classList.toggle('hidden', !(inc || on)); b.classList.toggle('green', !inc); b.textContent = inc || on;
+  b.classList.toggle('hidden', !(inc || on)); b.classList.toggle('green', !inc); b.textContent = inc || on; crachaMenu();
 }
 function friendRow(skin, name, sub, dotOn, actions) {
   const c = h('canvas', { width: 84, height: 84 }); paintSkin(c, skin);
@@ -24,7 +24,7 @@ function friendRow(skin, name, sub, dotOn, actions) {
 }
 function renderFriends() {
   const body = $('mbody'), old = body.querySelector('form.addrow input'), keep = old ? { v: old.value, f: document.activeElement === old } : null; body.textContent = '';
-  body.append(h('h2', { id: 'mtitle' }, 'Amigos'));
+  body.append(cabecalhoAmigos('friends'));
   if (!A.user) { body.append(h('p', null, 'Entra na tua conta para adicionar amigos e ver quem está online.'), h('button', { class: 'btn green full', onclick: () => openModal('auth') }, 'Entrar / Criar conta')); return; }
   const msg = h('p', { role: 'status' }), inp = h('input', { type: 'text', maxlength: 15, placeholder: 'Nome de utilizador do amigo', 'aria-label': 'Nome de utilizador do amigo', autocomplete: 'off' });
   const act = async (path, name, ok) => { const r = await api(path, 'POST', { username: name }); if (r.ok) { if (ok) toast(ok(r.d)); refreshFriends(); } else { msg.className = 'err'; msg.textContent = r.d.error || 'Erro.'; } return r.ok; };

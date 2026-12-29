@@ -6,7 +6,7 @@ import { SFX } from '../som.js';
 import { joinRoom, leaveRoom, nick } from '../jogar.js';
 import { setLb } from '../hud.js';
 import { h, showMsg, menuOpen } from './dom.js';
-import { openModal, closeModal } from './janelas.js';
+import { openModal, closeModal, fecharNav } from './janelas.js';
 import { pbarShow } from './poderes.js';
 import { mnShow } from './servos.js';
 import { novaVida } from './rever.js';
@@ -22,10 +22,10 @@ export function showStats(m) {
 function sndLabel() { $('snd').textContent = SFX.silent() ? 'Ligar o som' : 'Desligar o som'; }
 export function showMenu(msg) {
   sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); $('pgrupo').classList.toggle('hidden', !(S.inRoom && S.alive && G.codigo)); if (!S.inRoom) SFX.game(false);
-  setLb(false); closeModal(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
+  setLb(false); closeModal(); fecharNav(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (convite.sala ? 'Entrar na sala ' + convite.sala : 'Jogar');
-  $('extra').classList.toggle('hidden', S.inRoom); $('rapida').classList.toggle('hidden', S.inRoom || !!convite.sala); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
+  $('rapida').classList.toggle('hidden', S.inRoom || !!convite.sala); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom); $('rever').classList.toggle('hidden', !(S.inRoom && !S.alive));
 }
 // a pausa fecha sozinha ao fim de 5 s
@@ -48,7 +48,6 @@ export function iniciarMenu() {
     else joinRoom(false, convite.sala || 'GERAL');
   };
   $('rapida').onclick = () => joinRoom(false, 'RAPIDA');
-  $('extra').onclick = () => openModal('extra');
   $('leave').onclick = leaveRoom;
   $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
   $('hlvl').onchange = e => enviar('configurarSala', { nivel: e.target.value });

@@ -2,6 +2,13 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Menu principal mais simples
+- Ecrã principal só com **Menu**, moedas, Jogar, Relâmpago e Loja.
+- O **Menu** junta Amigos, Perfil, Opções e Administrador. **Salas** e **Grupo** passaram para separadores dentro de Amigos.
+- O presente diário está dentro das moedas, com uma cor para cada dia da semana: um toque e recebes. Deixou de abrir uma janela sozinho.
+- A app iOS não precisa de atualização.
+- Testar: `npm test`; abrir o jogo na horizontal, tocar no presente e no botão Menu.
+
 ## Entrar com Google
 - Botão **Entrar com Google** (site, PWA e app iOS 1.2), visível quando há um ID de cliente configurado. Conta com o mesmo email: entra nela; senão cria uma nova com 300 moedas.
 - Testar: `npm test` (inclui `testes/google.test.js`, com uma Google de mentira).

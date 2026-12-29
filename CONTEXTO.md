@@ -17,7 +17,7 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 
 ## Regras do jogo (onde estão)
 - **Moedas** (`contas/db.js`, `jogo/constantes.js`): conta nova começa com 300. Só a Sala Geral dá moedas, no fim de cada vida: 1 por cada 100 pontos acima de 40 + 1 por peixe comido, até 100 (`coinsFor`).
-- **Recompensa diária** (`contas/diaria.js`): 10, 15, 20, 25, 30, 40, 75 em 7 dias seguidos; falhar um dia recomeça. Muda à meia-noite de Lisboa.
+- **Recompensa diária** (`contas/diaria.js`): 10, 15, 20, 25, 30, 40, 75 em 7 dias seguidos; falhar um dia recomeça. Muda à meia-noite de Lisboa. No menu é o presente dentro das moedas: uma cor por dia da semana, um toque e recebe (não há janela).
 - **Missões** (`contas/missoes.js`): três por dia, só Sala Geral, prémios de 10 a 20.
 - **Loja** (`contas/catalogo.js`): 28 skins por raridade (comum, rara, épica, lendária) e poderes por unidade. Os bots só usam comuns e raras. Desenho das skins em `public/js/desenho/criaturas.js` (`SK`).
 - **Criaturas por massa** (`TIERS`): Girino 40, Peixinho 200, Caranguejo 1 000, Peixe 2 000, Lula 5 000, Tartaruga 7 500, Raia 10 000, Tubarão 12 500, Orca 15 000, Baleia 18 000; máximo 22 500.
@@ -28,6 +28,8 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 - **Poderes** (`jogo/poderes.js`): Rede, Jato, Escudo de bolha, Íman, Concha do cardume.
 
 ## Interface (para não estragar)
+- Menu principal (escolhido pelo dono): botão **Menu** em cima à esquerda (Amigos, Perfil, Opções, Administrador), moedas com o presente em cima à direita, nome + Jogar e Relâmpago ao meio, Loja em baixo à direita. Salas e Grupo são separadores da janela Amigos.
+- O dono não gostou do redesenho "claro e minimalista" (dezembro 2026, revertido): manter o aspeto atual.
 - `public/style.css`: variáveis no topo, letra Baloo 2 local; alterar a regra certa, não empilhar no fim.
 - `#hud div` tem `pointer-events:none`: só botões, campos e `#mnBox` recebem toques (sem isto as listas não abrem no iPhone).
 - O canvas confirma o tamanho em cada imagem (o iPhone desfocava ao rodar). Só horizontal no telemóvel.

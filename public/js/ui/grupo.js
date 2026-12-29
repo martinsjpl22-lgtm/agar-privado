@@ -4,7 +4,7 @@ import { S, G } from '../estado.js';
 import { enviar, quandoLigado } from '../rede.js';
 import { nick } from '../jogar.js';
 import { h, toast } from './dom.js';
-import { openModal, registarJanela } from './janelas.js';
+import { openModal, registarJanela, cabecalhoAmigos, nomeGrupo } from './janelas.js';
 
 const guardado = () => { try { return JSON.parse(sessionStorage.getItem('fish_grupo')); } catch (e) { return null; } };
 const guardar = v => { try { v ? sessionStorage.setItem('fish_grupo', JSON.stringify(v)) : sessionStorage.removeItem('fish_grupo'); } catch (e) {} };
@@ -13,7 +13,10 @@ let modo = store.get('agar_modo_grupo') === 'relampago' ? 'relampago' : 'classic
 
 const entrar = (codigo, chave) => quandoLigado(() => enviar('grupoEntrar', { codigo, chave: chave || '', nome: nick() }));
 
-function crachá() { const n = G.membros.length, b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n); $('pgrupo').textContent = 'Grupo (' + n + ')'; }
+function crachá() {
+  const n = G.membros.length, b = $('gbadge'); b.textContent = n ? 'Grupo de ' + n : ''; b.classList.toggle('hidden', !n); $('pgrupo').textContent = 'Grupo (' + n + ')';
+  const aba = document.querySelector('#mbody [data-aba=grupo]'); if (aba) aba.textContent = nomeGrupo();
+}
 
 // chamada por mensagens.js
 export function aoGrupo(d) {
@@ -74,6 +77,6 @@ function desenhar() {
   if (erro) corpo.append(h('p', { class: 'err', role: 'alert' }, erro));
 }
 export function iniciarGrupo() {
-  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('h2', { id: 'mtitle' }, 'Grupo'), h('div', { id: 'gbody' })); desenhar(); });
-  $('bGrupo').onclick = $('pgrupo').onclick = () => openModal('grupo');
+  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(cabecalhoAmigos('grupo'), h('div', { id: 'gbody' })); desenhar(); });
+  $('pgrupo').onclick = () => openModal('grupo');
 }

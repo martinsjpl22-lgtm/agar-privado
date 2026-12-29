@@ -5,14 +5,14 @@ import { api } from '../api.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { h, icon, toast } from './dom.js';
-import { registarJanela, openModal } from './janelas.js';
+import { registarJanela, openModal, crachaMenu } from './janelas.js';
 import { setUser, logout } from './conta.js';
 
 let aba = 'missoes';
 
 export function crachaMissoes() {
   const n = (A.user && A.user.missoes && A.user.missoes.prontas) || 0, b = $('pbadge');
-  b.textContent = n || ''; b.classList.toggle('hidden', !n);
+  b.textContent = n || ''; b.classList.toggle('hidden', !n); crachaMenu();
 }
 // aviso do servidor: uma vida na Sala Geral avançou as missões
 export function missoesMudaram(d) {
