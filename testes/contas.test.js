@@ -152,6 +152,24 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     r = await call('/api/servos', 'GET', null, tcAdm); assert.deepStrictEqual(r.d, { ligado: true, modo: 'farm' }); ok('/api/servos devolve o estado guardado');
     r = await call('/api/servos', 'POST', { ligado: false }, tcAdm); await wait(200); assert.strictEqual(cnt(), 0);
     we.close(); await wait(200); }
+  { const rm = rooms.get(initR.sala), minsOf = oid => [...rm.players.values()].filter(q => q.minion && q.owner === oid).length;
+    const ridRui = de(wr, 'entrou').pop().id; wr.msgs.length = 0; // o Rui já está nesta sala desde antes
+    let r = await call('/api/admin/bots', 'POST', { username: 'Rui', permitido: true }, tcAdm); assert.strictEqual(r.d.botAccess, true);
+    r = await call('/api/servos', 'POST', { ligado: true, modo: 'track' }, tr); assert.deepStrictEqual(r.d, { ligado: true, modo: 'track' }); await wait(200);
+    assert.deepStrictEqual(de(wr, 'estadoServos').pop(), { ligado: true, modo: 'track', n: 40 }); assert.strictEqual(minsOf(ridRui), 40);
+    ok('administrador autoriza o Rui a comandar os seus próprios bots (aplica-se logo, sem sair da sala), sem o tornar administrador');
+    const wadm = await wsOpen(); wadm.enviar({ autenticar: { token: tcAdm } }); await wait(200); wadm.enviar({ entrar: { sala: initR.sala } }); await wait(250);
+    const ridAdm = de(wadm, 'entrou').pop().id;
+    wadm.enviar({ servos: { ligado: true, modo: 'feed' } }); await wait(200);
+    assert.strictEqual(minsOf(ridRui), 40); assert.strictEqual(minsOf(ridAdm), 40);
+    ok('cada um tem os seus 40 bots, independentes dos do outro');
+    r = await call('/api/admin/bots', 'POST', { username: 'Rui', permitido: false }, tcAdm); await wait(200);
+    assert.strictEqual(minsOf(ridRui), 0); assert.strictEqual(minsOf(ridAdm), 40);
+    assert.strictEqual((await call('/api/servos', 'GET', null, tr)).s, 403);
+    wr.msgs.length = 0; wr.enviar({ servos: { ligado: true, modo: 'track' } }); await wait(200);
+    assert(!de(wr, 'estadoServos').length && minsOf(ridRui) === 0);
+    ok('revogar tira a autorização e desliga os bots do Rui na hora; o administrador continua com os seus');
+    wadm.enviar({ servos: { ligado: false } }); await wait(200); wadm.close(); await wait(200); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.enviar({ entrar: { criar: true, publica: true, bots: 0, nome: 'P' } }); pr.enviar({ entrar: { criar: true, bots: 0, nome: 'R' } }); await wait(300);
     const cu = de(pu, 'entrou')[0], cr = de(pr, 'entrou')[0]; assert(/^\d{4}$/.test(cu.sala) && /^\d{4}$/.test(cr.sala) && cu.publica === true && cr.publica === false);

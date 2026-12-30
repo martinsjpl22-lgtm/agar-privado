@@ -37,10 +37,18 @@ export function criarServidor(cfg = lerConfig()) {
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
-      // bots de administrador mudados de fora (ex.: /api/servos): aplica já, se estiver a jogar
-      if ('minions' in f && s.admin && s.p && s.sala && !s.sala.soAdmin) {
+      // bots de administrador (ou de quem tem autorização) mudados de fora (ex.: /api/servos): aplica já, se estiver a jogar
+      if ('minions' in f && s.podeBots && s.p && s.sala && !s.sala.soAdmin) {
         const r = s.sala.setMinions(s.p, f.minions.on, f.minions.mode);
         s.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
+      }
+      // o administrador deu ou tirou a autorização para comandar bots: aplica já (tirar desliga os bots desta sessão na hora)
+      if ('botAccess' in f) {
+        s.podeBots = s.admin || !!f.botAccess;
+        if (!f.botAccess && !s.admin && s.p && s.sala) {
+          const r = s.sala.setMinions(s.p, false);
+          s.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
+        }
       }
     }
   }

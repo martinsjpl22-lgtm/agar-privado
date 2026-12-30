@@ -2,10 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
-## Bots de administrador ligam-se sozinhos
-- A preferência (ligado/desligado e o modo) fica guardada na conta. Sempre que o administrador entra numa sala (qualquer uma, incluindo ao mudar de sala com um grupo), os bots aparecem sozinhos no mesmo estado em que ficaram — não é preciso carregar outra vez no botão.
+## Bots de administrador ligam-se sozinhos; autorizar amigos sem os tornar administradores
+- A preferência (ligado/desligado e o modo) fica guardada na conta. Sempre que a pessoa entra numa sala (qualquer uma, incluindo ao mudar de sala com um grupo), os bots aparecem sozinhos no mesmo estado em que ficaram — não é preciso carregar outra vez no botão.
+- O administrador pode autorizar outra conta a comandar os seus próprios bots (`POST /api/admin/bots { username, permitido }`), sem lhe dar os outros poderes de administrador. Tirar a autorização desliga os bots dessa pessoa na hora.
+- Também dá para ligar/desligar por fora do jogo com `GET`/`POST /api/servos` (autenticado com o login normal) — ver `ferramentas/servos.js`.
 - Não se ligam sozinhos na sala de testes de carga (`CARGA`), para não falsear as medidas.
-- Testar: `npm test` (inclui o caso em `testes/contas.test.js`).
+- Testar: `npm test` (inclui os casos em `testes/contas.test.js`).
 
 ## Menu principal mais simples
 - Ecrã principal só com **Menu**, moedas, Jogar, Relâmpago e Loja.

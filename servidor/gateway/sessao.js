@@ -4,7 +4,7 @@ import * as missoes from '../contas/missoes.js';
 import { dayOf } from '../contas/diaria.js';
 import { clean, ZOOM_MIN } from '../jogo/constantes.js';
 import { parseOwned, packOwned } from '../contas/catalogo.js';
-import { eAdmin } from '../contas/papeis.js';
+import { eAdmin, podeComandarBots } from '../contas/papeis.js';
 import { protocolo, VERSAO } from '../protocolo.js';
 import { Ritmo } from './limites.js';
 import { emFila } from '../contas/fila.js';
@@ -15,7 +15,7 @@ const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sessao {
   constructor(ligacao, ctx) {
-    this.ligacao = ligacao; this.ctx = ctx; this.sala = null; this.p = null; this.user = null; this.admin = false;
+    this.ligacao = ligacao; this.ctx = ctx; this.sala = null; this.p = null; this.user = null; this.admin = false; this.podeBots = false;
     this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo(); this.grupo = null;
     ligacao.aoMensagem = (dados, binario) => this.receber(dados, binario);
     ligacao.aoFechar = () => this.encerrar();
@@ -52,7 +52,7 @@ export class Sessao {
     if (!id) return this.responder({ sessao: { ok: false } });
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
-      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null }); this.admin = eAdmin(u);
+      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, botAccess: !!u.botAccess }); this.admin = eAdmin(u); this.podeBots = podeComandarBots(u);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));
     }).catch(e => console.error('auth', e.message)).finally(() => { this.aAutenticar = null; });
@@ -69,7 +69,7 @@ export class Sessao {
     const { matchmaking, db } = this.ctx, p = this.p, sala = this.sala, d = m[m.msg];
     switch (m.msg) {
       case 'autenticar': this.autenticar(d.token); break;
-      case 'terminarSessao': { const u = this.user; this.setUser(null); if (this.admin && p) sala.setMinions(p, false); this.admin = false; if (u) this.ctx.presencaMudou(u.id); break; }
+      case 'terminarSessao': { const u = this.user; this.setUser(null); if (this.podeBots && p) sala.setMinions(p, false); this.admin = false; this.podeBots = false; if (u) this.ctx.presencaMudou(u.id); break; }
       case 'entrar': {
         // espera pela sessão, para entrar já com o nome e a skin da conta
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
@@ -106,7 +106,7 @@ export class Sessao {
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
       case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
-      case 'servos': if (p && this.admin) {
+      case 'servos': if (p && this.podeBots) {
         const r = sala.setMinions(p, d.ligado === undefined ? null : d.ligado, d.modo);
         this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
         if (this.user) { // fica guardado na conta: a próxima sala (ou a próxima vez que entrares) já liga sozinho
@@ -154,7 +154,7 @@ export class Sessao {
   entrar(sala, nome) {
     this.sala = sala; this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '');
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
-    if (this.admin && this.user && this.user.minions && this.user.minions.on && !sala.soAdmin) { // segue-te: liga-se sozinho onde quer que entres
+    if (this.podeBots && this.user && this.user.minions && this.user.minions.on && !sala.soAdmin) { // segue-te: liga-se sozinho onde quer que entres
       const r = sala.setMinions(this.p, true, this.user.minions.mode);
       this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
     }

@@ -3,7 +3,7 @@ import { SKINS, POWERS, POWER_IDS, byId, parseOwned, packOwned } from './catalog
 import * as daily from './diaria.js';
 import { assinar, verificar, verificarAntigo } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
-import { papelDe, eAdmin } from './papeis.js';
+import { papelDe, eAdmin, podeComandarBots } from './papeis.js';
 import { emFila } from './fila.js';
 import crypto from 'node:crypto';
 import { criarGoogle, nomeBase } from './google.js';
@@ -165,12 +165,12 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         hooks.userChanged(me.id, { coins: r.user.coins }); return send(200, { user: pub(r.user), amount: r.amount });
       }
 
-      if (route === 'GET /api/servos') { // bots de administrador: para controlar de fora do jogo (ex.: ferramentas/servos.js)
-        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
+      if (route === 'GET /api/servos') { // bots de administrador (ou de quem o administrador autorizar): para controlar de fora do jogo (ex.: ferramentas/servos.js)
+        if (!podeComandarBots(me)) return fail(403, 'Não tens autorização para comandar bots.');
         const m = me.minions || {}; return send(200, { ligado: !!m.on, modo: m.mode || 'track' });
       }
       if (route === 'POST /api/servos') {
-        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
+        if (!podeComandarBots(me)) return fail(403, 'Não tens autorização para comandar bots.');
         const modo = MINION.MODES.includes(body.modo) ? body.modo : ((me.minions && me.minions.mode) || 'track');
         const val = { on: !!body.ligado, mode: modo };
         await db.updateUser(me.id, { minions: val }); hooks.userChanged(me.id, { minions: val });
@@ -261,6 +261,12 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
           const u = await db.addCoins(t.id, amount);
           hooks.userChanged(t.id, { coins: u.coins }); console.log('admin', me.id, 'moedas', amount, '->', t.id);
           return send(200, { player: info(u) });
+        }
+        if (route === 'POST /api/admin/bots') { // autoriza (ou tira a autorização a) uma conta para comandar os seus próprios bots, sem a tornar administrador
+          const permitido = !!body.permitido;
+          await db.updateUser(t.id, { botAccess: permitido }); hooks.userChanged(t.id, { botAccess: permitido });
+          console.log('admin', me.id, 'bots', permitido, '->', t.id);
+          return send(200, { player: info(t), botAccess: permitido });
         }
         return fail(404, 'Não encontrado.');
       }
