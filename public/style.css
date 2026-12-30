@@ -211,8 +211,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .adm .addrow{margin-top:8px}
 .adm .who small{font-weight:600;font-size:13px;color:var(--ink2);user-select:text;-webkit-user-select:text}
 .admlinha{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:14px;font-weight:600}.admlinha b{font-size:16px;margin-right:4px;font-variant-numeric:tabular-nums}
-.admlinha input{flex:1;min-width:90px;height:36px;padding:0 12px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font-size:16px;font-weight:600;outline:none;user-select:text;-webkit-user-select:text}
-.admlinha .btn{height:36px;padding:0 12px;font-size:14px;border-radius:12px}#admmod{min-width:92px;margin-left:6px}
+.admlinha input{width:100px;height:36px;padding:0 12px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font-size:16px;font-weight:600;outline:none;user-select:text;-webkit-user-select:text}
+.admlinha .btn{height:36px;padding:0 12px;font-size:14px;border-radius:12px}#admmod{min-width:92px;margin-left:auto}
 .adm .who{margin:8px 0 0;font-size:16px;font-weight:700;color:var(--ink)}
 .mpanel:has(#admq) :is(#admq,.admsel){height:38px;font-size:16px}
 .admsel{flex:1;width:100%;border-radius:15px;border:0;background:var(--fill);font-weight:700;font-size:16px;padding:0 14px}
