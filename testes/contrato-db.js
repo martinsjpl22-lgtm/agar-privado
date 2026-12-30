@@ -13,6 +13,7 @@ export async function contratoDb(name, db, ok) {
   assert.strictEqual((await db.findByName('rui')).id, b.id); assert.strictEqual((await db.findByEmail('a@x.pt')).id, a.id); assert.strictEqual((await db.findByIds([a.id, b.id])).length, 2); ok('pesquisas');
   assert.strictEqual((await db.findById(a.id)).role, 'jogador'); await db.updateUser(a.id, { role: 'admin' }); assert.strictEqual((await db.findById(a.id)).role, 'admin'); ok('papel guardado na conta');
   await db.updateUser(a.id, { licenca: { key: 'k', estado: 'active', expira: null, em: 5 } }); assert.deepStrictEqual((await db.findById(a.id)).licenca, { key: 'k', estado: 'active', expira: null, em: 5 }); assert(!(await db.findById(b.id)).licenca); ok('key dos bots guardada na conta');
+  assert.strictEqual((await db.findById(a.id)).mod || false, false); await db.updateUser(a.id, { mod: true }); assert.strictEqual((await db.findById(a.id)).mod, true); assert(!(await db.findById(b.id)).mod); ok('Mod guardado na conta');
   const u = await db.updateUser(a.id, { skin: 'solar', owned: ['solar', 'orca'] }); assert.strictEqual(u.skin, 'solar'); assert.deepStrictEqual((await db.findById(a.id)).owned, ['solar', 'orca']); ok('atualizar skin e skins compradas');
   await db.createFriendship(a.id, b.id, a.id); await assert.rejects(db.createFriendship(b.id, a.id, b.id), e => e.code === 'exists');
   assert.deepStrictEqual(await db.getFriendship(b.id, a.id), { requester: a.id, status: 'pending' });

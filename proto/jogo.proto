@@ -89,6 +89,7 @@ message DoServidor {
     Grupo grupo = 19;
     FimPartida fim_partida = 20;
     Missoes missoes = 21;
+    ContaMudou conta_mudou = 22;
   }
 }
 
@@ -126,6 +127,7 @@ message EstadoServos { bool ligado = 1; string modo = 2; uint32 n = 3; }
 message ListaSalas { repeated SalaPublica salas = 1; }
 message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; string modo = 5; }
 message AmigosMudaram {}
+message ContaMudou {}                    // um administrador mudou o que a conta pode fazer: pedir /api/me
 message Missoes { uint32 prontas = 1; }  // as missões avançaram: quantas há para receber
 // só para os bots de uma conta (convidados com bilhete): onde está o dono e o modo que ele escolheu
 message Dono { uint32 id = 1; string modo = 2; bool vivo = 3; uint32 x = 4; uint32 y = 5; uint32 massa = 6; }

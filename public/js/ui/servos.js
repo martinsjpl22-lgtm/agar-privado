@@ -4,7 +4,7 @@ import { S, A } from '../estado.js';
 import { enviar } from '../rede.js';
 import { api } from '../api.js';
 import { h, toast } from './dom.js';
-import { registarJanela, openModal } from './janelas.js';
+import { registarJanela, openModal, closeModal } from './janelas.js';
 import { setUser, loadMe, logout, copiarUid } from './conta.js';
 import { pbarShow } from './poderes.js';
 
@@ -20,7 +20,8 @@ const tempo = () => { const s = Math.round(falta()); return s === Infinity ? 'Se
 const ESTADOS = { nenhuma: 'Sem key', expired: 'Key expirada', revoked: 'Key revogada', invalid: 'Key inválida', indisponivel: 'Key por confirmar' };
 
 export function renderMinions() {
-  const ver = !!A.user && S.inRoom, adm = ver && keyAtiva(), btn = $('mnBtn'), box = $('mnBox');
+  if (A.modal === 'bots' && !(A.user && A.user.mod)) closeModal(); // tiraram-lhe o Mod com a janela aberta
+  const ver = !!A.user && A.user.mod && S.inRoom, adm = ver && keyAtiva(), btn = $('mnBtn'), box = $('mnBox');
   btn.classList.toggle('hidden', !ver); btn.classList.toggle('on', MN.on); $('mnN').textContent = MN.on ? MN.n : '';
   if (!adm) { box.classList.add('hidden'); return; }
   box.textContent = ''; box.classList.toggle('info', !!MN.info);
@@ -39,7 +40,7 @@ export const mnShow = on => { $('mnBox').classList.toggle('hidden', !on); $('mnB
 export async function botsMudaram(antes) {
   if (!antes || MN.on) return;
   const tinha = keyAtiva() || (A.user && A.user.bots.ativa); await loadMe();
-  if (tinha && A.user && !keyAtiva()) toast('Bots parados: ' + ESTADOS[A.user.bots.estado].toLowerCase() + '.');
+  if (tinha && A.user && A.user.mod && !keyAtiva()) toast('Bots parados: ' + ESTADOS[A.user.bots.estado].toLowerCase() + '.');
 }
 
 // ---------- janela Bots ----------

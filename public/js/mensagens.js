@@ -12,7 +12,7 @@ import { cdEnd, renderPowerBar, tickBar } from './ui/poderes.js';
 import { MN, renderMinions, botsMudaram, contarKey } from './ui/servos.js';
 import { updateHud, updateFriendsHud, onEvent } from './hud.js';
 import { fillRooms } from './ui/salas.js';
-import { logout, renderProfile } from './ui/conta.js';
+import { logout, loadMe, renderProfile } from './ui/conta.js';
 import { refreshFriends } from './ui/amigos.js';
 import { renderShop } from './ui/loja.js';
 import { aoGrupo, erroGrupo, aoLigar, temGrupo } from './ui/grupo.js';
@@ -82,6 +82,7 @@ const tratadores = {
   estadoServos(d) { const antes = MN.on; if (antes !== d.ligado) contarKey(); MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); botsMudaram(antes); },
   listaSalas(d) { S.rooms = d.salas; if (A.modal === 'extra') fillRooms(); },
   amigosMudaram() { refreshFriends(); },
+  contaMudou() { loadMe(); },
 };
 
 export function tratarMensagem(tipo, dados) { emit('mensagem', [tipo, dados]); const f = tratadores[tipo]; if (f) f(dados); }

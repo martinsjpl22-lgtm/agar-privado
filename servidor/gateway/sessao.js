@@ -23,7 +23,7 @@ export class Sessao {
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
   }
-  get podeBots() { return !!this.user && licencaAtiva(this.user.licenca); } // só com key válida, administradores incluídos
+  get podeBots() { return !!this.user && (this.admin || this.user.mod) && licencaAtiva(this.user.licenca); } // Mod ligado e key válida (a key também é precisa aos administradores)
   // liga, desliga ou muda os bots da conta; fica guardado e a sala seguinte já começa assim
   async mudarBots({ ligado, modo, nome }) {
     const u = this.user, r = await this.ctx.bots.mudar(u.id, { ligado, modo, nome });
@@ -63,7 +63,7 @@ export class Sessao {
     if (!id) return this.responder({ sessao: { ok: false } });
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
-      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null }); this.admin = eAdmin(u);
+      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod }); this.admin = eAdmin(u);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));
     }).catch(e => console.error('auth', e.message)).finally(() => { this.aAutenticar = null; });

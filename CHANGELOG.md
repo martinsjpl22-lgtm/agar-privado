@@ -2,6 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Gerir users e Mod
+- Administrador: **Gerir users** junta moedas, Mod e estatísticas. Escolhe-se a conta na lista, pelo nome ou pelo UID.
+- **Mod** (sim ou não) dá o menu dos bots a uma conta. Os administradores têm-no sempre; quem joga sem conta nunca. A key continua a ser precisa.
+- A janela Bots passou a um só ecrã.
+- Testar: `npm test`.
+
 ## Bots como convidados, comandados pelo jpl-server
 - Os bots de uma conta deixam de ser peças da sala: são 40 convidados que o `jpl-server` liga ao jogo e comanda. Entram na sala do dono, seguem-no e mudam de modo na hora.
 - Sem nome escolhido, cada um tem o seu. Aparecem na classificação como qualquer jogador.

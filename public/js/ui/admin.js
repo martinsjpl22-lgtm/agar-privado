@@ -1,5 +1,5 @@
 // Painel de administrador (só aparece para contas de administrador; o servidor volta a confirmar).
-import { $, fmtT, fmtDur, fmtDate, nomeDaSala } from '../util.js';
+import { $, fmtN, fmtT, fmtDur, fmtDate, nomeDaSala } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { renderProfile, logout } from './conta.js';
@@ -8,53 +8,73 @@ import { registarJanela, closeModal } from './janelas.js';
 import { joinRoom } from '../jogar.js';
 
 async function renderAdmin(tab) {
-  tab = tab || A.admTab || 'coins'; A.admTab = tab;
+  tab = tab || A.admTab || 'users'; A.admTab = tab;
   const body = $('mbody'); body.textContent = '';
-  const sel = h('select', { class: 'admsel', 'aria-label': 'Jogador' }, h('option', { value: '' }, 'A carregar jogadores…'));
-  const tabs = h('div', { class: 'tabs' }, ...[['coins', 'Moedas'], ['stats', 'Estatísticas'], ['server', 'Servidor']].map(([k, t]) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => renderAdmin(k) }, t)));
+  const tabs = h('div', { class: 'tabs' }, ...[['users', 'Gerir users'], ['server', 'Servidor']].map(([k, t]) => h('button', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => renderAdmin(k) }, t)));
   if (tab === 'server') return renderServidor(body, tabs);
-  const pane = h('div', { class: 'adm' }), msg = h('p', { class: 'err', role: 'alert' });
-  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, h('div', { class: 'addrow' }, sel), pane, msg);
-  const r = await api('/api/admin/users'); if (A.modal !== 'admin') return;
+  renderUsers(body, tabs);
+}
+
+// escolhe-se a conta (lista, nome ou UID) e aparece tudo sobre ela: moedas, Mod e estatísticas
+async function renderUsers(body, tabs) {
+  const busca = h('input', { type: 'search', id: 'admq', placeholder: 'Nome ou UID', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Procurar por nome ou UID' });
+  const sel = h('select', { class: 'admsel', 'aria-label': 'Jogador' }, h('option', { value: '' }, 'A carregar jogadores…'));
+  const ficha = h('div', { class: 'adm' }), msg = h('p', { class: 'err', role: 'alert' });
+  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, h('div', { class: 'addrow' }, busca, sel), ficha, msg);
+  const r = await api('/api/admin/users'); if (!ficha.isConnected) return;
   if (!r.ok) { if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.'; return; }
-  sel.textContent = ''; sel.append(h('option', { value: '' }, 'Escolhe um jogador (' + r.d.users.length + ')'), ...r.d.users.map(n => h('option', { value: n }, n)));
-  if (A.admSel && r.d.users.includes(A.admSel)) sel.value = A.admSel;
-  const call = async (path, data) => {
-    msg.textContent = ''; if (!sel.value) { msg.textContent = 'Escolhe um jogador.'; return null; }
-    const x = await api(path, 'POST', { username: sel.value, ...data }); if (x.ok) return x.d;
+  const pedir = async (path, data = {}) => {
+    msg.textContent = ''; const x = await api(path, 'POST', { username: sel.value, ...data }); if (x.ok) return x.d;
     if (x.status === 401) logout(true); else msg.textContent = x.d.error || 'Erro.'; return null;
   };
-  if (tab === 'coins') {
-    const amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Moedas', 'aria-label': 'Quantidade de moedas' }), who = h('p', { class: 'who' });
-    const show = p => { who.textContent = p.username + ': ' + p.coins + ' moedas'; if (A.user && p.username === A.user.username) { A.user.coins = p.coins; renderProfile(); } };
-    const look = async () => { who.textContent = ''; const d = sel.value && await call('/api/admin/lookup', {}); if (d) show(d.player); };
-    const give = async sign => { const n = Math.round(Math.abs(+amt.value)); if (!n) { msg.textContent = 'Escreve quantas moedas.'; return; }
-      const d = await call('/api/admin/coins', { amount: sign * n }); if (d) { show(d.player); toast((sign > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas a ' + d.player.username + '.'); } };
-    sel.onchange = () => { A.admSel = sel.value; look(); };
-    pane.append(h('div', { class: 'addrow' }, amt, ...[100, 1000, 10000].map(n => h('button', { class: 'btn gray q', onclick: () => { amt.value = n; } }, String(n)))),
-      h('div', { class: 'quick' }, h('button', { class: 'btn green', onclick: () => give(1) }, 'Dar'), h('button', { class: 'btn red', onclick: () => give(-1) }, 'Tirar')), who);
-    look();
-  } else {
-    const grid = h('div', { class: 'astats' });
-    const load = async () => {
-      grid.textContent = ''; if (!sel.value) return;
-      const d = await call('/api/admin/stats', {}); if (!d || A.modal !== 'admin') return; const s = d.stats;
-      const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
-      const items = [
-        ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
-        ['UID', s.uid], ['Bots', s.bots.ativa ? (s.bots.restante === null ? 'Key sem limite' : 'Key: ' + fmtDur(s.bots.restante)) : 'Sem key válida'], ['Moedas', d.player.coins], ['Partidas', s.games], ['Mortes', s.deaths],
-        ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
-        ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0],
-        ['Skins', s.skins], ['Amigos', s.friends],
-        ['Poderes', pw.length ? pw.map(([k, n]) => pe(k) + ' ' + n).join('  ') : 'Nenhum'],
-        ['Última vez', fmtDate(s.last_seen)], ['Conta criada', fmtDate(s.created)],
-      ];
-      grid.append(...items.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v)))));
-    };
-    sel.onchange = () => { A.admSel = sel.value; load(); };
-    pane.append(grid, h('p', { class: 'anote' }, 'Partidas, mortes, tempo, comidas e pontos contam a partir de 22/12/2026.'));
-    if (!A.powers) api('/api/skins').then(x => { if (x.ok) { A.skins = x.d.skins; A.powers = x.d.powers; } load(); }); else load();
-  }
+  let volta = 0;
+  const abrir = async () => {
+    A.admSel = sel.value; msg.textContent = ''; const n = ++volta; if (!sel.value) { ficha.textContent = ''; return; }
+    if (!A.powers) { const x = await api('/api/skins'); if (x.ok) { A.skins = x.d.skins; A.powers = x.d.powers; } }
+    const d = await pedir('/api/admin/stats'); if (!d || n !== volta || !ficha.isConnected) return; // entretanto escolheu outra
+    ficha.textContent = ''; ficha.append(...fichaDe(d, pedir));
+  };
+  // a busca filtra a lista; se só sobrar uma conta, abre-a
+  const filtrar = () => {
+    const q = busca.value.trim().toLowerCase(), l = r.d.users.filter(u => !q || u.username.toLowerCase().includes(q) || u.uid.startsWith(q)), antes = sel.value;
+    sel.textContent = ''; sel.append(h('option', { value: '' }, l.length ? 'Escolhe um jogador (' + l.length + ')' : 'Ninguém com esse nome ou UID'), ...l.map(u => h('option', { value: u.username }, u.username)));
+    sel.value = q && l.length === 1 ? l[0].username : l.some(u => u.username === antes) ? antes : ''; if (sel.value !== antes) abrir();
+  };
+  filtrar(); busca.oninput = filtrar; sel.onchange = abrir;
+  if (r.d.users.some(u => u.username === A.admSel)) { sel.value = A.admSel; abrir(); }
+}
+function fichaDe({ player, stats: s }, pedir) {
+  const saldo = h('b', { id: 'admsaldo' }, fmtN(player.coins)), amt = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Moedas', 'aria-label': 'Quantidade de moedas' });
+  const dar = async sinal => {
+    const n = Math.round(Math.abs(+amt.value)); if (!n) return toast('Escreve quantas moedas.');
+    const d = await pedir('/api/admin/coins', { username: player.username, amount: sinal * n }); if (!d) return;
+    saldo.textContent = fmtN(d.player.coins); if (A.user && player.username === A.user.username) { A.user.coins = d.player.coins; renderProfile(); }
+    toast((sinal > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas a ' + player.username + '.');
+  };
+  const opcao = (v, t) => h('button', { class: 'tab', type: 'button', disabled: s.admin, onclick: async () => {
+    if (s.mod === v) return; const d = await pedir('/api/admin/mod', { username: player.username, ativo: v }); if (!d) return;
+    s.mod = d.mod; marcar(); toast('Mod ' + (d.mod ? 'ligado' : 'desligado') + ' para ' + player.username + '.');
+  } }, t), sim = opcao(true, 'Sim'), nao = opcao(false, 'Não');
+  const marcar = () => { sim.classList.toggle('on', s.mod); nao.classList.toggle('on', !s.mod); }; marcar();
+  const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
+  const itens = [
+    ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
+    ['Key dos bots', s.bots.ativa ? (s.bots.restante === null ? 'Sem limite' : fmtDur(s.bots.restante)) : 'Sem key válida'],
+    ['Partidas', s.games], ['Mortes', s.deaths], ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
+    ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0], ['Skins', s.skins], ['Amigos', s.friends],
+    ['Poderes', pw.length ? pw.map(([k, n]) => pe(k) + ' ' + n).join('  ') : 'Nenhum'], ['Última vez', fmtDate(s.last_seen)], ['Conta criada', fmtDate(s.created)],
+  ];
+  return [
+    h('p', { class: 'who' }, player.username, h('small', null, ' UID ' + s.uid)),
+    h('div', { class: 'xgrid' },
+      h('div', { class: 'xcol' }, h('div', { class: 'row' }, 'Moedas', saldo),
+        h('div', { class: 'addrow' }, amt, ...[100, 1000].map(n => h('button', { class: 'btn gray q', type: 'button', onclick: () => { amt.value = n; } }, String(n)))),
+        h('div', { class: 'quick' }, h('button', { class: 'btn green', type: 'button', onclick: () => dar(1) }, 'Dar'), h('button', { class: 'btn red', type: 'button', onclick: () => dar(-1) }, 'Tirar'))),
+      h('div', { class: 'xcol' }, h('div', { class: 'row' }, 'Mod'), h('div', { class: 'tabs', id: 'admmod', role: 'group', 'aria-label': 'Mod' }, sim, nao),
+        h('p', { class: 'phint' }, s.admin ? 'Os administradores têm sempre o Mod.' : 'Com Sim, a conta passa a ter o botão dos bots. Continua a precisar de uma key.'))),
+    h('h3', { class: 'shsec' }, 'Estatísticas'), h('div', { class: 'astats' }, itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v))))),
+    h('p', { class: 'anote' }, 'Partidas, mortes, tempo, comidas e pontos contam a partir de 22/12/2026.'),
+  ];
 }
 
 // medidas do servidor e teste de carga (uma sala só de bots, que se desliga sozinha)

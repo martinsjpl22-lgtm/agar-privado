@@ -8,3 +8,5 @@ const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 export const listaAdmins = texto => new Set([DONO, ...String(texto || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)]);
 export const papelDe = (u, admins) => { const e = String(u.email).toLowerCase(); return admins.has(e) || admins.has(sha(e)) ? 'admin' : u.role || 'jogador'; };
 export const eAdmin = u => !!u && u.role === 'admin';
+// quem tem o menu dos bots: os administradores e as contas a quem eles ligaram o Mod (a key é outra coisa, e também é precisa)
+export const temMod = u => eAdmin(u) || !!(u && u.mod);

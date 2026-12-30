@@ -95,7 +95,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     for (const a of [0, 1.5, 'x', 99999999]) { r = await call('/api/admin/coins', 'POST', { username: 'Zeca', amount: a }, tc); assert.strictEqual(r.s, 400); }
     r = await call('/api/admin/coins', 'POST', { username: 'Fantasma', amount: 5 }, tc); assert.strictEqual(r.s, 404); ok('quantidade inválida → 400, jogador inexistente → 404');
     r = await call('/api/admin/users', 'GET', null, tr); assert.strictEqual(r.s, 403);
-    r = await call('/api/admin/users', 'GET', null, tc); assert(['Ana', 'Chefe', 'Rui', 'Zeca'].every(n => r.d.users.includes(n))); ok('lista de nomes só para o administrador');
+    r = await call('/api/admin/users', 'GET', null, tc); assert(['Ana', 'Chefe', 'Rui', 'Zeca'].every(n => r.d.users.some(u => u.username === n && /^\d{9}$/.test(u.uid)))); ok('lista de nomes só para o administrador');
     r = await call('/api/admin/stats', 'POST', { username: 'Zeca' }, tr); assert.strictEqual(r.s, 403);
     r = await call('/api/admin/stats', 'POST', { username: 'Zeca' }, tc); assert(r.s === 200 && r.d.stats.games === 0 && r.d.stats.powers.rede === 19 && r.d.stats.created > 0 && r.d.stats.online === false); ok('estatísticas de um jogador (só administrador)'); }
 
@@ -162,6 +162,11 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     for (const [k, erro] of [['JPL-nada', /errada/], ['JPL-velha', /expirou/], ['JPL-fim', /revogada/], ['', /Escreve/]]) { const x = await key(k, tcAdm); assert(x.s === 400 && erro.test(x.d.error), k); }
     licencasEmBaixo = true; assert.strictEqual((await key('JPL-boa', tcAdm)).s, 503); licencasEmBaixo = false; ok('key errada, expirada, revogada ou sem resposta: recusada com o motivo');
     let x = await key(' JPL-boa ', tcAdm); assert(x.s === 200 && x.d.user.bots.ativa && x.d.user.bots.restante > 3590 && x.d.user.bots.restante <= 3600); assert(!JSON.stringify(x.d).includes('JPL-boa'), 'a key não volta ao cliente');
+    { // Mod: dado por um administrador; sem ele nem com key se usam os bots
+      const mod = (username, ativo, tok = tcAdm) => call('/api/admin/mod', 'POST', { username, ativo }, tok);
+      assert(uAdm.mod === true && uRui.mod === false); assert.strictEqual((await key('JPL-boa', tr)).s, 403); assert.strictEqual((await mod('Rui', true, tr)).s, 403); assert.strictEqual((await mod('Chefe', false)).s, 400);
+      assert.strictEqual((await mod('Rui', true)).d.mod, true); await wait(100); assert.strictEqual(de(wr, 'contaMudou').length, 1); assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.mod, true); assert.strictEqual((await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats.mod, true);
+      ok('Mod: só um administrador o liga; a conta fica logo a saber'); }
     x = await key('JPL-boa', tr); assert(x.s === 400 && /outra conta/.test(x.d.error)); ok('a key fica presa à primeira conta que a usa');
 
     botsEmBaixo = true; x = await servos({ ligado: true }, tcAdm); assert(x.s === 503 && /não responde/.test(x.d.error) && !(await ver(tcAdm)).ligado && !app.frotas.de(uAdm.id)); botsEmBaixo = false; ok('servidor dos bots em baixo: diz porquê e não fica nada ligado');
@@ -178,6 +183,8 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
 
     keys.set('JPL-rui', { uso: 7200 }); x = await key('JPL-rui', tr); assert(x.d.user.bots.especial && x.d.user.bots.restante === 7200); const idRui = de(wr, 'entrou').pop().id; await servos({ ligado: true, modo: 'track' }, tr); await wait(200);
     assert(bots(idRui).length === N && bots(b.id).length === N); ok('uma conta normal com key especial tem os seus próprios bots');
+    await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: false }, tcAdm); await wait(200); assert(!bots(idRui).length && bots(b.id).length === N); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await ver(tr)).ligado, false);
+    await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: true }, tcAdm); await servos({ ligado: true }, tr); await wait(200); assert.strictEqual(bots(idRui).length, N); ok('tirar o Mod pára logo os bots dessa conta');
     const envelhecer = async (nome, ms) => { const u = await user(nome), licenca = { ...u.licenca, em: Date.now() - ms }; await app.db.updateUser(u.id, { licenca }); for (const s of app.presenca.sessoes(u.id)) s.user.licenca = licenca; };
     pedidosKey = 0; await app.reconfirmarKeys(); assert.strictEqual(pedidosKey, 0, 'confirmadas há pouco'); keys.get('JPL-rui').estado = 'revoked'; await envelhecer('Rui', 11 * 60e3); await app.reconfirmarKeys(); await wait(200);
     assert(pedidosKey === 1 && !bots(idRui).length && bots(b.id).length === N); assert.strictEqual(de(wr, 'estadoServos').pop().ligado, false); assert.strictEqual((await ver(tr)).key.estado, 'revoked'); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await servos({ ligado: false }, tr)).s, 200);

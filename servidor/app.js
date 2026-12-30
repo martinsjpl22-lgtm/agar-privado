@@ -48,9 +48,10 @@ export function criarServidor(cfg = lerConfig()) {
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }
-    if ('licenca' in f) vigiarBots();
+    if ('licenca' in f || 'mod' in f) vigiarBots();
+    if ('mod' in f) for (const s of presenca.sessoes(id)) s.responder({ contaMudou: {} });
   }
-  // key revogada ou expirada: os bots dessa conta param na hora
+  // key revogada ou expirada, ou Mod tirado: os bots dessa conta param na hora
   function vigiarBots() {
     for (const f of [...frotas.contas.values()]) { const s = [...presenca.sessoes(f.id)][0]; if (s && s.user && !s.podeBots) frotas.desligar(f.id); }
     frotas.vigiar();

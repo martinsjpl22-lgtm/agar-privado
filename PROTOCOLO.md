@@ -58,7 +58,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
 | `configurarSala` | `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só o anfitrião, nunca na Sala Geral. |
 | `reiniciar` | — | Só o anfitrião. |
-| `servos` | `ligado?`, `modo` | Bots da conta (`feed`, `track`, `shooter`, `farm`). Só com key válida, administradores incluídos. |
+| `servos` | `ligado?`, `modo` | Bots da conta (`feed`, `track`, `shooter`, `farm`). Só com Mod e key válida (a key também é precisa aos administradores). |
 | `listarSalas` | — | Pede as salas públicas. |
 | `grupoCriar` | `nome` | Cria um grupo (e sai do anterior). Resposta: `grupo`. |
 | `grupoEntrar` | `codigo`, `nome`, `chave` | Entra pelo código. Com a `chave` recebida antes, volta ao mesmo lugar depois de a ligação cair. |
@@ -87,6 +87,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `listaSalas` | `salas[] { codigo, jogadores, bots, maximo, modo }` | |
 | `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, lider, ausente }` | A cada mudança no grupo. `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
 | `fimPartida` | `lugares[]`, `posicao`, `jogadores`, `massa`, `pico`, `comidos`, `intervalo` | Acabou o tempo (Relâmpago). Ao fim de `intervalo` s vem `reinicio`. |
+| `contaMudou` | — | Um administrador ligou ou desligou o Mod: pedir `/api/me`. |
 | `amigosMudaram` | — | Algum amigo mudou de estado: pedir `/api/friends`. |
 | `pong` | `n` | |
 | `instantaneo` | ver abaixo | `envioHz` vezes por segundo. |
@@ -124,14 +125,15 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 
 | Pedido | Resposta |
 |---|---|
-| `GET /api/admin/users` | `users[]`: nomes de todas as contas. |
+| `GET /api/admin/users` | `users[] { username, uid }`: todas as contas. |
+| `POST /api/admin/mod { username, ativo }` | Liga ou desliga o Mod (o menu dos bots) de uma conta. `player`, `mod`. |
 | `POST /api/admin/lookup { username }` | `player { username, coins }`. |
 | `POST /api/admin/stats { username }` | `player`, `stats`. |
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
 | `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `antiBatota`, `carga`. |
 | `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
 
-Bots da conta (qualquer conta com sessão; ver `servidor/contas/licencas.js`):
+Bots da conta (administradores e contas com Mod; os outros levam 403; ver `servidor/contas/licencas.js`):
 
 | Pedido | Resposta |
 |---|---|
