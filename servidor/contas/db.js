@@ -47,6 +47,7 @@ export class FileDb {
     const u = this.d.users.find(x => x.id === id); if (!u) return null;
     if ('username' in f) { const lc = f.username.toLowerCase(); if (this.d.users.some(x => x.id !== id && x.lc === lc)) throw new DbError('name_taken'); u.username = f.username; u.lc = lc; }
     if ('skin' in f) u.skin = f.skin; if ('owned' in f) u.owned = f.owned.slice(); if ('role' in f) u.role = f.role; if ('google' in f) u.google = f.google;
+    if ('minions' in f) u.minions = f.minions;
     this.save(); return clone(u);
   }
   // Recompensa diária: devolve { user, amount } ou null se hoje já foi recebida.
@@ -113,6 +114,7 @@ export class PgDb {
     await this.pool.query('CREATE INDEX IF NOT EXISTS friendships_b ON friendships(b)');
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS google TEXT NOT NULL DEFAULT ''"); // conta Google ligada
     await this.pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google) WHERE google <> ''");
+    await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS minions TEXT NOT NULL DEFAULT ''"); // bots de administrador: ligam-se sozinhos ao entrar numa sala
     await this.pool.query('CREATE TABLE IF NOT EXISTS segredos(nome TEXT PRIMARY KEY, valor TEXT NOT NULL)');
   }
   // o primeiro a gravar ganha; todos os servidores ficam com o mesmo valor
@@ -120,7 +122,7 @@ export class PgDb {
     await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
     return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '' } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions) } : null; }
   async createUser({ email, username, pass, google = '' }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins,google) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS, google]);
@@ -154,6 +156,7 @@ export class PgDb {
     if ('owned' in f) await this.pool.query('UPDATE users SET owned=$1 WHERE id=$2', [f.owned.join(','), id]);
     if ('role' in f) await this.pool.query('UPDATE users SET role=$1 WHERE id=$2', [f.role, id]);
     if ('google' in f) await this.pool.query('UPDATE users SET google=$1 WHERE id=$2', [f.google, id]);
+    if ('minions' in f) await this.pool.query('UPDATE users SET minions=$1 WHERE id=$2', [JSON.stringify(f.minions), id]);
     return this.findById(id);
   }
   async claimDaily(id, today) {

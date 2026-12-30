@@ -137,6 +137,11 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     wc.enviar({ servos: { ligado: true, modo: 'shooter' } }); await wait(250); assert.deepStrictEqual(de(wc, 'estadoServos').pop(), { ligado: true, modo: 'shooter', n: 40 }); assert.strictEqual(cnt(), 40);
     wc.enviar({ servos: { modo: 'feed' } }); await wait(200); assert(de(wc, 'estadoServos').pop().modo === 'feed' && cnt() === 40);
     wc.close(); await wait(300); assert.strictEqual(cnt(), 0); ok('administrador liga 40 bots, muda o modo, e os bots saem com ele'); }
+  { const rm = rooms.get(initR.sala), cnt = () => [...rm.players.values()].filter(q => q.minion).length;
+    const wd = await wsOpen(); wd.enviar({ autenticar: { token: tcAdm } }); await wait(200); wd.enviar({ entrar: { sala: initR.sala } }); await wait(250);
+    assert.deepStrictEqual(de(wd, 'estadoServos').pop(), { ligado: true, modo: 'feed', n: 40 }); assert.strictEqual(cnt(), 40);
+    ok('administrador volta a entrar: os bots ligam-se sozinhos (ficou guardado na conta)');
+    wd.enviar({ servos: { ligado: false } }); await wait(200); wd.close(); await wait(200); assert.strictEqual(cnt(), 0); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.enviar({ entrar: { criar: true, publica: true, bots: 0, nome: 'P' } }); pr.enviar({ entrar: { criar: true, bots: 0, nome: 'R' } }); await wait(300);
     const cu = de(pu, 'entrou')[0], cr = de(pr, 'entrou')[0]; assert(/^\d{4}$/.test(cu.sala) && /^\d{4}$/.test(cr.sala) && cu.publica === true && cr.publica === false);

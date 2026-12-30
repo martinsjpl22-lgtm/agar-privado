@@ -52,7 +52,7 @@ export class Sessao {
     if (!id) return this.responder({ sessao: { ok: false } });
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
-      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv }); this.admin = eAdmin(u);
+      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null }); this.admin = eAdmin(u);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));
     }).catch(e => console.error('auth', e.message)).finally(() => { this.aAutenticar = null; });
@@ -106,7 +106,15 @@ export class Sessao {
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
       case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
-      case 'servos': if (p && this.admin) { const r = sala.setMinions(p, d.ligado === undefined ? null : d.ligado, d.modo); this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } }); } break;
+      case 'servos': if (p && this.admin) {
+        const r = sala.setMinions(p, d.ligado === undefined ? null : d.ligado, d.modo);
+        this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
+        if (this.user) { // fica guardado na conta: a próxima sala (ou a próxima vez que entrares) já liga sozinho
+          const val = { on: r.on, mode: r.mode }; this.user.minions = val;
+          const uid = this.user.id, db = this.ctx.db();
+          if (db) emFila(uid, () => db.updateUser(uid, { minions: val })).catch(e => console.error('minions', e.message));
+        }
+      } break;
       case 'listarSalas': this.responder({ listaSalas: { salas: matchmaking.publicas() } }); break;
       case 'ping': this.responder({ pong: { n: d.n } }); break;
       case 'grupoCriar': this.avisoGrupo(this.ctx.grupos.criar(this, d.nome || (this.user && this.user.username))); break;
@@ -146,6 +154,10 @@ export class Sessao {
   entrar(sala, nome) {
     this.sala = sala; this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '');
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
+    if (this.admin && this.user && this.user.minions && this.user.minions.on && !sala.soAdmin) { // segue-te: liga-se sozinho onde quer que entres
+      const r = sala.setMinions(this.p, true, this.user.minions.mode);
+      this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
+    }
     this.avisarPresenca();
   }
 }

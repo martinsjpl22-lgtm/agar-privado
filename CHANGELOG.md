@@ -2,6 +2,11 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Bots de administrador ligam-se sozinhos
+- A preferência (ligado/desligado e o modo) fica guardada na conta. Sempre que o administrador entra numa sala (qualquer uma, incluindo ao mudar de sala com um grupo), os bots aparecem sozinhos no mesmo estado em que ficaram — não é preciso carregar outra vez no botão.
+- Não se ligam sozinhos na sala de testes de carga (`CARGA`), para não falsear as medidas.
+- Testar: `npm test` (inclui o caso em `testes/contas.test.js`).
+
 ## Menu principal mais simples
 - Ecrã principal só com **Menu**, moedas, Jogar, Relâmpago e Loja.
 - O **Menu** junta Amigos, Perfil, Opções e Administrador. **Salas** e **Grupo** passaram para separadores dentro de Amigos.
