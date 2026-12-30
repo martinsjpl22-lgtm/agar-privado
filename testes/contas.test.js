@@ -142,6 +142,16 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     assert.deepStrictEqual(de(wd, 'estadoServos').pop(), { ligado: true, modo: 'feed', n: 40 }); assert.strictEqual(cnt(), 40);
     ok('administrador volta a entrar: os bots ligam-se sozinhos (ficou guardado na conta)');
     wd.enviar({ servos: { ligado: false } }); await wait(200); wd.close(); await wait(200); assert.strictEqual(cnt(), 0); }
+  { const rm = rooms.get(initR.sala), cnt = () => [...rm.players.values()].filter(q => q.minion).length;
+    let r = await call('/api/servos', 'POST', { ligado: true, modo: 'track' }, tr); assert.strictEqual(r.s, 403); ok('só administrador liga bots por /api/servos');
+    const we = await wsOpen(); we.enviar({ autenticar: { token: tcAdm } }); await wait(200); we.enviar({ entrar: { sala: initR.sala } }); await wait(250);
+    we.msgs.length = 0;
+    r = await call('/api/servos', 'POST', { ligado: true, modo: 'farm' }, tcAdm); assert.deepStrictEqual(r.d, { ligado: true, modo: 'farm' }); await wait(200);
+    assert.strictEqual(cnt(), 40); assert.deepStrictEqual(de(we, 'estadoServos').pop(), { ligado: true, modo: 'farm', n: 40 });
+    ok('/api/servos liga os bots já na sala onde o administrador está, sem precisar do WebSocket');
+    r = await call('/api/servos', 'GET', null, tcAdm); assert.deepStrictEqual(r.d, { ligado: true, modo: 'farm' }); ok('/api/servos devolve o estado guardado');
+    r = await call('/api/servos', 'POST', { ligado: false }, tcAdm); await wait(200); assert.strictEqual(cnt(), 0);
+    we.close(); await wait(200); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.enviar({ entrar: { criar: true, publica: true, bots: 0, nome: 'P' } }); pr.enviar({ entrar: { criar: true, bots: 0, nome: 'R' } }); await wait(300);
     const cu = de(pu, 'entrou')[0], cr = de(pr, 'entrou')[0]; assert(/^\d{4}$/.test(cu.sala) && /^\d{4}$/.test(cr.sala) && cu.publica === true && cr.publica === false);

@@ -8,6 +8,7 @@ import { emFila } from './fila.js';
 import crypto from 'node:crypto';
 import { criarGoogle, nomeBase } from './google.js';
 import * as missoes from './missoes.js';
+import { MINION } from '../jogo/constantes.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
@@ -162,6 +163,18 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       if (route === 'POST /api/daily') {
         const r = await db.claimDaily(me.id, daily.dayOf()); if (!r) return fail(409, 'Já recebeste a recompensa de hoje.');
         hooks.userChanged(me.id, { coins: r.user.coins }); return send(200, { user: pub(r.user), amount: r.amount });
+      }
+
+      if (route === 'GET /api/servos') { // bots de administrador: para controlar de fora do jogo (ex.: ferramentas/servos.js)
+        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
+        const m = me.minions || {}; return send(200, { ligado: !!m.on, modo: m.mode || 'track' });
+      }
+      if (route === 'POST /api/servos') {
+        if (!eAdmin(me)) return fail(403, 'Só para administradores.');
+        const modo = MINION.MODES.includes(body.modo) ? body.modo : ((me.minions && me.minions.mode) || 'track');
+        const val = { on: !!body.ligado, mode: modo };
+        await db.updateUser(me.id, { minions: val }); hooks.userChanged(me.id, { minions: val });
+        return send(200, { ligado: val.on, modo: val.mode });
       }
 
       if (route === 'GET /api/perfil') {

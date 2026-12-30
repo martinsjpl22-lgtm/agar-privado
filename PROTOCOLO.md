@@ -125,6 +125,8 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
 | `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `antiBatota`, `carga`. |
 | `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
+| `GET /api/servos` | Estado guardado dos bots de administrador: `{ ligado, modo }`. |
+| `POST /api/servos { ligado, modo? }` | Liga/desliga os bots de administrador por fora do jogo (sem WebSocket). Fica guardado na conta: aplica-se já, se estiveres a jogar, e também na próxima sala em que entrares. Ver `ferramentas/servos.js`. |
 
 ## Ver as mensagens
 Abre o jogo com `?debug=1`: cada mensagem sai descodificada na consola (`↑` enviada, `↓` recebida) e aparece uma caixa com o ritmo dos estados e das imagens.

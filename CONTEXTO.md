@@ -24,7 +24,7 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 - **Arena** 10 600 × 10 600, 3200 de plâncton, 41 ouriços (quando um rebenta aparece outro), Sala Geral com 23 bots em nível Normal.
 - **Concha de bónus**: 20 s depois de alguém entrar e depois de 60 em 60 s; traz 100 peixinhos só para quem a apanha.
 - **Salas**: código de 4 dígitos; vazias há 30 min são apagadas. Geral e Rápida (Relâmpago: 3 min) são permanentes. `CARGA` é a sala dos testes, só para administradores.
-- **Bots do administrador** (`jogo/servos.js`, `MINION`): 40 bots de 100 de massa que se repõem, modos feed, track, shooter e farm; nunca comem o dono. O estado (ligado/desligado, modo) fica guardado na conta (`contas/db.js`, campo `minions`) e volta a ligar-se sozinho em qualquer sala que o administrador entre depois (menos na `CARGA`).
+- **Bots do administrador** (`jogo/servos.js`, `MINION`): 40 bots de 100 de massa que se repõem, modos feed, track, shooter e farm; nunca comem o dono. O estado (ligado/desligado, modo) fica guardado na conta (`contas/db.js`, campo `minions`) e volta a ligar-se sozinho em qualquer sala que o administrador entre depois (menos na `CARGA`). Também dá para ligar/desligar por fora do jogo, com `GET`/`POST /api/servos` (autenticado com o login da conta, nunca por UID) — `node ferramentas/servos.js --ligar track` é um exemplo de "servidor de bots" à parte.
 - **Poderes** (`jogo/poderes.js`): Rede, Jato, Escudo de bolha, Íman, Concha do cardume.
 
 ## Interface (para não estragar)

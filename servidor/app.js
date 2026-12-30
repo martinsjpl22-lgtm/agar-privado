@@ -37,6 +37,11 @@ export function criarServidor(cfg = lerConfig()) {
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
+      // bots de administrador mudados de fora (ex.: /api/servos): aplica já, se estiver a jogar
+      if ('minions' in f && s.admin && s.p && s.sala && !s.sala.soAdmin) {
+        const r = s.sala.setMinions(s.p, f.minions.on, f.minions.mode);
+        s.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
+      }
     }
   }
   const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
