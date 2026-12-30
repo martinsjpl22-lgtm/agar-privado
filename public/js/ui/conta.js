@@ -9,7 +9,7 @@ import { updateFriendsHud } from '../hud.js';
 import { h, toast, showMsg } from './dom.js';
 import { registarJanela, openModal, closeModal } from './janelas.js';
 import { renderPowerBar } from './poderes.js';
-import { renderMinions } from './servos.js';
+import { renderMinions, receberKey } from './servos.js';
 import { refreshFriends, renderBadge } from './amigos.js';
 import { nick } from '../jogar.js';
 import { crachaMissoes } from './perfil.js';
@@ -35,7 +35,7 @@ async function receberPresente() {
   SFX.play('coin'); setUser(r.d.user);
   const d = r.d.user.daily; toast('+' + r.d.amount + ' moedas. Amanhã há mais ' + d.amounts[d.done % 7] + '.');
 }
-export function setUser(u) { A.user = u; syncDaily(); renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
+export function setUser(u) { receberKey(u); A.user = u; syncDaily(); renderProfile(); if (A.modal === 'settings') { $('mbody').textContent = ''; renderSettings(); } renderPowerBar(); if (S.inRoom) updateFriendsHud(); }
 export async function loadMe() {
   if (!A.token) { renderProfile(); return; }
   const r = await api('/api/me');

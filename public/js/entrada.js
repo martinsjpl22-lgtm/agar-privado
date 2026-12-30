@@ -33,7 +33,7 @@ function enviarDirecao() {
 function teclas() {
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (A.modal) { closeModal(); return; } if (fecharNav()) return; if (S.inRoom) { menuOpen() ? (S.alive && $('menu').classList.add('hidden')) : showMenu(''); } return; }
-    if (menuOpen() || !S.inRoom || e.ctrlKey || e.metaKey) return;
+    if (menuOpen() || A.modal || !S.inRoom || e.ctrlKey || e.metaKey) return;
     if (e.key >= '1' && e.key <= '9' && A.powers && A.powers[+e.key - 1]) { usePower(A.powers[+e.key - 1].id); return; }
     const k = e.key.toLowerCase();
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) split(); }

@@ -1,11 +1,14 @@
-// Bots do administrador ("servos"): jogam com as regras normais e obedecem ao dono. Métodos acrescentados à Room.
-import { CFG, rad, clamp, MINION } from './constantes.js';
+// Bots de um jogador com key ("servos"): jogam com as regras normais e obedecem ao dono. Métodos acrescentados à Room.
+import { CFG, rad, clamp, clean, MINION } from './constantes.js';
 
 export const servos = {
-  // ---------- bots do administrador ----------
   minionsOf(id) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === id && !p.gone) n++; return n; },
   // Liga/desliga e muda o modo dos servos de um dono. Devolve o estado para enviar ao dono.
-  setMinions(o, on, mode) {
+  setMinions(o, on, mode, nome) {
+    if (nome !== undefined && clean(nome) !== (o.minionName || '')) {
+      o.minionName = clean(nome);
+      for (const p of this.players.values()) if (p.minion && p.owner === o.id) { p.name = o.minionName || 'Bot'; this.bc({ jogador: this.fichaDe(p) }); }
+    }
     if (MINION.MODES.includes(mode)) o.minionMode = mode;
     const md = o.minionMode || 'feed';
     if (on === null) { let n = 0; for (const p of this.players.values()) if (p.minion && p.owner === o.id && !p.gone) { p.mode = md; p.hold = false; n++; } return { on: n > 0, mode: md, n }; } // só muda o modo
@@ -17,7 +20,7 @@ export const servos = {
   },
   // Um servo novo num sítio aleatório da arena (como os outros jogadores: longe de células grandes).
   spawnMinion(o) {
-    const p = this.makePlayer('Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = o.minionMode || 'feed'; p.ang = this.rnd() * 6.28;
+    const p = this.makePlayer(o.minionName || 'Bot', true, null, o.skin); p.hue = o.hue; p.minion = true; p.owner = o.id; p.mode = o.minionMode || 'feed'; p.ang = this.rnd() * 6.28;
     this.spawn(p); p.cells[0].m = MINION.MASS; p.peak = MINION.MASS;
     this.bc({ jogador: this.fichaDe(p) }); return p;
   },

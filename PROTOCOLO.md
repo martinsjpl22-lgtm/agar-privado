@@ -46,7 +46,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 |---|---|---|
 | `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
 | `autenticar` | `token` | Sessão iniciada depois de ligado. |
-| `terminarSessao` | — | Passa a convidado; desliga os bots de administrador. |
+| `terminarSessao` | — | Passa a convidado; desliga os bots da conta. |
 | `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre`, `modo` | Entra numa sala (vazio = `GERAL`; `RAPIDA` = Relâmpago aberto a todos) ou cria uma (`criar`; só aí contam `macros`, `zoomLivre` e `modo`: `classico` ou `relampago`). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
 | `entrada` | `dx`, `dy` (sint32, limitados a ±100 000) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
@@ -57,7 +57,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
 | `configurarSala` | `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só o anfitrião, nunca na Sala Geral. |
 | `reiniciar` | — | Só o anfitrião. |
-| `servos` | `ligado?`, `modo` | Bots de administrador (`feed`, `track`, `shooter`, `farm`). Só com papel `admin`. |
+| `servos` | `ligado?`, `modo` | Bots da conta (`feed`, `track`, `shooter`, `farm`). Só com key válida, administradores incluídos. |
 | `listarSalas` | — | Pede as salas públicas. |
 | `grupoCriar` | `nome` | Cria um grupo (e sai do anterior). Resposta: `grupo`. |
 | `grupoEntrar` | `codigo`, `nome`, `chave` | Entra pelo código. Com a `chave` recebida antes, volta ao mesmo lugar depois de a ligação cair. |
@@ -82,7 +82,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `inventario` | `itens[] { poder, quantidade }` | Depois de gastar um poder. |
 | `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
 | `missoes` | `prontas` | Uma vida na Sala Geral mexeu nas missões: quantas têm o prémio por receber. |
-| `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`. |
+| `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`; também quando a key acaba e os bots param. |
 | `listaSalas` | `salas[] { codigo, jogadores, bots, maximo, modo }` | |
 | `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, lider, ausente }` | A cada mudança no grupo. `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
 | `fimPartida` | `lugares[]`, `posicao`, `jogadores`, `massa`, `pico`, `comidos`, `intervalo` | Acabou o tempo (Relâmpago). Ao fim de `intervalo` s vem `reinicio`. |
@@ -128,14 +128,14 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
 | `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `antiBatota`, `carga`. |
 | `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
-| `POST /api/admin/bots { username, permitido }` | Dá ou tira a uma conta (sem a tornar administrador) autorização para comandar os seus próprios bots. Tirar desliga-os logo, se estiver a jogar. |
 
-Estes dois já servem para administradores e para quem tiver autorização (`POST /api/admin/bots`):
+Bots da conta (qualquer conta com sessão; ver `servidor/contas/licencas.js`):
 
 | Pedido | Resposta |
 |---|---|
-| `GET /api/servos` | Estado guardado dos bots: `{ ligado, modo }`. |
-| `POST /api/servos { ligado, modo? }` | Liga/desliga os bots por fora do jogo (sem WebSocket). Fica guardado na conta: aplica-se já, se estiver a jogar, e também na próxima sala em que entrar. Ver `ferramentas/servos.js`. |
+| `GET /api/servos` | `ligado`, `modo`, `nome`, `uid`, `key { ativa, estado, fim, restante }`. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
+| `POST /api/servos { ligado?, modo?, nome? }` | Liga, desliga ou muda os bots. Aplica-se já, se estiver a jogar, e fica guardado para a próxima sala. 403 sem key válida (parar pode-se sempre). Ver `ferramentas/servos.js`. |
+| `POST /api/servos/key { key }` | Confirma a key no servidor de licenças e guarda-a na conta. 400 com o motivo se não serve, 503 se o servidor não responde. |
 
 ## Ver as mensagens
 Abre o jogo com `?debug=1`: cada mensagem sai descodificada na consola (`↑` enviada, `↓` recebida) e aparece uma caixa com o ritmo dos estados e das imagens.

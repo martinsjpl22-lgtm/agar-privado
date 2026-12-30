@@ -9,7 +9,7 @@ import { showMsg, toast, banner } from './ui/dom.js';
 import { showMenu, showStats } from './ui/menu.js';
 import { closeModal } from './ui/janelas.js';
 import { cdEnd, renderPowerBar, tickBar } from './ui/poderes.js';
-import { MN, renderMinions } from './ui/servos.js';
+import { MN, renderMinions, botsMudaram } from './ui/servos.js';
 import { updateHud, updateFriendsHud, onEvent } from './hud.js';
 import { fillRooms } from './ui/salas.js';
 import { logout, renderProfile } from './ui/conta.js';
@@ -78,7 +78,7 @@ const tratadores = {
     const w = $('wonN');
     if (d.ganhas && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(d.ganhas); else if (d.ganhas) toast('Ganhaste ' + fmtN(d.ganhas) + ' moedas'); else if (dif > 0) toast('Recebeste ' + fmtN(dif) + ' moedas!');
   },
-  estadoServos(d) { MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); },
+  estadoServos(d) { const antes = MN.on; MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); botsMudaram(antes); },
   listaSalas(d) { S.rooms = d.salas; if (A.modal === 'extra') fillRooms(); },
   amigosMudaram() { refreshFriends(); },
 };

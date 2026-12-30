@@ -3,12 +3,14 @@ import { SKINS, POWERS, POWER_IDS, byId, parseOwned, packOwned } from './catalog
 import * as daily from './diaria.js';
 import { assinar, verificar, verificarAntigo } from './jwt.js';
 import { hashPw, checkPw } from './senhas.js';
-import { papelDe, eAdmin, podeComandarBots } from './papeis.js';
+import { papelDe, eAdmin } from './papeis.js';
+import { criarLicencas, licencaAtiva, RECONFIRMAR, publico as licencaPublica } from './licencas.js';
+import { uidDe } from './uid.js';
 import { emFila } from './fila.js';
 import crypto from 'node:crypto';
 import { criarGoogle, nomeBase } from './google.js';
 import * as missoes from './missoes.js';
-import { MINION } from '../jogo/constantes.js';
+import { MINION, clean } from '../jogo/constantes.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
@@ -36,15 +38,34 @@ export function lerRegioes(texto) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
+const pub = u => ({ id: u.id, uid: uidDe(u.id), bots: licencaPublica(u.licenca), username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
 
-export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '', googleClientId = '', googleChaves, urlPublico = '', confiarProxy = false }) {
+export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '', googleClientId = '', googleChaves, urlPublico = '', licencasUrl = '', confiarProxy = false }) {
   const google = googleClientId ? criarGoogle({ clientId: googleClientId, segredo, chaves: googleChaves }) : null;
+  const licencas = criarLicencas({ url: licencasUrl });
   let dummy = null, topo = null, topoAte = 0;
   const listaRegioes = lerRegioes(regioes);
   const sign = id => assinar({ sub: id }, segredo, VALIDADE_SESSAO);
   // id da conta de um token válido (0 se não for)
   const verificarToken = h => { const t = String(h || '').replace(/^Bearer /, ''), d = verificar(t, segredo); return d && d.sub > 0 ? d.sub : verificarAntigo(t, segredo); };
+  // pergunta outra vez pela key de uma conta; sem resposta clara fica a última confirmação (e não se insiste durante 1 min)
+  let calado = 0;
+  async function reconfirmarKey(id) {
+    const u = await db.findById(id); if (!u || !u.licenca || Date.now() < calado) return;
+    const { key } = u.licenca, r = await licencas.validar(key, uidDe(id)); if (r.estado === 'indisponivel') { calado = Date.now() + 60000; return; }
+    await emFila(id, async () => {
+      const agora = await db.findById(id); if (!agora.licenca || agora.licenca.key !== key) return; // entretanto pôs outra
+      const licenca = { key, ...r, em: Date.now() }; await db.updateUser(id, { licenca }); hooks.userChanged(id, { licenca });
+    });
+  }
+  // conta com a key em dia: só faz esperar quem ficou sem confirmação válida (ex.: não joga há dias)
+  async function comKey(u) {
+    const l = u.licenca, agora = Date.now();
+    if (!l || l.estado !== 'active' || (l.expira !== null && l.expira <= agora) || agora - l.em < RECONFIRMAR) return u;
+    const p = reconfirmarKey(u.id).catch(e => console.error('key', e.message));
+    if (licencaAtiva(l)) return u;
+    await p; return db.findById(u.id);
+  }
   // conta com o papel atualizado (promove quem está em ADMIN_EMAILS)
   async function utilizador(id) {
     const u = await db.findById(id); if (!u) return null;
@@ -159,22 +180,35 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
 
       const uid = verificarToken(req.headers.authorization); const me = uid ? await utilizador(uid) : null;
       if (!me) return fail(401, 'Sessão inválida. Entra outra vez.');
-      if (route === 'GET /api/me') return send(200, { user: pub(me) });
+      if (route === 'GET /api/me') return send(200, { user: pub(await comKey(me)) });
       if (route === 'POST /api/daily') {
         const r = await db.claimDaily(me.id, daily.dayOf()); if (!r) return fail(409, 'Já recebeste a recompensa de hoje.');
         hooks.userChanged(me.id, { coins: r.user.coins }); return send(200, { user: pub(r.user), amount: r.amount });
       }
 
-      if (route === 'GET /api/servos') { // bots de administrador (ou de quem o administrador autorizar): para controlar de fora do jogo (ex.: ferramentas/servos.js)
-        if (!podeComandarBots(me)) return fail(403, 'Não tens autorização para comandar bots.');
-        const m = me.minions || {}; return send(200, { ligado: !!m.on, modo: m.mode || 'track' });
-      }
+      // bots da conta: também se controlam de fora do jogo (ex.: ferramentas/servos.js)
+      const estadoBots = u => { const m = u.minions || {}; return { ligado: !!m.on && licencaAtiva(u.licenca), modo: m.mode || 'track', nome: m.name || '' }; };
+      if (route === 'GET /api/servos') { const u = await comKey(me); return send(200, { ...estadoBots(u), uid: uidDe(u.id), key: licencaPublica(u.licenca) }); }
       if (route === 'POST /api/servos') {
-        if (!podeComandarBots(me)) return fail(403, 'Não tens autorização para comandar bots.');
-        const modo = MINION.MODES.includes(body.modo) ? body.modo : ((me.minions && me.minions.mode) || 'track');
-        const val = { on: !!body.ligado, mode: modo };
-        await db.updateUser(me.id, { minions: val }); hooks.userChanged(me.id, { minions: val });
-        return send(200, { ligado: val.on, modo: val.mode });
+        await comKey(me);
+        return await emFila(me.id, async () => {
+          const u = await db.findById(me.id), m = u.minions || {}, ativa = licencaAtiva(u.licenca);
+          if (!ativa && body.ligado !== false) return fail(403, 'Precisas de uma key válida para usar os bots.'); // parar pode-se sempre
+          const val = { on: body.ligado === undefined ? !!m.on : !!body.ligado, mode: MINION.MODES.includes(body.modo) ? body.modo : m.mode || 'track', name: body.nome === undefined ? m.name || '' : clean(body.nome) };
+          const novo = await db.updateUser(me.id, { minions: val }); hooks.userChanged(me.id, { minions: val });
+          return send(200, estadoBots(novo));
+        });
+      }
+      if (route === 'POST /api/servos/key') {
+        if (limited('key:' + me.id, 10, 600000) || limited('keyip:' + ip, 20, 600000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');
+        const key = String(body.key || '').trim(); if (!key || key.length > 128) return fail(400, 'Escreve a key.');
+        const r = await licencas.validar(key, uidDe(me.id));
+        if (r.estado === 'indisponivel') return fail(503, licencas.configurado ? 'O servidor das keys não responde. Tenta daqui a pouco.' : 'As keys ainda não estão ligadas a este servidor.');
+        if (r.estado !== 'active') return fail(400, { expired: 'Essa key já expirou.', revoked: 'Essa key foi revogada.' }[r.estado] || 'Key errada, ou feita para outro UID.');
+        return await emFila(me.id, async () => {
+          const licenca = { key, ...r, em: Date.now() }, u = await db.updateUser(me.id, { licenca }); hooks.userChanged(me.id, { licenca });
+          return send(200, { user: pub(u) });
+        });
       }
 
       if (route === 'GET /api/perfil') {
@@ -252,7 +286,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         if (route === 'POST /api/admin/lookup') return send(200, { player: info(t) });
         if (route === 'POST /api/admin/stats') {
           const s = await db.getStats(t.id), on = hooks.info(t.id), fr = await db.listFriendships(t.id);
-          return send(200, { player: info(t), stats: { ...s, created: t.created || 0, online: on.online, room: on.room,
+          return send(200, { player: info(t), stats: { ...s, uid: uidDe(t.id), bots: licencaPublica(t.licenca), created: t.created || 0, online: on.online, room: on.room,
             skins: owned(t).length, powers: invOf(t), friends: fr.filter(r => r.status === 'accepted').length } });
         }
         if (route === 'POST /api/admin/coins') {
@@ -261,12 +295,6 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
           const u = await db.addCoins(t.id, amount);
           hooks.userChanged(t.id, { coins: u.coins }); console.log('admin', me.id, 'moedas', amount, '->', t.id);
           return send(200, { player: info(u) });
-        }
-        if (route === 'POST /api/admin/bots') { // autoriza (ou tira a autorização a) uma conta para comandar os seus próprios bots, sem a tornar administrador
-          const permitido = !!body.permitido;
-          await db.updateUser(t.id, { botAccess: permitido }); hooks.userChanged(t.id, { botAccess: permitido });
-          console.log('admin', me.id, 'bots', permitido, '->', t.id);
-          return send(200, { player: info(t), botAccess: permitido });
         }
         return fail(404, 'Não encontrado.');
       }
@@ -293,5 +321,5 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       return fail(404, 'Não encontrado.');
     } catch (e) { console.error('api', e); return fail(500, 'Erro interno. Tenta outra vez.'); }
   }
-  return { handle, verificarToken, utilizador };
+  return { handle, verificarToken, utilizador, reconfirmarKey };
 }

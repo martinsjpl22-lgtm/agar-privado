@@ -8,5 +8,3 @@ const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 export const listaAdmins = texto => new Set([DONO, ...String(texto || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)]);
 export const papelDe = (u, admins) => { const e = String(u.email).toLowerCase(); return admins.has(e) || admins.has(sha(e)) ? 'admin' : u.role || 'jogador'; };
 export const eAdmin = u => !!u && u.role === 'admin';
-// administrador, ou alguém a quem o administrador deu só o comando dos bots (jogo/servos.js)
-export const podeComandarBots = u => eAdmin(u) || !!(u && u.botAccess);

@@ -2,6 +2,13 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Bots com key e UID de cada conta
+- Cada conta tem um UID de 9 algarismos (Perfil → Estatísticas, Bots → Gerir e painel de administrador).
+- **Menu → Bots**: iniciar/parar, modo e nome; em **Gerir**, adicionar key e ver o tempo restante.
+- Os bots só funcionam com uma key válida para o UID da conta, administrador incluído. Quando expira ou é revogada, param.
+- As keys são criadas no `jpl-server`; o endereço dele vai em `LICENCAS_URL`. Substitui a autorização `POST /api/admin/bots`, que deixou de existir.
+- Testar: `npm test`.
+
 ## Camada de rede do cliente
 - `public/js/rede.js` dividido em regiões, transporte e sessão (`public/js/rede/`). O protocolo, o servidor e a app iOS não mudam.
 - Se o servidor não responder, o jogo passa sozinho a outra região de `REGIOES`, a não ser que tenhas escolhido uma, estejas num grupo ou tenhas um convite. Com uma só região nada muda.

@@ -42,7 +42,7 @@ async function renderAdmin(tab) {
       const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
       const items = [
         ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
-        ['Moedas', d.player.coins], ['Partidas', s.games], ['Mortes', s.deaths],
+        ['UID', s.uid], ['Bots', s.bots.ativa ? (s.bots.restante === null ? 'Key sem limite' : 'Key: ' + fmtDur(s.bots.restante)) : 'Sem key válida'], ['Moedas', d.player.coins], ['Partidas', s.games], ['Mortes', s.deaths],
         ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
         ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0],
         ['Skins', s.skins], ['Amigos', s.friends],

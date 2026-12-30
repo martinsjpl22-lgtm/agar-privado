@@ -16,6 +16,7 @@ import { servirFicheiro } from './estatico.js';
 import { ipDoCliente } from './transporte/ip.js';
 import { protocolo } from './protocolo.js';
 import { publico as missoesDe } from './contas/missoes.js';
+import { RECONFIRMAR } from './contas/licencas.js';
 
 export function criarServidor(cfg = lerConfig()) {
   let db = null, contas = null;
@@ -37,19 +38,9 @@ export function criarServidor(cfg = lerConfig()) {
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
-      // bots de administrador (ou de quem tem autorização) mudados de fora (ex.: /api/servos): aplica já, se estiver a jogar
-      if ('minions' in f && s.podeBots && s.p && s.sala && !s.sala.soAdmin) {
-        const r = s.sala.setMinions(s.p, f.minions.on, f.minions.mode);
-        s.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
-      }
-      // o administrador deu ou tirou a autorização para comandar bots: aplica já (tirar desliga os bots desta sessão na hora)
-      if ('botAccess' in f) {
-        s.podeBots = s.admin || !!f.botAccess;
-        if (!f.botAccess && !s.admin && s.p && s.sala) {
-          const r = s.sala.setMinions(s.p, false);
-          s.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } });
-        }
-      }
+      // bots mudados de fora (/api/servos): aplica já, se estiver a jogar
+      if ('minions' in f && s.p && s.sala && !s.sala.soAdmin && (s.podeBots || !f.minions.on)) s.mudarBots(f.minions.on, f.minions.mode, f.minions.name);
+      if ('licenca' in f) s.vigiarBots(); // key revogada ou expirada: param na hora
     }
   }
   const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
@@ -81,10 +72,15 @@ export function criarServidor(cfg = lerConfig()) {
     }
   })();
 
-  const timers = [setInterval(() => { for (const s of sessoes) s.msgs = 0; }, 1000), setInterval(() => { matchmaking.limpar(); grupos.limpar(); }, 25000)];
+  // keys de quem tem bots ligados: poucas de cada vez, porque o servidor de licenças só aceita 30 pedidos por minuto
+  async function reconfirmarKeys() {
+    const ids = new Set(); for (const s of sessoes) if (s.user && s.p && s.p.minionsOn && Date.now() - s.user.licenca.em > RECONFIRMAR) ids.add(s.user.id);
+    for (const id of [...ids].slice(0, 20)) await contas.reconfirmarKey(id).catch(e => console.error('key', e.message));
+  }
+  const timers = [setInterval(() => { for (const s of sessoes) { s.msgs = 0; s.vigiarBots(); } }, 1000), setInterval(reconfirmarKeys, 60000), setInterval(() => { matchmaking.limpar(); grupos.limpar(); }, 25000)];
   for (const t of timers) t.unref();
   no.iniciar();
 
   function fechar() { parado = true; carga.desligar(); no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
-  return { server, no, matchmaking, presenca, grupos, carga, contadores, pronto, fechar, get db() { return db; } };
+  return { server, no, matchmaking, presenca, grupos, carga, contadores, pronto, fechar, reconfirmarKeys, get db() { return db; } };
 }
