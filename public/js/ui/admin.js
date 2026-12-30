@@ -74,13 +74,13 @@ function fichaDe({ player, stats: s }, pedir) {
   ];
 }
 
-// medidas do servidor e teste de carga (uma sala só de bots, que se desliga sozinha)
+// medidas do servidor e teste de carga (uma sala só de NPC, que se desliga sozinha)
 let volta = 0;
 function renderServidor(body, tabs) {
   const n = ++volta, grid = h('div', { class: 'astats compacta' }), salas = h('p', { class: 'anote' }), estado = h('p', { class: 'who' }), msg = h('p', { class: 'err', role: 'alert' });
   const ver = h('button', { class: 'btn sm hidden', type: 'button', onclick: () => { closeModal(); joinRoom('CARGA'); } }, 'Ver a sala');
-  const num = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '500', value: '100', 'aria-label': 'Bots do teste de carga' });
-  const nivel = h('select', { class: 'sel', id: 'admnivel', onchange: async () => { nivel.blur(); const t = nivel.selectedOptions[0].text; await pedir('/api/admin/nivel', 'POST', { nivel: nivel.value }); if (!msg.textContent) toast('Nível dos bots: ' + t); } },
+  const num = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '500', value: '100', 'aria-label': 'NPC do teste de carga' });
+  const nivel = h('select', { class: 'sel', id: 'admnivel', onchange: async () => { nivel.blur(); const t = nivel.selectedOptions[0].text; await pedir('/api/admin/nivel', 'POST', { nivel: nivel.value }); if (!msg.textContent) toast('Nível dos NPC: ' + t); } },
     [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v }, t)));
   const aberto = () => n === volta && grid.isConnected && A.modal === 'admin';
   const mostrar = d => {
@@ -91,8 +91,8 @@ function renderServidor(body, tabs) {
       ['Anti-batota', d.antiBatota.ignoradas + ' ignoradas, ' + d.antiBatota.cortadas + ' cortes'],
     ];
     grid.textContent = ''; grid.append(...itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v)))));
-    salas.textContent = d.salas.map(s => nomeDaSala(s.codigo) + ': ' + s.jogadores + ' jog. e ' + s.bots + ' bots' + (s.ativa ? '' : ' (em pausa)')).join(' · ');
-    estado.textContent = d.carga.bots ? 'A testar com ' + d.carga.bots + ' bots; desliga-se em ' + fmtT(d.carga.restam) + '.' : 'Teste desligado.';
+    salas.textContent = d.salas.map(s => nomeDaSala(s.codigo) + ': ' + s.jogadores + ' jog. e ' + s.bots + ' NPC' + (s.ativa ? '' : ' (em pausa)')).join(' · ');
+    estado.textContent = d.carga.bots ? 'A testar com ' + d.carga.bots + ' NPC; desliga-se em ' + fmtT(d.carga.restam) + '.' : 'Teste desligado.';
     ver.classList.toggle('hidden', !d.carga.bots); if (document.activeElement !== nivel) nivel.value = d.nivelBots;
   };
   const pedir = async (path, method, data) => {
@@ -101,7 +101,7 @@ function renderServidor(body, tabs) {
     if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.';
   };
   const carga = bots => pedir('/api/admin/carga', 'POST', { bots });
-  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Administrador'), tabs), h('label', { class: 'row' }, 'Nível dos bots nas salas abertas', nivel), grid, salas,
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Administrador'), tabs), h('label', { class: 'row' }, 'Nível dos NPC nas salas abertas', nivel), grid, salas,
     h('h3', { class: 'shsec' }, 'Teste de carga'),
     h('div', { class: 'adm' }, h('div', { class: 'addrow' }, num, h('button', { class: 'btn green', onclick: () => carga(Math.round(+num.value)) }, 'Ligar'), h('button', { class: 'btn red', onclick: () => carga(0) }, 'Desligar')), estado, ver),
     msg, h('p', { class: 'anote' }, 'Corre neste mesmo servidor: enquanto durar, o jogo pode ficar mais lento para todos. Desliga-se sozinho ao fim de 5 minutos.'));

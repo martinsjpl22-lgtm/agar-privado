@@ -298,7 +298,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
           return send(200, hooks.servidor.estado());
         }
         if (route !== 'POST /api/admin/carga') return fail(404, 'Não encontrado.');
-        if (!hooks.servidor.ligar(body.bots, body.nivel)) return fail(400, 'Número de bots inválido (0 a 500).');
+        if (!hooks.servidor.ligar(body.bots, body.nivel)) return fail(400, 'Número de NPC inválido (0 a 500).');
         console.log('admin', me.id, 'carga', Number(body.bots));
         return send(200, hooks.servidor.estado());
       }

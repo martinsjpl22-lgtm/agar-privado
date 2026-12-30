@@ -131,7 +131,7 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 | `POST /api/admin/stats { username }` | `player`, `stats`. |
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
 | `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `nivelBots`, `antiBatota`, `carga`. |
-| `POST /api/admin/nivel { nivel }` | Nível dos bots (`facil`, `normal`, `dificil`) de todas as salas abertas, guardado para os próximos arranques. Devolve as medidas. |
+| `POST /api/admin/nivel { nivel }` | Nível dos NPC (`facil`, `normal`, `dificil`) de todas as salas abertas, guardado para os próximos arranques. Devolve as medidas. |
 | `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
 
 Bots da conta (administradores e contas com Mod; os outros levam 403; ver `servidor/contas/licencas.js`):

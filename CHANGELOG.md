@@ -2,6 +2,9 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## NPC e bots
+- Os peixes do sistema passam a chamar-se **NPC** nos textos; **bots** são só os da key.
+
 ## Grupos simples, tema escuro e menus arrumados
 - **Grupo** serve só para jogar junto: criar um não começa a partida. Cada um escolhe Jogar ou Relâmpago e fica na sala onde já estiver alguém do grupo. Acabaram o líder e as salas privadas.
 - Sala cheia (60 pessoas): abre-se outra do mesmo tipo (Geral 2…), apagada ao fim de 30 min vazia.

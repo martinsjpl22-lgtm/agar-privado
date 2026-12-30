@@ -8,7 +8,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
     npm test
 
 ## Teste de carga
-- No jogo, com uma conta de administrador: painel (coroa) → **Servidor** → número de bots → **Ligar**.
+- No jogo, com uma conta de administrador: painel (coroa) → **Servidor** → número de NPC → **Ligar**.
 - Com jogadores a fingir: `MAX_LIGACOES_IP=500 npm start` e, noutro terminal, `npm run carga -- --clientes 100 --segundos 30` (`--sala GERAL`, `--url wss://...`). Usa só contra um servidor teu.
 
 ## Variáveis de ambiente
