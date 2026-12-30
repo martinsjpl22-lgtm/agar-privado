@@ -5,7 +5,7 @@ import { enviar } from '../rede.js';
 import { api } from '../api.js';
 import { h, toast } from './dom.js';
 import { registarJanela, openModal } from './janelas.js';
-import { setUser, loadMe, logout } from './conta.js';
+import { setUser, loadMe, logout, copiarUid } from './conta.js';
 import { pbarShow } from './poderes.js';
 
 const MN_MODES = [['feed', '🍽️', 'Feed', 'Giram a soltar comida até ficarem vazios'], ['track', '🧲', 'Track', 'Vêm ter contigo e dividem-se para dentro de ti'], ['shooter', '🎯', 'Shooter', 'Disparam o espinho em quem está perto'], ['farm', '💥', 'Farm', 'Explodem nos espinhos']];
@@ -17,9 +17,8 @@ const tempo = () => { const s = Math.max(0, Math.round((A.user.bots.ate - perfor
 const ESTADOS = { nenhuma: 'Sem key', expired: 'Key expirada', revoked: 'Key revogada', invalid: 'Key inválida', indisponivel: 'Key por confirmar' };
 
 export function renderMinions() {
-  $('bBots').classList.toggle('hidden', !A.user);
-  const adm = keyAtiva() && S.inRoom, btn = $('mnBtn'), box = $('mnBox');
-  btn.classList.toggle('hidden', !adm); btn.classList.toggle('on', MN.on); $('mnN').textContent = MN.on ? MN.n : '';
+  const ver = !!A.user && S.inRoom, adm = ver && keyAtiva(), btn = $('mnBtn'), box = $('mnBox');
+  btn.classList.toggle('hidden', !ver); btn.classList.toggle('on', MN.on); $('mnN').textContent = MN.on ? MN.n : '';
   if (!adm) { box.classList.add('hidden'); return; }
   box.textContent = ''; box.classList.toggle('info', !!MN.info);
   const sel = h('select', { class: 'mnsel', 'aria-label': 'Modo dos bots', onchange: e => { MN.mode = e.target.value; try { localStorage.setItem('agar_mn', MN.mode); } catch (x) {} if (MN.on) enviar('servos', { modo: MN.mode }); renderMinions(); } },
@@ -77,7 +76,7 @@ function painelIniciar(pane, msg, d) {
 function painelGerir(pane, msg, d) {
   const estado = h('b', { id: 'btempo' }), atualizar = () => { estado.textContent = keyAtiva() ? tempo() : ESTADOS[d.key.ativa ? 'expired' : d.key.estado]; };
   atualizar(); const t = setInterval(() => (pane.isConnected && A.modal === 'bots' ? atualizar() : clearInterval(t)), 1000);
-  const copia = h('button', { class: 'btn sm', type: 'button', onclick: () => (navigator.clipboard ? navigator.clipboard.writeText(d.uid) : Promise.reject()).then(() => (copia.textContent = 'Copiado!'), () => prompt('O teu UID:', d.uid)) }, 'Copiar');
+  const copia = h('button', { class: 'btn sm', type: 'button', onclick: copiarUid }, 'Copiar');
   const key = h('input', { type: 'text', id: 'btkey', maxlength: 128, placeholder: 'JPL-…', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Key' });
   const botao = h('button', { class: 'btn green', type: 'submit' }, 'Adicionar');
   pane.append(h('div', { class: 'row' }, 'Tempo restante', estado), d.key.fim ? h('div', { class: 'row' }, 'Key', h('b', null, '…' + d.key.fim)) : '',
@@ -94,6 +93,6 @@ function painelGerir(pane, msg, d) {
 }
 
 export function iniciarServos() {
-  registarJanela('bots', renderBots); $('bBots').onclick = () => openModal('bots');
-  $('mnBtn').onclick = () => mnShow($('mnBox').classList.contains('hidden'));
+  registarJanela('bots', renderBots);
+  $('mnBtn').onclick = () => (!keyAtiva() ? openModal('bots') : mnShow($('mnBox').classList.contains('hidden')));
 }

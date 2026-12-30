@@ -3,8 +3,8 @@
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
 ## Bots com key e UID de cada conta
-- Cada conta tem um UID de 9 algarismos (Perfil → Estatísticas, Bots → Gerir e painel de administrador).
-- **Menu → Bots**: iniciar/parar, modo e nome; em **Gerir**, adicionar key e ver o tempo restante.
+- Cada conta tem um UID de 9 algarismos (botão Menu, Perfil → Estatísticas, Bots → Gerir e painel de administrador).
+- **Botão do robô, durante o jogo**: iniciar/parar, modo e nome; em **Gerir**, adicionar key e ver o tempo restante.
 - Os bots só funcionam com uma key válida para o UID da conta, administrador incluído. Quando expira ou é revogada, param.
 - As keys são criadas no `jpl-server`; o endereço dele vai em `LICENCAS_URL`. Substitui a autorização `POST /api/admin/bots`, que deixou de existir.
 - Testar: `npm test`.

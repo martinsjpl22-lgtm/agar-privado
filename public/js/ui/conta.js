@@ -14,7 +14,8 @@ import { refreshFriends, renderBadge } from './amigos.js';
 import { nick } from '../jogar.js';
 import { crachaMissoes } from './perfil.js';
 
-export function renderProfile() { paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
+export const copiarUid = () => (navigator.clipboard ? navigator.clipboard.writeText(A.user.uid) : Promise.reject()).then(() => toast('UID copiado.'), () => prompt('O teu UID:', A.user.uid));
+export function renderProfile() { $('bUid').classList.toggle('hidden', !A.user); $('uid').textContent = A.user ? A.user.uid : ''; paintSkin($('avc'), A.user && A.user.skin); $('coins').textContent = fmtN(A.user ? A.user.coins : 0); for (const b of document.querySelectorAll('[data-plus]')) b.classList.toggle('hidden', !!A.user); $('bAdmin').classList.toggle('hidden', !(A.user && A.user.admin)); renderMinions(); crachaMissoes(); }
 // ---------- presente diário: está dentro das moedas e muda de cor todos os dias ----------
 const CORES_DIA = ['#e5484d', '#f2711c', '#12a150', '#0e9aa7', '#2f6fed', '#8b5cf6', '#e0457b'];
 const diaLisboa = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(Date.now()).map(x => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day) / 864e5; };
@@ -134,6 +135,7 @@ export function iniciarConta() {
   // uma região guardada que deixou de existir impediria de ligar
   if (regiao()) loadEndpoints().then(() => { if (esquecerRegiaoSeSaiu()) location.reload(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
+  $('bUid').onclick = copiarUid;
   $('saldo').onclick = e => { if (!e.target.closest('.plus')) receberPresente(); };
   addEventListener('hashchange', voltaDoGoogle); // na app iOS o código chega sem recarregar a página
   registarJanela('settings', renderSettings); registarJanela('auth', renderAuth);

@@ -74,6 +74,7 @@ small{color:var(--ink2);font-size:13px}
 #pbar .px{position:absolute;top:-5px;right:-5px;background:var(--ink);color:#fff;border-radius:10px;padding:0 6px;font-size:12px;font-weight:700;line-height:19px}
 #pbar .pcd{position:absolute;inset:0;border-radius:14px;display:none;align-items:center;justify-content:center;background:rgba(11,74,99,.72);color:#fff;font-weight:800;font-size:20px}#pbar .pw.cd .pcd{display:flex}
 #mnBox{right:calc(var(--er) + 64px);bottom:calc(var(--eb) + 64px);max-width:min(340px,70vw)}
+.navl .uid{font-size:13px;font-weight:600;min-height:0;padding-top:6px;padding-bottom:8px;color:var(--ink2)}.navl .uid b{user-select:text;-webkit-user-select:text}
 .mnrow{display:flex;align-items:center;gap:6px}
 .mnact{height:40px;border:0;border-radius:12px;padding:0 14px;background:var(--pri);color:#fff;font-weight:700;font-size:15px}.mnact.on{background:var(--ink)}
 .mninfo{width:32px;height:32px;flex:none;border-radius:50%;border:0;background:var(--fill);font-weight:800;font-size:16px;padding:0}.mninfo.on{background:var(--ink);color:#fff}
