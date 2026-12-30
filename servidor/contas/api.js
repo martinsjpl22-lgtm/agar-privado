@@ -68,13 +68,15 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
   }
   // Liga, desliga ou muda os bots de uma conta. Se ela estiver numa sala, aplica-se já; senão, na próxima em que entrar.
   const SEM_MOD = 'A tua conta não tem os bots ativados.';
-  const estadoBots = u => { const m = u.minions || {}; return { ligado: !!m.on && temMod(u) && licencaAtiva(u.licenca), modo: m.mode || 'track', nome: m.name || '' }; };
-  const mudarBots = (id, { ligado, modo, nome }) => emFila(id, async () => {
+  const estadoBots = u => { const m = u.minions || {}; return { ligado: !!m.on && temMod(u) && licencaAtiva(u.licenca), modo: m.mode || 'track', nome: m.name || '', macros: temMod(u) && !!m.macros, zoomLivre: temMod(u) && !!m.zoomLivre }; };
+  const mudarBots = (id, { ligado, modo, nome, macros, zoomLivre }) => emFila(id, async () => {
     const u = await db.findById(id), m = u.minions || {};
     if (ligado !== false && !temMod(u)) return { erro: SEM_MOD };
-    if (ligado !== false && !licencaAtiva(u.licenca)) return { erro: 'Precisas de uma key válida para usar os bots.' }; // parar pode-se sempre
-    const val = { on: ligado === undefined ? !!m.on : !!ligado, mode: FROTA.MODOS.includes(modo) ? modo : m.mode || 'track', name: nome === undefined ? m.name || '' : clean(nome) };
-    const erro = await hooks.bots(u, val); if (erro) val.on = false;
+    const soVantagens = ligado === undefined && modo === undefined && nome === undefined; // macros e zoom livre só pedem Mod
+    if (ligado !== false && !soVantagens && !licencaAtiva(u.licenca)) return { erro: 'Precisas de uma key válida para usar os bots.' }; // parar pode-se sempre
+    const val = { on: ligado === undefined ? !!m.on : !!ligado, mode: FROTA.MODOS.includes(modo) ? modo : m.mode || 'track', name: nome === undefined ? m.name || '' : clean(nome),
+      macros: macros === undefined ? !!m.macros : macros === true, zoomLivre: zoomLivre === undefined ? !!m.zoomLivre : zoomLivre === true };
+    const erro = soVantagens ? '' : await hooks.bots(u, val); if (erro) val.on = false;
     const novo = await db.updateUser(id, { minions: val }); hooks.userChanged(id, { minions: val });
     return erro ? { erro, falhou: true } : estadoBots(novo);
   });

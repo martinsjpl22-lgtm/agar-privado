@@ -50,7 +50,6 @@ export function setLb(open) {
 
 export function updateHud() {
   $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada') + (S.flags.macros ? ' \u00b7 macros' : '') + (S.flags.zoomLivre ? ' \u00b7 zoom' : '');
-  $('hmacros').checked = S.flags.macros; $('hzoom').checked = S.flags.zoomLivre;
   $('bM2').classList.toggle('hidden', !S.flags.macros); $('bM4').classList.toggle('hidden', !S.flags.macros);
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
   $('copy').classList.toggle('hidden', !!S.def);

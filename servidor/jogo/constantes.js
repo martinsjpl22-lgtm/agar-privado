@@ -16,7 +16,7 @@ export const MAX_BOTS = 115;
 export const FROTA = { N: 40, MASSA: 100, FARM: 80, MODOS: ['feed', 'track', 'shooter', 'farm'], ENVIO: 8 }; // ENVIO: recebem 1 em cada 8 estados
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 export const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
-// ritmo de dividir e ejetar: [um a cada N ms, rajada]. As salas com macros deixam fazê-lo mais depressa.
+// ritmo de dividir e ejetar: [um a cada N ms, rajada]. Quem tem macros (contas com Mod) pode fazê-lo mais depressa.
 export const LIMITE_ACAO = { dividir: [130, 1.5], ejetar: [90, 1.5] };
 export const LIMITE_MACROS = { dividir: [40, 4], ejetar: [40, 2.5] };
 export const ZOOM_MIN = 0.4; // quanto se pode afastar a câmara com zoom livre

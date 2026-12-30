@@ -16,12 +16,12 @@ export class Matchmaking {
   }
   codigoNovo() { let c; do { c = String((Math.random() * 10000) | 0).padStart(4, '0'); } while (this.no.obter(c)); return c; }
   // Sala nova pedida por um jogador (ou null se o servidor está cheio).
-  criar({ bots, pub, level, macros, zoomLivre, modo, criador = '' } = {}) {
+  criar({ bots, pub, level, modo, criador = '' } = {}) {
     // ninguém enche o servidor de salas: cada endereço deixa no máximo 3 vazias, e se faltar lugar sai a vazia há mais tempo
     const vazias = [...this.no.salas.values()].filter(s => !s.permanente && !s.humans()).sort((a, b) => a.emptySince - b.emptySince);
     if (criador) { const minhas = vazias.filter(s => s.criador === criador); if (minhas.length >= MAX_VAZIAS_POR_CRIADOR) this.no.remover(minhas[0].code); }
     if (this.no.salas.size >= MAX_SALAS) { const v = vazias.find(s => this.no.salas.has(s.code)); if (!v) return null; this.no.remover(v.code); }
-    const sala = this.no.criarSala(this.codigoNovo(), { bots, skins: SKINS_BOTS, pub: !!pub, level, macros, zoomLivre, modo: nomeDoModo(modo) });
+    const sala = this.no.criarSala(this.codigoNovo(), { bots, skins: SKINS_BOTS, pub: !!pub, level, modo: nomeDoModo(modo) });
     sala.criador = criador; return sala;
   }
   procurar(codigo) { return this.no.obter(String(codigo || 'GERAL').toUpperCase().trim().slice(0, 12)); }

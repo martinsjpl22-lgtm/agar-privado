@@ -172,8 +172,8 @@ t('o motor não usa o relógio do servidor', () => {
   assert.strictEqual(n, 2, 'só emptySince (limpeza de salas)');
 });
 t('sem macros só passa uma divisão e uma bolha de cada vez; com macros passa a rajada', () => {
-  for (const [r, celulas, bolhas] of [[mk(), 2, 1], [new Room('M', { bots: 0, seed: 3, macros: true }), 16, 2]]) {
-    const a = human(r, 'A'); place(a, 3000, 3000, 20000); const quando = r.agora + 1000;
+  for (const [macros, celulas, bolhas] of [[false, 2, 1], [true, 16, 2]]) {
+    const r = mk(), a = human(r, 'A'); r.setFlags(a, { macros, zoomLivre: false }); place(a, 3000, 3000, 20000); const quando = r.agora + 1000;
     for (let i = 0; i < 4; i++) r.split(a, quando);
     assert.strictEqual(a.cells.length, celulas);
     place(a, 3000, 3000, 500); r.ejects.length = 0; for (let i = 0; i < 4; i++) r.eject(a, quando);
@@ -185,15 +185,16 @@ t('segurar o botão (um pedido a cada 100 ms) não perde bolhas, mesmo com o rel
   for (let ms = 1000; ms <= 3000; ms += 100) { const antes = r.ejects.length; r.eject(a, r.agora + Math.floor(ms / 40) * 40); if (r.ejects.length > antes) n++; }
   assert.strictEqual(n, 21);
 });
-t('a Sala Geral nunca tem macros nem zoom livre', () => {
-  assert.deepStrictEqual(new Room('GERAL', { isDefault: true, macros: true, zoomLivre: true }).flags, { macros: false, zoomLivre: false });
-  const g = new Room('GERAL', { isDefault: true }); g.setFlags({ macros: true, zoomLivre: true }); assert.deepStrictEqual(g.flags, { macros: false, zoomLivre: false });
+t('macros e zoom livre são de cada jogador, também na Sala Geral, e só ele é avisado', () => {
+  const g = new Room('GERAL', { isDefault: true, bots: 0 }), ma = [], mb = []; const a = human(g, 'A'), b = human(g, 'B'); a.send = m => { ma.push(m); return true; }; b.send = m => { mb.push(m); return true; };
+  g.setFlags(a, { macros: true, zoomLivre: true }); g.setFlags(a, { macros: true, zoomLivre: true });
+  assert.deepStrictEqual(a.flags, { macros: true, zoomLivre: true }); assert.deepStrictEqual(b.flags, { macros: false, zoomLivre: false }); assert.strictEqual(ma.length, 1); assert.strictEqual(mb.length, 0);
 });
-t('zoom livre: o servidor só envia uma área maior se a sala o permitir', () => {
+t('zoom livre: o servidor só envia uma área maior a quem tem zoom livre', () => {
   const r = new Room('Z', { bots: 0, seed: 5 }), msgs = []; const a = human(r, 'A'); place(a, 5300, 5300, 100);
   a.send = m => { msgs.push(m); return true; }; a.w = 1280; a.h = 720; a.zoom = 0.4;
   const ve = () => { a.known.clear(); r.snapshot(); return Math.max(...msgs.at(-1).instantaneo.plantonNovo.map(q => q.x)) - 5300; };
-  const sem = ve(); r.setFlags({ zoomLivre: true }); const com = ve(); r.setFlags({ zoomLivre: false });
+  const sem = ve(); r.setFlags(a, { macros: false, zoomLivre: true }); msgs.length = 0; const com = ve(); r.setFlags(a, { macros: false, zoomLivre: false });
   assert(com > sem * 1.6, 'alcance sem zoom livre ' + sem + ', com ' + com); assert.strictEqual(ve(), sem);
 });
 t('Relâmpago: começa com mais massa e três vezes mais comida; no fim há resultados, pausa e nova partida', () => {
@@ -219,7 +220,7 @@ t('Relâmpago parado (sem ninguém) recomeça inteiro quando alguém chega; o cl
 t('sala Rápida é permanente, pública, sem anfitrião nem vantagens, e não dá moedas', () => {
   const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 5 }), r = mm.procurar('rapida'); assert(r && r.modo === 'relampago' && r.permanente && !r.isDefault);
   const msgs = [], a = r.addHuman(m => { msgs.push(m); return true; }, 'A'); assert.strictEqual(r.hostId, null); assert(msgs[0].entrou.geral);
-  r.setFlags({ macros: true }); assert(!r.flags.macros); assert(!mm.publicas().some(s => s.codigo === 'RAPIDA'));
+  assert(!mm.publicas().some(s => s.codigo === 'RAPIDA'));
   a.cells[0].m = 5000; a.peak = 5000; const b = r.addHuman(() => true, 'B'); a.cells.length = 0; tick(r, 1); assert.strictEqual(msgs.find(m => m.morte).morte.moedas, undefined);
   r.emptySince = 0; r.removePlayer(a.id); r.removePlayer(b.id); r.emptySince = 0; mm.limpar(); assert(mm.procurar('RAPIDA'));
 });

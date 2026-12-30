@@ -4,7 +4,7 @@ import { S, cam, ecra } from './estado.js';
 import { enviar } from './rede.js';
 import { meuCorpo } from './mundo.js';
 
-// zoom escolhido pelo jogador: só conta se o anfitrião ligar o "zoom livre" (o servidor confirma)
+// zoom escolhido pelo jogador: só conta com o zoom livre ligado (contas com Mod; o servidor confirma)
 let zoom = 1, porEnviar = 0;
 export const zoomAtual = () => (S.flags.zoomLivre ? zoom : 1);
 export const enviarEcra = () => enviar('ecra', { largura: ecra.w, altura: ecra.h, zoom: Math.round(zoomAtual() * 100) });

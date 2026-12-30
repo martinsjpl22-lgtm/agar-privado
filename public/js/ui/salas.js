@@ -21,7 +21,6 @@ function renderExtra() {
   code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); enter(); } };
   const lvl = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (store.get('agar_lvl') || 'normal') }, t)));
   const bots = h('input', { type: 'range', min: 0, max: 115, value: 23 }), bv = h('b', null, '23'); bots.oninput = () => (bv.textContent = bots.value);
-  const macros = h('input', { type: 'checkbox', id: 'xmacros' }), zoom = h('input', { type: 'checkbox', id: 'xzoom' });
   const hint = h('p', { class: 'phint' }), bPub = h('button', { class: 'tab', type: 'button' }, 'P\u00fablica'), bPri = h('button', { class: 'tab', type: 'button' }, 'Privada');
   const sync = () => { A.xpub = pub; bPub.classList.toggle('on', pub); bPri.classList.toggle('on', !pub); hint.textContent = pub ? 'Entra qualquer pessoa. Não dá moedas.' : 'S\u00f3 entra com c\u00f3digo. Não dá moedas.'; };
   bPub.onclick = () => { pub = true; sync(); }; bPri.onclick = () => { pub = false; sync(); }; sync();
@@ -32,11 +31,11 @@ function renderExtra() {
     h('h3', { class: 'shsec' }, 'Entrar com c\u00f3digo'), h('div', { class: 'addrow' }, code, h('button', { class: 'btn green', type: 'button', onclick: enter }, 'Entrar')),
     h('h3', { class: 'shsec' }, 'Salas p\u00fablicas ', h('button', { class: 'btn sm gray', type: 'button', onclick: () => enviar('listarSalas') }, 'Atualizar')), h('ul', { class: 'flist', id: 'xrooms' }));
   const colB = h('div', { class: 'xcol' },
-    h('h3', { class: 'shsec' }, 'Criar sala', h('span', { class: 'xflags' }, h('label', { class: 'chk' }, macros, 'Macros'), h('label', { class: 'chk' }, zoom, 'Zoom livre'))),
+    h('h3', { class: 'shsec' }, 'Criar sala'),
     h('div', { class: 'tabrow' }, h('div', { class: 'tabs' }, bPub, bPri), h('div', { class: 'tabs' }, bCla, bRel)), hint,
     h('label', { class: 'row' }, 'Bots', bv, bots),
     h('label', { class: 'row' }, 'N\u00edvel dos bots', lvl),
-    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, modo, bots: +bots.value, level: lvl.value, macros: macros.checked, zoomLivre: zoom.checked }) }, 'Criar sala'));
+    h('button', { class: 'btn green full', type: 'button', style: 'margin-top:8px', onclick: () => joinRoom(true, null, { pub, modo, bots: +bots.value, level: lvl.value }) }, 'Criar sala'));
   body.append(cabecalhoAmigos('extra'), msg, h('div', { class: 'xgrid' }, colA, colB));
   fillRooms(); enviar('listarSalas');
 }

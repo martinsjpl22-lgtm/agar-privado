@@ -46,6 +46,7 @@ export function criarServidor(cfg = lerConfig()) {
       if ('coins' in f) s.responder({ moedas: { moedas: f.coins, ganhas: f.won || 0 } });
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
+      if (s.p && s.sala && ('mod' in f || 'minions' in f)) s.sala.setFlags(s.p, s.vantagens);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }
     if ('licenca' in f || 'mod' in f) vigiarBots();

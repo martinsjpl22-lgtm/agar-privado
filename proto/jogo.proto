@@ -41,8 +41,7 @@ message Entrar {
   optional uint32 bots = 4;
   bool publica = 5;
   string nivel = 6;
-  bool macros = 7;                   // só ao criar
-  bool zoom_livre = 8;
+  reserved 7, 8;                     // macros e zoom livre passaram a ser de cada conta
   string modo = 9;                   // só ao criar: classico | relampago
 }
 message Sair {}
@@ -54,7 +53,7 @@ message Ejetar {}
 message Ecra { uint32 largura = 1; uint32 altura = 2; uint32 zoom = 3; }
 message UsarPoder { string poder = 1; }
 message Reaparecer { string nome = 1; }
-message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; optional bool macros = 3; optional bool zoom_livre = 4; }
+message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; reserved 3, 4; }
 message Reiniciar {}
 message Servos { optional bool ligado = 1; string modo = 2; }
 message ListarSalas {}
@@ -106,7 +105,7 @@ message Entrou {
   uint32 bots = 8;
   bool geral = 9;
   repeated Jogador jogadores = 10;
-  bool macros = 11;                  // vantagens ligadas pelo anfitrião
+  bool macros = 11;                  // as deste jogador (contas com Mod)
   bool zoom_livre = 12;
   string modo = 13;
   uint32 restante = 14;              // segundos que faltam (0 nos modos sem fim)

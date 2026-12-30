@@ -35,7 +35,7 @@ Build Command: `npm install` · Start Command: `node server.js` · Health Check:
 - **Grupo** (botão dos três pontos): código de convite ou `/?grupo=CODIGO`; o líder começa a partida para todos.
 - **Perfil** (botão da taça): missões diárias, Top 10 da Sala Geral e estatísticas. No fim de uma vida, **Rever** passa os últimos 15 s.
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.
-- Salas próprias: o anfitrião pode ligar **macros** (D, F, E) e **zoom livre** (roda ou dois dedos). Na Sala Geral não existem.
+- Contas com **Mod** (Administrador → Gerir users): na janela Bots, durante o jogo, ligam para si **macros** (D, F, E) e **zoom livre** (roda ou dois dedos), em qualquer sala.
 - Mods: ver [`MODS.md`](MODS.md) (`?mod=exemplo`).
 
 

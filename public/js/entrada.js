@@ -14,7 +14,7 @@ const mouse = { x: 0, y: 0, visto: false };
 const apontar = (x, y) => { mouse.x = x; mouse.y = y; mouse.visto = true; };
 let ejTimer = null;
 export const split = () => { marcarDivisao(); enviar('dividir'); };
-// macros (só em salas onde o anfitrião as liga): dividir várias vezes de seguida
+// macros (contas com Mod, ligadas na janela Bots): dividir várias vezes de seguida
 export const dividirVarias = n => { if (!S.flags.macros) return; for (let i = 0; i < n; i++) split(); };
 export const eject = () => { if (S.inRoom && S.alive && !$('bEject').classList.contains('off')) SFX.play('eject'); enviar('ejetar'); };
 const ejStop = () => { if (ejTimer) { clearInterval(ejTimer); ejTimer = null; } };

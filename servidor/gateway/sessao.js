@@ -23,7 +23,10 @@ export class Sessao {
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
   }
-  get podeBots() { return !!this.user && (this.admin || this.user.mod) && licencaAtiva(this.user.licenca); } // Mod ligado e key válida (a key também é precisa aos administradores)
+  get temMod() { return !!this.user && (this.admin || !!this.user.mod); }
+  // macros e zoom livre que a conta escolheu (janela Bots); sem Mod não há
+  get vantagens() { const m = (this.temMod && this.user.minions) || {}; return { macros: !!m.macros, zoomLivre: !!m.zoomLivre }; }
+  get podeBots() { return !!this.user && this.temMod && licencaAtiva(this.user.licenca); } // Mod ligado e key válida (a key também é precisa aos administradores)
   // liga, desliga ou muda os bots da conta; fica guardado e a sala seguinte já começa assim
   async mudarBots({ ligado, modo, nome }) {
     const u = this.user, r = await this.ctx.bots.mudar(u.id, { ligado, modo, nome });
@@ -64,6 +67,7 @@ export class Sessao {
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
       this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod }); this.admin = eAdmin(u);
+      if (this.p) this.sala.setFlags(this.p, this.vantagens);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));
     }).catch(e => console.error('auth', e.message)).finally(() => { this.aAutenticar = null; });
@@ -85,14 +89,14 @@ export class Sessao {
     const { matchmaking, db } = this.ctx, p = this.p, sala = this.sala, d = m[m.msg];
     switch (m.msg) {
       case 'autenticar': this.autenticar(d.token); break;
-      case 'terminarSessao': { const u = this.user; this.setUser(null); this.admin = false; if (u && ![...this.ctx.presenca.sessoes(u.id)].length) this.ctx.frotas.desligar(u.id); else if (u) this.ctx.frotas.mudouSala(u.id); if (u) this.ctx.presencaMudou(u.id); break; }
+      case 'terminarSessao': { const u = this.user; this.setUser(null); this.admin = false; if (p) sala.setFlags(p, this.vantagens); if (u && ![...this.ctx.presenca.sessoes(u.id)].length) this.ctx.frotas.desligar(u.id); else if (u) this.ctx.frotas.mudouSala(u.id); if (u) this.ctx.presencaMudou(u.id); break; }
       case 'entrar': {
         // espera pela sessão, para entrar já com o nome e a skin da conta
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
         if (p) return;
         let r;
         if (d.criar) {
-          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, macros: d.macros, zoomLivre: d.zoomLivre, modo: d.modo, criador: this.criador() });
+          r = matchmaking.criar({ bots: d.bots, pub: d.publica, level: d.nivel, modo: d.modo, criador: this.criador() });
           if (!r) return this.erro('Servidor cheio de salas. Tenta mais tarde.');
         } else {
           r = matchmaking.procurar(d.sala);
@@ -120,7 +124,7 @@ export class Sessao {
         break;
       }
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
-      case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
+      case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
       case 'servos': if (p && this.user && (this.podeBots || d.ligado === false)) this.mudarBots({ ligado: d.ligado, modo: d.modo }).catch(e => console.error('bots', e.message)); break;
       case 'listarSalas': this.responder({ listaSalas: { salas: matchmaking.publicas() } }); break;
@@ -160,7 +164,7 @@ export class Sessao {
     if (u) this.ctx.contaMudou(id, { missions: u.missions });
   }
   entrar(sala, nome, dono = 0) {
-    this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono);
+    this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono, this.vantagens);
     if (this.frota) return;
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
     if (this.podeBots && this.user.minions && this.user.minions.on && !sala.soAdmin && !this.ctx.frotas.de(this.user.id)) this.mudarBots({ ligado: true }).catch(e => console.error('bots', e.message)); // vão contigo para onde entrares

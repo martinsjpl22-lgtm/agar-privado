@@ -40,7 +40,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     if (k && !k.uid) k.uid = uid;
     if (!k || k.uid !== uid) return dizer(403, { valid: false, status: 'invalid' });
     if (k.estado) return dizer(403, { valid: false, status: k.estado });
-    if (bots) { iniciados++; dizer(200, { started: true, bots: N }); for (let i = 0; i < N; i++) convidados.push(await abrir(server.address().port, { bilhete: ticket })); return; }
+    if (bots) { iniciados++; dizer(200, { started: true, bots: N }); for (let i = 0; i < N; i++) { const c = await abrir(server.address().port, { bilhete: ticket }).catch(() => null); if (!c) break; convidados.push(c); } return; }
     dizer(200, { valid: true, status: 'active', expiresAt: k.expira ? new Date(k.expira).toISOString() : null, ...(k.uso ? { remainingSeconds: k.uso } : {}) });
   });
   await new Promise(r => licencas.listen(0, '127.0.0.1', r));
@@ -170,7 +170,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     x = await key('JPL-boa', tr); assert(x.s === 400 && /outra conta/.test(x.d.error)); ok('a key fica presa à primeira conta que a usa');
 
     botsEmBaixo = true; x = await servos({ ligado: true }, tcAdm); assert(x.s === 503 && /não responde/.test(x.d.error) && !(await ver(tcAdm)).ligado && !app.frotas.de(uAdm.id)); botsEmBaixo = false; ok('servidor dos bots em baixo: diz porquê e não fica nada ligado');
-    x = await servos({ ligado: true, modo: 'farm', nome: ' <Cardume> ' }, tcAdm); assert.deepStrictEqual(x.d, { ligado: true, modo: 'farm', nome: 'Cardume' }); await wait(1300);
+    x = await servos({ ligado: true, modo: 'farm', nome: ' <Cardume> ' }, tcAdm); assert.deepStrictEqual(x.d, { ligado: true, modo: 'farm', nome: 'Cardume', macros: false, zoomLivre: false }); await wait(1300);
     assert(bots(a.id).length === N && bots(a.id).every(b => !b.bot && b.name === 'Cardume') && rm.players.get(a.id).modoBots === 'farm'); assert.deepStrictEqual(de(a.w, 'estadoServos').pop(), { ligado: true, modo: 'farm', n: N });
     const g0 = convidados[0]; assert.strictEqual(de(g0, 'instantaneo').at(-1).dono.modo, 'farm'); ok('com key: os convidados ligam-se com o bilhete e entram na sala do dono, com o nome e o modo pedidos');
     const nada = convidados.length; await assert.rejects(abrir(server.address().port, { bilhete: 'inventado' })); g0.enviar({ entrar: { sala: 'GERAL' } }); g0.enviar({ configurarSala: { bots: 0 } }); g0.enviar({ grupoCriar: { nome: 'x' } }); await wait(150); assert(bots(a.id).length === N && !de(g0, 'grupo').length && convidados.length === nada); ok('bilhete inventado recusado; um convidado só joga, não muda salas nem grupos');
@@ -185,6 +185,11 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     assert(bots(idRui).length === N && bots(b.id).length === N); ok('uma conta normal com key especial tem os seus próprios bots');
     await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: false }, tcAdm); await wait(200); assert(!bots(idRui).length && bots(b.id).length === N); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await ver(tr)).ligado, false);
     await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: true }, tcAdm); await servos({ ligado: true }, tr); await wait(200); assert.strictEqual(bots(idRui).length, N); ok('tirar o Mod pára logo os bots dessa conta');
+    { const v = (d, tok) => call('/api/servos', 'POST', d, tok), dela = () => rm.players.get(idRui).flags, nenhuma = { macros: false, zoomLivre: false }; wr.msgs.length = 0; wa.msgs.length = 0;
+      await servos({ ligado: false }, tr); x = await v({ macros: true, zoomLivre: true }, tr); assert(x.d.macros && x.d.zoomLivre && !x.d.ligado); await wait(100); assert.deepStrictEqual(dela(), { macros: true, zoomLivre: true });
+      assert(de(wr, 'estadoSala').some(e => e.macros && e.zoomLivre) && !de(wa, 'estadoSala').some(e => e.macros)); assert([...rm.players.values()].every(p => p.id === idRui || !p.flags.macros)); assert.strictEqual((await v({ macros: true }, ta)).s, 403);
+      await servos({ ligado: true, modo: 'feed' }, tr); assert((await ver(tr)).macros, 'mexer nos bots não as apaga'); await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: false }, tcAdm); await wait(100); assert.deepStrictEqual(dela(), nenhuma);
+      await call('/api/admin/mod', 'POST', { username: 'Rui', ativo: true }, tcAdm); await servos({ ligado: true }, tr); await wait(150); assert(dela().macros); ok('macros e zoom livre: só para a conta com Mod que as liga, sem precisar de key'); }
     const envelhecer = async (nome, ms) => { const u = await user(nome), licenca = { ...u.licenca, em: Date.now() - ms }; await app.db.updateUser(u.id, { licenca }); for (const s of app.presenca.sessoes(u.id)) s.user.licenca = licenca; };
     pedidosKey = 0; await app.reconfirmarKeys(); assert.strictEqual(pedidosKey, 0, 'confirmadas há pouco'); keys.get('JPL-rui').estado = 'revoked'; await envelhecer('Rui', 11 * 60e3); await app.reconfirmarKeys(); await wait(200);
     assert(pedidosKey === 1 && !bots(idRui).length && bots(b.id).length === N); assert.strictEqual(de(wr, 'estadoServos').pop().ligado, false); assert.strictEqual((await ver(tr)).key.estado, 'revoked'); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await servos({ ligado: false }, tr)).s, 200);

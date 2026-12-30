@@ -2,6 +2,10 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Macros e zoom livre na janela Bots
+- Saíram de Criar sala e das opções do anfitrião. Cada conta com Mod liga-os para si na janela Bots, em qualquer sala (também na Geral), e ficam guardados. Não precisam de key.
+- Testar: `npm test`.
+
 ## Gerir users e Mod
 - Administrador: **Gerir users** junta moedas, Mod e estatísticas. Escolhe-se a conta na lista, pelo nome ou pelo UID.
 - **Mod** (sim ou não) dá o menu dos bots a uma conta. Os administradores têm-no sempre; quem joga sem conta nunca. A key continua a ser precisa.

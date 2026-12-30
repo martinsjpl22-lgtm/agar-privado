@@ -33,7 +33,7 @@ export const vista = {
       if (p.owner) { if ((p.volta = (p.volta || 0) + 1) % FROTA.ENVIO === 0) this.estadoDoConvidado(p); continue; }
       let sumR = 0;
       if (p.alive && p.cells.length) { let sx = 0, sy = 0; for (const c of p.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } p.cx = sx / p.cells.length; p.cy = sy / p.cells.length; }
-      const zoom = this.flags.zoomLivre ? Math.max(ZOOM_MIN, Math.min(1, p.zoom)) : 1; // afastar a câmara só se o anfitrião deixar
+      const zoom = p.flags.zoomLivre ? Math.max(ZOOM_MIN, Math.min(1, p.zoom)) : 1; // afastar a câmara só com zoom livre (contas com Mod)
       const scale = Math.pow(Math.min(64 / Math.max(sumR, 1), 1), 0.4) * Math.max(p.w / 1920, p.h / 1080) * zoom;
       const hw = p.w / 2 / scale * 1.25 + 250, hh = p.h / 2 / scale * 1.25 + 250;
       const x0 = p.cx - hw, x1 = p.cx + hw, y0 = p.cy - hh, y1 = p.cy + hh;

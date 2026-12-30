@@ -6,7 +6,7 @@
 - Cliente em módulos, com interpolação entre estados; entrada separada do desenho.
 - Sessões JWT, papéis na base de dados, anti-trapaça (ritmos, limites por endereço, validação no servidor).
 - Modo Relâmpago, grupos com código, perfil (missões, Top 10, estatísticas), inventário, replay dos últimos 15 s.
-- Para mods: `window.Game`, `window.__GAME__`, `?mod=nome`; macros e zoom livre só quando o anfitrião deixa.
+- Para mods: `window.Game`, `window.__GAME__`, `?mod=nome`; macros e zoom livre só nas contas com Mod.
 - Separador Servidor no painel de administrador e teste de carga (`npm run carga`).
 
 ## O que falta

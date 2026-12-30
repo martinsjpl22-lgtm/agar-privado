@@ -15,7 +15,7 @@ Devolve uma função que cancela a subscrição (também há `Game.off(evento, f
 | `snapshot` | Cada estado aplicado (25/s) | A mensagem `instantaneo` (ver `PROTOCOLO.md`) |
 | `death` | Foste comido | `{ por, pico, segundos, comidos, moedas? }` |
 | `roomChange` | Entraste numa sala ou saíste | `{ codigo, geral, publica, modo }` ou `null` |
-| `flags` | A sala ligou/desligou vantagens | `{ macros, zoomLivre }` |
+| `flags` | Ligaste ou desligaste macros ou zoom livre | `{ macros, zoomLivre }` |
 | `message` | Qualquer mensagem do servidor | `{ tipo, dados }` |
 | `frame` | Depois de cada imagem | `{ ctx, paraEcra(x, y), escala, agora, dt }`: desenha por cima, em píxeis CSS |
 
@@ -36,7 +36,7 @@ Cada acesso faz uma cópia: dentro de `frame`, lê uma vez para uma variável e 
 ## `window.__GAME__`
 `versao`, `protocolo`, `depurar` (há `?debug=1`), `flags` (vantagens da sala atual) e `ajustes.interpolacaoMs` (atraso de desenho em ms, `null` = automático; só muda o teu ecrã).
 
-## Vantagens controladas pelo anfitrião
-Numa sala que não seja a Geral, o anfitrião pode ligar:
+## Vantagens das contas com Mod
+Na janela Bots, uma conta com Mod pode ligar para si, em qualquer sala:
 - **Macros**: `D` divide 2×, `F` divide 4×, `E` ejeta depressa (no telemóvel: botões 2× e 4×, e o botão de ejetar fica rápido). O servidor limita o ritmo de dividir e ejetar; sem macros o limite é o normal.
 - **Zoom livre**: roda do rato ou dois dedos. Sem a permissão, o servidor não envia mais mundo, seja o que for que o cliente peça.

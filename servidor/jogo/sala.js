@@ -13,8 +13,7 @@ export class Room {
     this.agora = 1e6; this.seed = (o.seed === undefined ? (Math.random() * 4294967296) : o.seed) >>> 0; this.rnd = criarRng(this.seed);
     this.codificar = o.codificar || (m => m); // formato de rede, injetado pelo nó de jogo (nos testes ficam os objetos)
     this.skins = o.skins || []; this.pub = !!o.pub; this.level = Object.hasOwn(LEVELS, o.level || '') ? o.level : 'normal'; this.code = code; this.isDefault = !!o.isDefault; this.permanente = this.isDefault || !!o.permanente; this.hostId = null;
-    // salas permanentes (Geral e Rápida): sem anfitrião nem vantagens; só a Geral (isDefault) dá moedas
-    this.flags = { macros: !this.permanente && !!o.macros, zoomLivre: !this.permanente && !!o.zoomLivre };
+    // salas permanentes (Geral e Rápida): sem anfitrião; só a Geral (isDefault) dá moedas
     this.modo = nomeDoModo(o.modo); this.regras = MODOS[this.modo]; this.fimEm = 0; this.pausaAte = 0; // partidas por tempo
     this.maxBots = o.maxBots || MAX_BOTS; // só a sala de testes de carga vai além do máximo normal
     this.botTarget = clamp(Math.floor(o.bots == null ? 18 : o.bots), 0, this.maxBots);
@@ -30,16 +29,14 @@ export class Room {
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot && !p.owner) n++; return n; } // pessoas (os convidados de uma frota não contam)
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && !p.owner && p !== except) p.send(s, true); } // os convidados de uma frota dispensam avisos
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
-  // vantagens que o anfitrião liga e desliga (nunca na Sala Geral)
-  setFlags({ macros, zoomLivre } = {}) {
-    if (this.permanente) return;
-    if (macros !== undefined) this.flags.macros = !!macros;
-    if (zoomLivre !== undefined) this.flags.zoomLivre = !!zoomLivre;
-    this.bc({ estadoSala: { macros: this.flags.macros, zoomLivre: this.flags.zoomLivre } });
+  // macros e zoom livre são de cada jogador (contas com Mod); só ele fica a saber
+  setFlags(p, { macros, zoomLivre }) {
+    if (p.flags.macros === macros && p.flags.zoomLivre === zoomLivre) return;
+    p.flags = { macros, zoomLivre }; this.ctl(p, { estadoSala: { macros, zoomLivre } });
   }
   // fichas por ação: tolera uma rajada curta (atrasos de rede) mas limita o ritmo médio
   podeAgir(p, acao, now) {
-    const [cada, rajada] = (this.flags.macros && !p.bot ? LIMITE_MACROS : LIMITE_ACAO)[acao];
+    const [cada, rajada] = (p.flags.macros ? LIMITE_MACROS : LIMITE_ACAO)[acao];
     const f = p.fichas[acao] || (p.fichas[acao] = { n: rajada, t: now });
     f.n = Math.min(rajada, f.n + Math.max(0, now - f.t) / cada); f.t = Math.max(f.t, now);
     if (f.n < 1) return false; f.n -= 1; return true;
@@ -76,17 +73,17 @@ export class Room {
   newCell(p, x, y, m) { const c = { id: this.nid++, p, x, y, m, bx: 0, by: 0, merge: 0, dead: false }; p.cells.push(c); return c; }
   // ---------- jogadores ----------
   makePlayer(name, bot, send, skin) {
-    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, owner: 0, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
+    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, owner: 0, flags: { macros: false, zoomLivre: false }, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
       cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), zoom: 1, fichas: {}, lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '', cd: {}, fx: { net: 0, turbo: 0, shield: 0, magnet: 0 } };
     this.players.set(p.id, p); return p;
   }
   // owner: id do jogador dono, se for um convidado da frota dele
-  addHuman(send, name, skin, owner = 0) {
+  addHuman(send, name, skin, owner = 0, flags = null) {
     if (!owner && this.regras.duracao && !this.humans()) this.novaRonda(); // sala parada: quem chega começa uma partida inteira
-    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin); p.owner = owner;
+    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin); p.owner = owner; if (flags) p.flags = flags;
     if (!owner && this.hostId === null && !this.permanente) this.hostId = p.id;
     this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.permanente,
-      jogadores: owner ? [] : [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });
+      jogadores: owner ? [] : [...this.players.values()].map(q => this.fichaDe(q)), macros: p.flags.macros, zoomLivre: p.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });
     this.bc({ jogador: this.fichaDe(p) }, p);
     this.spawn(p); return p;
   }

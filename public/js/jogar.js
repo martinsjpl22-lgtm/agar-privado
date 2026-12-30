@@ -13,7 +13,7 @@ export function joinRoom(create, code, opts = {}) {
   const name = nick();
   quandoLigado(() => {
     if (S.inRoom) { enviar('sair'); S.inRoom = false; }
-    enviar('entrar', create ? { criar: true, bots: opts.bots, publica: !!opts.pub, nivel: opts.level, modo: opts.modo || 'classico', macros: !!opts.macros, zoomLivre: !!opts.zoomLivre, nome: name } : { sala: code || 'GERAL', nome: name });
+    enviar('entrar', create ? { criar: true, bots: opts.bots, publica: !!opts.pub, nivel: opts.level, modo: opts.modo || 'classico', nome: name } : { sala: code || 'GERAL', nome: name });
   });
 }
 export function leaveRoom() {

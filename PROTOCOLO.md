@@ -34,8 +34,8 @@ Ritmo por tipo (`servidor/gateway/limites.js`), em fichas por segundo e rajada: 
 
 O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos de recarga. A área enviada a cada jogador depende só da proporção do ecrã e da massa (um ecrã "maior" não vê mais mundo).
 
-## Vantagens da sala e ritmo das ações
-A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoomLivre`, e é o servidor que as aplica. `dividir` e `ejetar` têm um balde de fichas por jogador (uma ficha a cada X ms, até uma rajada): pedidos a mais são ignorados.
+## Vantagens e ritmo das ações
+`macros` e `zoomLivre` são de cada conta com Mod, em qualquer sala: liga-as em `POST /api/servos` e é o servidor que as aplica. Os outros jogadores não as têm. `dividir` e `ejetar` têm um balde de fichas por jogador (uma ficha a cada X ms, até uma rajada): pedidos a mais são ignorados.
 
 | Ação | Normal | Com macros |
 |---|---|---|
@@ -48,7 +48,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
 | `autenticar` | `token` | Sessão iniciada depois de ligado. |
 | `terminarSessao` | — | Passa a convidado; desliga os bots da conta. |
-| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre`, `modo` | Entra numa sala (vazio = `GERAL`; `RAPIDA` = Relâmpago aberto a todos) ou cria uma (`criar`; só aí contam `macros`, `zoomLivre` e `modo`: `classico` ou `relampago`). Resposta: `entrou` ou `erro`. |
+| `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `modo` | Entra numa sala (vazio = `GERAL`; `RAPIDA` = Relâmpago aberto a todos) ou cria uma (`criar`; só aí conta `modo`: `classico` ou `relampago`). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
 | `entrada` | `dx`, `dy` (sint32, limitados a ±100 000) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
@@ -56,7 +56,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a largura e a altura normais. |
 | `usarPoder` | `poder` | Só com o poder no inventário da conta e fora de recarga. |
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
-| `configurarSala` | `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só o anfitrião, nunca na Sala Geral. |
+| `configurarSala` | `bots?`, `nivel` | Só o anfitrião, nunca na Sala Geral. |
 | `reiniciar` | — | Só o anfitrião. |
 | `servos` | `ligado?`, `modo` | Bots da conta (`feed`, `track`, `shooter`, `farm`). Só com Mod e key válida (a key também é precisa aos administradores). |
 | `listarSalas` | — | Pede as salas públicas. |
@@ -74,7 +74,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre`, `modo`, `restante` | Entrada na sala (também quando o líder do grupo começa). `anfitriao = 0`: ninguém. `geral` = sala permanente, sem anfitrião. `restante` = segundos que faltam (0 no Clássico). |
 | `jogador` | `id`, `nome`, `matiz`, `skin` | Jogador novo, ou mudou o nome/skin. |
 | `jogadorSaiu` | `id` | |
-| `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. |
+| `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. `macros` e `zoomLivre` vão só ao próprio jogador. |
 | `reinicio` | — | A partida recomeçou. |
 | `morte` | `por`, `pico`, `segundos`, `comidos`, `moedas?` | Foste comido. `moedas` só na Sala Geral. |
 | `sessao` | `ok` | Resultado da autenticação. |
@@ -137,8 +137,8 @@ Bots da conta (administradores e contas com Mod; os outros levam 403; ver `servi
 
 | Pedido | Resposta |
 |---|---|
-| `GET /api/servos` | `ligado`, `modo`, `nome`, `uid`, `key { ativa, estado, especial, fim, restante }`. `especial`: só gasta tempo com os bots ligados. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
-| `POST /api/servos { ligado?, modo?, nome? }` | Liga, desliga ou muda os bots. Aplica-se já, se estiver a jogar, e fica guardado para a próxima sala. 403 sem key válida (parar pode-se sempre); 503 se o `jpl-server` não responde. Ver `ferramentas/servos.js`. |
+| `GET /api/servos` | `ligado`, `modo`, `nome`, `macros`, `zoomLivre`, `uid`, `key { ativa, estado, especial, fim, restante }`. `especial`: só gasta tempo com os bots ligados. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
+| `POST /api/servos { ligado?, modo?, nome?, macros?, zoomLivre? }` | Para `macros` e `zoomLivre` basta o Mod. Liga, desliga ou muda os bots. Aplica-se já, se estiver a jogar, e fica guardado para a próxima sala. 403 sem key válida (parar pode-se sempre); 503 se o `jpl-server` não responde. Ver `ferramentas/servos.js`. |
 | `POST /api/servos/key { key }` | Confirma a key no servidor de licenças e guarda-a na conta. 400 com o motivo se não serve, 503 se o servidor não responde. |
 
 ## Ver as mensagens

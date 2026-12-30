@@ -48,11 +48,16 @@ async function renderBots() {
   const body = $('mbody'); body.textContent = '';
   if (!A.user) return void body.append(h('h2', { id: 'mtitle' }, 'Bots'), h('p', null, 'Entra na tua conta para usares os bots.'));
   const pane = h('div', { class: 'xgrid', id: 'btpane' }), msg = h('p', { class: 'err', role: 'alert' });
-  body.append(h('h2', { id: 'mtitle' }, 'Bots'), pane, msg);
+  const vantagens = h('span', { class: 'xflags' }); body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Bots'), vantagens), pane, msg);
   const r = await api('/api/servos'); if (!pane.isConnected) return; // entretanto fechou
   if (r.status === 401) return logout(true);
   if (!r.ok) { msg.textContent = r.d.error || 'Erro.'; return; }
   A.user.bots = r.d.key; receberKey(A.user); renderMinions();
+  // macros e zoom livre: só para esta conta, em qualquer sala, e não precisam de key
+  for (const [campo, texto] of [['macros', 'Macros'], ['zoomLivre', 'Zoom livre']]) vantagens.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'bt' + campo, checked: r.d[campo], onchange: async e => {
+    const c = e.target; msg.textContent = ''; const x = await api('/api/servos', 'POST', { [campo]: c.checked }); if (x.ok) return;
+    if (x.status === 401) return logout(true); c.checked = !c.checked; msg.textContent = x.d.error || 'Erro.';
+  } }), texto));
   pane.append(h('div', { class: 'xcol' }, colunaComandos(pane, msg, r.d)), h('div', { class: 'xcol' }, colunaKey(pane, msg, r.d)));
 }
 // modo, nome e iniciar ou parar
