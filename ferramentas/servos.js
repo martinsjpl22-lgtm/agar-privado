@@ -1,5 +1,5 @@
 // "Servidor de bots": programa à parte que liga/desliga os teus bots por fora do jogo.
-// Só funciona na tua conta, e ela precisa de uma key válida (no jogo: botão do robô → Gerir). Entra com o teu email e senha,
+// Só funciona na tua conta, e ela precisa de uma key válida (no jogo: botão do robô). Entra com o teu email e senha,
 // como o próprio jogo faz, e usa o token que isso dá (a mesma ideia do agar_token guardado no browser).
 //
 //   node ferramentas/servos.js --url https://agar-privado.onrender.com --email tu@exemplo.com --senha '...' --ligar track

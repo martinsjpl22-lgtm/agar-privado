@@ -1,4 +1,4 @@
-// Bots da conta: caixa rápida durante o jogo e janela Bots (iniciar, modo, nome, key). Só com key válida; o servidor volta a confirmar.
+// Bots da conta: caixa rápida durante o jogo e janela Bots, num só ecrã (iniciar, modo, nome, key). Só com key válida; o servidor volta a confirmar.
 import { $, fmtDur } from '../util.js';
 import { S, A } from '../estado.js';
 import { enviar } from '../rede.js';
@@ -43,22 +43,19 @@ export async function botsMudaram(antes) {
 }
 
 // ---------- janela Bots ----------
-let aba = 'iniciar';
-async function renderBots(qual) {
-  if (qual) aba = qual;
+async function renderBots() {
   const body = $('mbody'); body.textContent = '';
   if (!A.user) return void body.append(h('h2', { id: 'mtitle' }, 'Bots'), h('p', null, 'Entra na tua conta para usares os bots.'));
-  if (!qual && !keyAtiva()) aba = 'gerir';
-  const tab = (id, t) => h('button', { class: 'tab' + (aba === id ? ' on' : ''), type: 'button', onclick: () => renderBots(id) }, t);
-  const pane = h('div', { id: 'btpane' }), msg = h('p', { class: 'err', role: 'alert' });
-  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Bots'), h('div', { class: 'tabs' }, tab('iniciar', 'Iniciar'), tab('gerir', 'Gerir'))), pane, msg);
-  const r = await api('/api/servos'); if (!pane.isConnected) return; // entretanto mudou de separador ou fechou
+  const pane = h('div', { class: 'xgrid', id: 'btpane' }), msg = h('p', { class: 'err', role: 'alert' });
+  body.append(h('h2', { id: 'mtitle' }, 'Bots'), pane, msg);
+  const r = await api('/api/servos'); if (!pane.isConnected) return; // entretanto fechou
   if (r.status === 401) return logout(true);
   if (!r.ok) { msg.textContent = r.d.error || 'Erro.'; return; }
   A.user.bots = r.d.key; receberKey(A.user); renderMinions();
-  (aba === 'gerir' ? painelGerir : painelIniciar)(pane, msg, r.d);
+  pane.append(h('div', { class: 'xcol' }, colunaComandos(pane, msg, r.d)), h('div', { class: 'xcol' }, colunaKey(pane, msg, r.d)));
 }
-function painelIniciar(pane, msg, d) {
+// modo, nome e iniciar ou parar
+function colunaComandos(pane, msg, d) {
   const pode = keyAtiva();
   const modo = h('select', { class: 'sel', id: 'btmodo', disabled: !pode }, MN_MODES.map(([k, e, n]) => h('option', { value: k, selected: k === d.modo }, e + ' ' + n)));
   const nome = h('input', { type: 'text', id: 'btnome', maxlength: 15, value: d.nome, placeholder: 'Nomes variados', autocomplete: 'off', disabled: !pode });
@@ -67,32 +64,32 @@ function painelIniciar(pane, msg, d) {
     msg.textContent = ''; const r = await api('/api/servos', 'POST', dados);
     if (r.status === 401) return logout(true);
     if (!r.ok) { msg.textContent = r.d.error || 'Erro.'; return; }
-    MN.mode = r.d.modo; toast(aviso); if (pane.isConnected) renderBots('iniciar');
+    MN.mode = r.d.modo; toast(aviso); if (pane.isConnected) renderBots();
   };
   modo.onchange = () => { explicar(); if (d.ligado) pedir({ modo: modo.value }, 'Modo mudado.'); };
   nome.onchange = () => { if (d.ligado) pedir({ nome: nome.value }, 'Nome mudado.'); };
-  pane.append(h('label', { class: 'row' }, 'Modo', modo), dica, h('label', { class: 'field' }, h('span', null, 'Nome dos bots'), nome),
+  return [h('label', { class: 'row' }, 'Modo', modo), dica, h('label', { class: 'field' }, h('span', null, 'Nome dos bots'), nome),
     d.ligado ? h('button', { class: 'btn red full', id: 'btligar', type: 'button', onclick: () => pedir({ ligado: false }, 'Bots parados.') }, 'Parar bots')
-      : h('button', { class: 'btn green full', id: 'btligar', type: 'button', disabled: !pode, onclick: () => pedir({ ligado: true, modo: modo.value, nome: nome.value }, S.inRoom ? 'Bots iniciados.' : 'Prontos: entram contigo na próxima sala.') }, 'Iniciar bots'),
-    pode ? '' : h('p', { class: 'phint' }, 'Precisas de uma key válida. Adiciona-a em Gerir.'));
+      : h('button', { class: 'btn green full', id: 'btligar', type: 'button', disabled: !pode, onclick: () => pedir({ ligado: true, modo: modo.value, nome: nome.value }, S.inRoom ? 'Bots iniciados.' : 'Prontos: entram contigo na próxima sala.') }, 'Iniciar bots')];
 }
-function painelGerir(pane, msg, d) {
+// tempo restante, UID e adicionar key
+function colunaKey(pane, msg, d) {
   const estado = h('b', { id: 'btempo' }), atualizar = () => { estado.textContent = keyAtiva() ? tempo() : ESTADOS[d.key.ativa ? 'expired' : d.key.estado]; };
-  atualizar(); const t = setInterval(() => (pane.isConnected && A.modal === 'bots' ? atualizar() : clearInterval(t)), 1000);
+  atualizar(); const t = setInterval(() => (estado.isConnected ? atualizar() : clearInterval(t)), 1000);
   const copia = h('button', { class: 'btn sm', type: 'button', onclick: copiarUid }, 'Copiar');
-  const key = h('input', { type: 'text', id: 'btkey', maxlength: 128, placeholder: 'JPL-…', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Key' });
+  const key = h('input', { type: 'text', id: 'btkey', maxlength: 128, placeholder: 'JPL-…', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Key' });
   const botao = h('button', { class: 'btn green', type: 'submit' }, 'Adicionar');
-  pane.append(h('div', { class: 'row' }, 'Tempo restante', estado), d.key.fim ? h('div', { class: 'row' }, 'Key', h('b', null, '…' + d.key.fim)) : '',
-    h('div', { class: 'row' }, 'O teu UID', h('b', { id: 'btuid' }, d.uid), copia),
-    h('h3', { class: 'shsec' }, 'Adicionar key'),
+  return [h('div', { class: 'row' }, 'Tempo restante', estado),
+    h('div', { class: 'row' }, 'UID', h('b', { id: 'btuid' }, d.uid), copia),
+    h('label', { class: 'field' }, h('span', null, d.key.ativa ? 'Trocar de key' : 'Adicionar key')),
     h('form', { class: 'addrow', novalidate: true, onsubmit: async e => {
       e.preventDefault(); msg.textContent = ''; botao.disabled = true;
       const r = await api('/api/servos/key', 'POST', { key: key.value }); botao.disabled = false;
       if (r.status === 401) return logout(true);
       if (!r.ok) { msg.textContent = r.d.error || 'Erro.'; return; }
-      setUser(r.d.user); toast('Key adicionada.'); if (pane.isConnected) renderBots('gerir');
+      setUser(r.d.user); toast('Key adicionada.'); if (pane.isConnected) renderBots();
     } }, key, botao),
-    h('p', { class: 'phint' }, (d.key.especial ? 'Key especial: só gasta tempo com os bots ligados. ' : '') + 'A key fica presa à tua conta quando a adicionas. Uma key nova substitui a anterior.'));
+    d.key.especial ? h('p', { class: 'phint' }, 'Key especial: só gasta tempo com os bots ligados.') : ''];
 }
 
 export function iniciarServos() {
