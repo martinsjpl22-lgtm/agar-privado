@@ -350,5 +350,5 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       return fail(404, 'Não encontrado.');
     } catch (e) { console.error('api', e); return fail(500, 'Erro interno. Tenta outra vez.'); }
   }
-  return { handle, verificarToken, utilizador, reconfirmarKey, chamarBots: (u, bilhete) => licencas.iniciarBots(u.licenca.key, uidDe(u.id), bilhete), mudarBots };
+  return { handle, verificarToken, utilizador, reconfirmarKey, chamarBots: (u, bilhete, ip) => licencas.iniciarBots({ key: u.licenca.key, uid: uidDe(u.id), ticket: bilhete, name: u.username, ip }), mudarBots };
 }

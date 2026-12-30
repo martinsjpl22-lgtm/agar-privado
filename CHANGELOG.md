@@ -2,6 +2,9 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Registo de sessões de bots
+- Ao pedir bots, o jogo passa a dizer ao jpl-server o nome e o IP de quem os ligou, para o separador Bots da app do servidor.
+
 ## Ver depois de morrer, e ecrã mais limpo
 - **Ver**, ao lado de Rever: a câmara segue o maior da sala enquanto se decide voltar (`public/js/ui/ver.js`, `aSeguir` em `servidor/jogo/vista.js`).
 - Saiu o painel da sala do grupo (código, bots, nível, reiniciar). O nível dos bots escolhe-se nas Opções; o convite, na janela Grupo do menu principal.

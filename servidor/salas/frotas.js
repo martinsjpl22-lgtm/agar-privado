@@ -7,7 +7,7 @@ const SEM_CONVIDADOS = 25000; // chamada aceite mas não aparece ninguém (ou ca
 const SEM_DONO = 30000;       // o dono saiu da sala e não voltou a entrar noutra
 
 export class Frotas {
-  // chamar(conta, bilhete) → '' se o jpl-server aceitou, ou a mensagem de erro    acabou(id): os bots pararam sozinhos
+  // chamar(conta, bilhete, ip do dono) → '' se o jpl-server aceitou, ou a mensagem de erro    acabou(id): os bots pararam sozinhos
   constructor({ presenca, chamar, acabou }) { Object.assign(this, { presenca, chamar, acabou }); this.contas = new Map(); this.bilhetes = new Map(); }
   de(id) { return this.contas.get(id); }
   // frota de um pedido de ligação com bilhete (null se já não vale ou está completa)
@@ -22,7 +22,7 @@ export class Frotas {
     if (f) { this.mudar(conta.id, modo, nome); return f.chamada; }
     f = { id: conta.id, bilhete: crypto.randomBytes(24).toString('base64url'), modo, nome: clean(nome), sessoes: new Set(), dono: null, vazia: Date.now(), semDono: 0, dito: '' };
     this.contas.set(f.id, f); this.bilhetes.set(f.bilhete, f); this.mudouSala(f.id); // antes do pedido: podem chegar logo
-    f.chamada = this.chamar(conta, f.bilhete); const erro = await f.chamada;
+    f.chamada = this.chamar(conta, f.bilhete, f.dono ? f.dono.ligacao.ip : ''); const erro = await f.chamada;
     if (erro && this.de(f.id) === f) this.desligar(f.id);
     return erro;
   }

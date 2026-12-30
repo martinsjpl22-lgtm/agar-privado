@@ -24,10 +24,10 @@ export function criarLicencas({ url = '', limiteMs = 5000 } = {}) {
   const pedir = (caminho, dados) => fetch(base + caminho, { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados), signal: AbortSignal.timeout(limiteMs) });
   return {
     // pede ao jpl-server que ponha os bots no jogo. Devolve '' ou a mensagem de erro
-    async iniciarBots(key, uid, ticket) {
+    async iniciarBots(pedido) { // { key, uid, ticket, name, ip }; os dois últimos são só para o registo do jpl-server
       if (!base) return 'Os bots ainda não estão ligados a este servidor.';
       try {
-        const r = await pedir('/api/bots/start', { key, uid, ticket }), d = await r.json();
+        const r = await pedir('/api/bots/start', pedido), d = await r.json();
         if (r.status === 200 && d.started === true) return '';
         if (r.status === 403 && d.valid === false) return 'A tua key já não é válida.';
         if (r.status === 503) return 'O servidor dos bots está cheio. Tenta mais tarde.';

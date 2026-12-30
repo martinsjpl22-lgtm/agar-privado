@@ -35,13 +35,13 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
   console.log('API + WebSocket:');
   const keys = new Map(), convidados = [], N = 5; let licencasEmBaixo = false, botsEmBaixo = false, pedidosKey = 0, iniciados = 0; // jpl-server falso, com as respostas do verdadeiro
   const licencas = http.createServer(async (req, res) => {
-    let t = ''; for await (const c of req) t += c; const { key, uid, ticket } = JSON.parse(t), k = keys.get(key), bots = req.url === '/api/bots/start'; if (!bots) pedidosKey++;
+    let t = ''; for await (const c of req) t += c; const { key, uid, ticket, name, ip } = JSON.parse(t), k = keys.get(key), bots = req.url === '/api/bots/start'; if (!bots) pedidosKey++;
     const dizer = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (bots ? botsEmBaixo : licencasEmBaixo || req.url !== '/api/licenses/validate') return dizer(502, {});
     if (k && !k.uid) k.uid = uid;
     if (!k || k.uid !== uid) return dizer(403, { valid: false, status: 'invalid' });
     if (k.estado) return dizer(403, { valid: false, status: k.estado });
-    if (bots) { iniciados++; dizer(200, { started: true, bots: N }); for (let i = 0; i < N; i++) { const c = await abrir(server.address().port, { bilhete: ticket }).catch(() => null); if (!c) break; convidados.push(c); } return; }
+    if (bots) { iniciados++; assert(/^\w{3,15}$/.test(name) && /127\.0\.0\.1$/.test(ip)); dizer(200, { started: true, bots: N }); for (let i = 0; i < N; i++) { const c = await abrir(server.address().port, { bilhete: ticket }).catch(() => null); if (!c) break; convidados.push(c); } return; }
     dizer(200, { valid: true, status: 'active', expiresAt: k.expira ? new Date(k.expira).toISOString() : null, ...(k.uso ? { remainingSeconds: k.uso } : {}) });
   });
   await new Promise(r => licencas.listen(0, '127.0.0.1', r));
