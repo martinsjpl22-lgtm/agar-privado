@@ -10,7 +10,7 @@ import { emFila } from './fila.js';
 import crypto from 'node:crypto';
 import { criarGoogle, nomeBase } from './google.js';
 import * as missoes from './missoes.js';
-import { MINION, clean } from '../jogo/constantes.js';
+import { FROTA, clean } from '../jogo/constantes.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const FREE = SKINS.filter(s => s.price === 0).map(s => s.id);
@@ -66,6 +66,16 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     if (licencaAtiva(l)) return u;
     await p; return db.findById(u.id);
   }
+  // Liga, desliga ou muda os bots de uma conta. Se ela estiver numa sala, aplica-se já; senão, na próxima em que entrar.
+  const estadoBots = u => { const m = u.minions || {}; return { ligado: !!m.on && licencaAtiva(u.licenca), modo: m.mode || 'track', nome: m.name || '' }; };
+  const mudarBots = (id, { ligado, modo, nome }) => emFila(id, async () => {
+    const u = await db.findById(id), m = u.minions || {};
+    if (ligado !== false && !licencaAtiva(u.licenca)) return { erro: 'Precisas de uma key válida para usar os bots.' }; // parar pode-se sempre
+    const val = { on: ligado === undefined ? !!m.on : !!ligado, mode: FROTA.MODOS.includes(modo) ? modo : m.mode || 'track', name: nome === undefined ? m.name || '' : clean(nome) };
+    const erro = await hooks.bots(u, val); if (erro) val.on = false;
+    const novo = await db.updateUser(id, { minions: val }); hooks.userChanged(id, { minions: val });
+    return erro ? { erro, falhou: true } : estadoBots(novo);
+  });
   // conta com o papel atualizado (promove quem está em ADMIN_EMAILS)
   async function utilizador(id) {
     const u = await db.findById(id); if (!u) return null;
@@ -187,24 +197,18 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       }
 
       // bots da conta: também se controlam de fora do jogo (ex.: ferramentas/servos.js)
-      const estadoBots = u => { const m = u.minions || {}; return { ligado: !!m.on && licencaAtiva(u.licenca), modo: m.mode || 'track', nome: m.name || '' }; };
       if (route === 'GET /api/servos') { const u = await comKey(me); return send(200, { ...estadoBots(u), uid: uidDe(u.id), key: licencaPublica(u.licenca) }); }
       if (route === 'POST /api/servos') {
         await comKey(me);
-        return await emFila(me.id, async () => {
-          const u = await db.findById(me.id), m = u.minions || {}, ativa = licencaAtiva(u.licenca);
-          if (!ativa && body.ligado !== false) return fail(403, 'Precisas de uma key válida para usar os bots.'); // parar pode-se sempre
-          const val = { on: body.ligado === undefined ? !!m.on : !!body.ligado, mode: MINION.MODES.includes(body.modo) ? body.modo : m.mode || 'track', name: body.nome === undefined ? m.name || '' : clean(body.nome) };
-          const novo = await db.updateUser(me.id, { minions: val }); hooks.userChanged(me.id, { minions: val });
-          return send(200, estadoBots(novo));
-        });
+        const r = await mudarBots(me.id, body);
+        return r.erro ? fail(r.falhou ? 503 : 403, r.erro) : send(200, r);
       }
       if (route === 'POST /api/servos/key') {
         if (limited('key:' + me.id, 10, 600000) || limited('keyip:' + ip, 20, 600000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');
         const key = String(body.key || '').trim(); if (!key || key.length > 128) return fail(400, 'Escreve a key.');
         const r = await licencas.validar(key, uidDe(me.id));
         if (r.estado === 'indisponivel') return fail(503, licencas.configurado ? 'O servidor das keys não responde. Tenta daqui a pouco.' : 'As keys ainda não estão ligadas a este servidor.');
-        if (r.estado !== 'active') return fail(400, { expired: 'Essa key já expirou.', revoked: 'Essa key foi revogada.' }[r.estado] || 'Key errada, ou feita para outro UID.');
+        if (r.estado !== 'active') return fail(400, { expired: 'Essa key já expirou.', revoked: 'Essa key foi revogada.' }[r.estado] || 'Key errada, ou feita para outra conta.');
         return await emFila(me.id, async () => {
           const licenca = { key, ...r, em: Date.now() }, u = await db.updateUser(me.id, { licenca }); hooks.userChanged(me.id, { licenca });
           return send(200, { user: pub(u) });
@@ -321,5 +325,5 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       return fail(404, 'Não encontrado.');
     } catch (e) { console.error('api', e); return fail(500, 'Erro interno. Tenta outra vez.'); }
   }
-  return { handle, verificarToken, utilizador, reconfirmarKey };
+  return { handle, verificarToken, utilizador, reconfirmarKey, chamarBots: (u, bilhete) => licencas.iniciarBots(u.licenca.key, uidDe(u.id), bilhete), mudarBots };
 }

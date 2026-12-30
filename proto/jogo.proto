@@ -127,6 +127,8 @@ message ListaSalas { repeated SalaPublica salas = 1; }
 message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; string modo = 5; }
 message AmigosMudaram {}
 message Missoes { uint32 prontas = 1; }  // as missões avançaram: quantas há para receber
+// só para os bots de uma conta (convidados com bilhete): onde está o dono e o modo que ele escolheu
+message Dono { uint32 id = 1; string modo = 2; bool vivo = 3; uint32 x = 4; uint32 y = 5; uint32 massa = 6; }
 message Pong { uint32 n = 1; }
 // codigo vazio: já não estás num grupo
 message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; }
@@ -147,6 +149,7 @@ message Instantaneo {
   repeated Peixe cardume = 10;       // peixes da concha que vêm para este jogador
   Classificacao classificacao = 11;  // uma vez por segundo
   optional uint32 restante = 12;     // modos por tempo: segundos que faltam
+  Dono dono = 13;                    // só para os bots de uma conta
 }
 message Celula { uint32 id = 1; uint32 jogador = 2; uint32 x = 3; uint32 y = 4; uint32 massa10 = 5; uint32 estados = 6; }
 message Virus { uint32 id = 1; uint32 x = 2; uint32 y = 3; uint32 massa = 4; }

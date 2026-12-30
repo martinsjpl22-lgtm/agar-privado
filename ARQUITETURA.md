@@ -15,7 +15,8 @@ Servidor autoritativo em Node 22 (sem dependências além de `pg`) e cliente em 
    contas/ (HTTP + JWT) ◄─────────┘            ▼              ▼
      api · jwt · senhas · papeis        salas/matchmaking   jogo/no.js (nó de jogo)
      db (Postgres ou ficheiro)          salas/presenca        ├─ ciclo.js  passo fixo 25 Hz
-     catalogo · diaria · missoes        salas/grupos · carga  └─ sala.js (+ modos, bots, servos, poderes, vista)
+     catalogo · diaria · missoes        salas/grupos · carga  └─ sala.js (+ modos, bots, poderes, vista)
+                                        salas/frotas ◄── jpl-server (bots das contas, por WebSocket)
 ```
 
 ## Quem decide o quê

@@ -2,6 +2,13 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Bots como convidados, comandados pelo jpl-server
+- Os bots de uma conta deixam de ser peças da sala: são 40 convidados que o `jpl-server` liga ao jogo e comanda. Entram na sala do dono, seguem-no e mudam de modo na hora.
+- Sem nome escolhido, cada um tem o seu. Aparecem na classificação como qualquer jogador.
+- A key já não se faz para um UID: fica presa à primeira conta que a usar. Há keys especiais, que só gastam tempo com os bots ligados.
+- **Bots** saiu do menu inicial (fica no botão do robô, durante o jogo) e o UID aparece no botão Menu.
+- Testar: `npm test`; com o `jpl-server` ligado, iniciar bots na Sala Geral.
+
 ## Bots com key e UID de cada conta
 - Cada conta tem um UID de 9 algarismos (botão Menu, Perfil → Estatísticas, Bots → Gerir e painel de administrador).
 - **Botão do robô, durante o jogo**: iniciar/parar, modo e nome; em **Gerir**, adicionar key e ver o tempo restante.

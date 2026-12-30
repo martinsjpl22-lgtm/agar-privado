@@ -1,14 +1,36 @@
 // O que cada jogador vê (área de interesse) e o envio do estado. Métodos acrescentados à Room.
-import { rad, ZOOM_MIN } from './constantes.js';
+import { CFG, rad, FROTA, ZOOM_MIN } from './constantes.js';
 
 const pos = v => Math.max(0, Math.round(v)); // as posições seguem sem sinal
 
 export const vista = {
+  // Um convidado de uma frota recebe só o que o modo dele usa: são 40 por conta e o tráfego do servidor é limitado.
+  estadoDoConvidado(p) {
+    const o = this.players.get(p.owner); if (!o || !p.alive || !p.cells.length) return;
+    const modo = o.modoBots || '', eu = p.cells[0], perto = (q, d) => Math.abs(q.x - eu.x) < d && Math.abs(q.y - eu.y) < d;
+    let m = null; if (o.alive) for (const c of o.cells) if (!m || c.m > m.m) m = c;
+    const s = { celulas: [], virus: [], plantonNovo: [], dono: { id: o.id, modo, vivo: !!m, x: m ? pos(m.x) : 0, y: m ? pos(m.y) : 0, massa: m ? Math.round(m.m) : 0 } };
+    const ver = c => s.celulas.push({ id: c.id, jogador: c.p.id, x: pos(c.x), y: pos(c.y), massa10: Math.round(c.m * 10) });
+    p.cells.forEach(ver);
+    if (modo === 'track') { for (const c of o.cells) if (perto(c, 1700)) ver(c); }
+    if (modo === 'shooter') for (const c of this.all) if (!c.dead && c.p !== o && c.p.owner !== o.id && c.m > CFG.V_MASS * 1.33 && perto(c, 1700)) ver(c); // alvos
+    if (modo === 'shooter' || modo === 'farm') {
+      let vs = this.viruses.filter(v => perto(v, 1700));
+      if (modo === 'farm') vs = vs.sort((a, b) => Math.hypot(a.x - eu.x, a.y - eu.y) - Math.hypot(b.x - eu.x, b.y - eu.y)).slice(0, 1);
+      for (const v of vs) s.virus.push({ id: v.id, x: pos(v.x), y: pos(v.y), massa: Math.round(v.m) });
+    }
+    if (modo === 'shooter' || (!m && modo !== 'feed')) { // só estes procuram comida: basta a mais próxima
+      let bp = null, bd = 1e9; this.eachPellet(eu.x - 700, eu.y - 700, eu.x + 700, eu.y + 700, pe => { const d = (pe.x - eu.x) ** 2 + (pe.y - eu.y) ** 2; if (d < bd) { bd = d; bp = pe; } });
+      if (bp) s.plantonNovo.push({ id: bp.id, x: pos(bp.x), y: pos(bp.y) });
+    }
+    p.send(this.codificar({ instantaneo: s }));
+  },
   // ---------- rede: estado por cliente ----------
   snapshot() {
     const all = this.all, now = this.agora, lbm = this.tickN % 25 === 0 ? this.lbMsg : null;
     for (const p of this.players.values()) {
       if (p.bot) continue;
+      if (p.owner) { if ((p.volta = (p.volta || 0) + 1) % FROTA.ENVIO === 0) this.estadoDoConvidado(p); continue; }
       let sumR = 0;
       if (p.alive && p.cells.length) { let sx = 0, sy = 0; for (const c of p.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } p.cx = sx / p.cells.length; p.cy = sy / p.cells.length; }
       const zoom = this.flags.zoomLivre ? Math.max(ZOOM_MIN, Math.min(1, p.zoom)) : 1; // afastar a câmara só se o anfitrião deixar

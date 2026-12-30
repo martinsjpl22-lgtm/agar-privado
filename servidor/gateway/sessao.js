@@ -12,22 +12,23 @@ import { emFila } from '../contas/fila.js';
 import { RAPIDA } from '../salas/matchmaking.js';
 
 const MAX_MSGS_SEG = 150;
+const DE_CONVIDADO = new Set(['entrada', 'dividir', 'ejetar', 'reaparecer', 'sair', 'ping']); // o que um bot com bilhete pode pedir
 const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Sessao {
   constructor(ligacao, ctx) {
     this.ligacao = ligacao; this.ctx = ctx; this.sala = null; this.p = null; this.user = null; this.admin = false;
-    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo(); this.grupo = null;
+    this.ola = false; this.aAutenticar = null; this.msgs = 0; this.fechada = false; this.ritmo = new Ritmo(); this.grupo = null; this.frota = ligacao.frota || null; this.entrouEm = 0;
     ligacao.aoMensagem = (dados, binario) => this.receber(dados, binario);
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
   }
   get podeBots() { return !!this.user && licencaAtiva(this.user.licenca); } // só com key válida, administradores incluídos
-  // liga (true), desliga (false) ou só muda os bots (null)
-  mudarBots(ligado, modo, nome) {
-    const r = this.sala.setMinions(this.p, ligado, modo, nome); this.responder({ estadoServos: { ligado: r.on, modo: r.mode, n: r.n } }); return r;
+  // liga, desliga ou muda os bots da conta; fica guardado e a sala seguinte já começa assim
+  async mudarBots({ ligado, modo, nome }) {
+    const u = this.user, r = await this.ctx.bots.mudar(u.id, { ligado, modo, nome });
+    if (r.erro) this.erro(r.erro, 'bots');
   }
-  vigiarBots() { if (this.p && this.p.minionsOn && !this.podeBots) this.mudarBots(false); }
   send(dados, force) { return this.ligacao.enviar(dados, { descartavel: !force }); }
   responder(obj) { this.send(protocolo.doServidor(obj), true); }
   erro(mensagem, codigo = '') { this.responder({ erro: { mensagem, codigo } }); }
@@ -39,10 +40,13 @@ export class Sessao {
   avisarPresenca() { if (this.user) this.ctx.presencaMudou(this.user.id); }
   encerrar() {
     if (this.fechada) return; this.fechada = true; this.ctx.sessoes.delete(this);
-    this.sairDaSala(); this.ctx.grupos.desligou(this);
+    this.sairDaSala(); this.ctx.grupos.desligou(this); if (this.frota) this.ctx.frotas.partiu(this);
     const u = this.user; this.setUser(null); if (u) this.ctx.presencaMudou(u.id);
   }
-  sairDaSala() { if (this.sala && this.p) this.sala.removePlayer(this.p.id); this.p = null; this.sala = null; }
+  sairDaSala() {
+    if (this.sala && this.p) this.sala.removePlayer(this.p.id); this.p = null; this.sala = null;
+    if (this.user) this.ctx.frotas.mudouSala(this.user.id);
+  }
   receber(dados, binario) {
     let lista;
     try { if (!binario) throw new Error('texto'); lista = protocolo.lerCliente(dados); } catch (e) { return this.ligacao.fechar(); }
@@ -70,13 +74,18 @@ export class Sessao {
       if (m.ola.versao !== VERSAO) { this.erro('O jogo foi atualizado. Recarrega a página.', 'versao'); return this.ligacao.terminar(); }
       this.ola = true;
       this.responder({ bemVindo: { versao: VERSAO, tickHz: this.ctx.cfg.tickHz, envioHz: this.ctx.cfg.envioHz } });
+      if (this.frota) return this.ctx.frotas.chegou(this);
       if (m.ola.token) this.autenticar(m.ola.token);
       return;
+    }
+    if (this.frota) {
+      if (!DE_CONVIDADO.has(m.msg)) return;
+      if (m.msg === 'sair') { this.sairDaSala(); return this.ctx.frotas.colocar(this); } // ficou sem comida: volta como um convidado novo
     }
     const { matchmaking, db } = this.ctx, p = this.p, sala = this.sala, d = m[m.msg];
     switch (m.msg) {
       case 'autenticar': this.autenticar(d.token); break;
-      case 'terminarSessao': { const u = this.user; this.setUser(null); if (p) sala.setMinions(p, false); this.admin = false; if (u) this.ctx.presencaMudou(u.id); break; }
+      case 'terminarSessao': { const u = this.user; this.setUser(null); this.admin = false; if (u && ![...this.ctx.presenca.sessoes(u.id)].length) this.ctx.frotas.desligar(u.id); else if (u) this.ctx.frotas.mudouSala(u.id); if (u) this.ctx.presencaMudou(u.id); break; }
       case 'entrar': {
         // espera pela sessão, para entrar já com o nome e a skin da conta
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
@@ -113,14 +122,7 @@ export class Sessao {
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
       case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); if (d.macros !== undefined || d.zoomLivre !== undefined) sala.setFlags(d); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
-      case 'servos': if (p && this.podeBots) {
-        const antes = this.user.minions || {}, r = this.mudarBots(d.ligado === undefined ? null : d.ligado, d.modo, antes.name);
-        { // fica guardado na conta: a próxima sala (ou a próxima vez que entrares) já liga sozinho
-          const val = { on: r.on, mode: r.mode, name: antes.name || '' }; this.user.minions = val;
-          const uid = this.user.id, db = this.ctx.db();
-          if (db) emFila(uid, () => db.updateUser(uid, { minions: val })).catch(e => console.error('minions', e.message));
-        }
-      } break;
+      case 'servos': if (p && this.user && (this.podeBots || d.ligado === false)) this.mudarBots({ ligado: d.ligado, modo: d.modo }).catch(e => console.error('bots', e.message)); break;
       case 'listarSalas': this.responder({ listaSalas: { salas: matchmaking.publicas() } }); break;
       case 'ping': this.responder({ pong: { n: d.n } }); break;
       case 'grupoCriar': this.avisoGrupo(this.ctx.grupos.criar(this, d.nome || (this.user && this.user.username))); break;
@@ -157,10 +159,12 @@ export class Sessao {
     const u = await emFila(id, () => db.missoes(id, e => ({ estado: missoes.juntar(e, dayOf(), st) })));
     if (u) this.ctx.contaMudou(id, { missions: u.missions });
   }
-  entrar(sala, nome) {
-    this.sala = sala; this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '');
+  entrar(sala, nome, dono = 0) {
+    this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono);
+    if (this.frota) return;
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
-    if (this.podeBots && this.user.minions && this.user.minions.on && !sala.soAdmin) this.mudarBots(true, this.user.minions.mode, this.user.minions.name); // seguem-te para onde quer que entres
+    if (this.podeBots && this.user.minions && this.user.minions.on && !sala.soAdmin && !this.ctx.frotas.de(this.user.id)) this.mudarBots({ ligado: true }).catch(e => console.error('bots', e.message)); // vão contigo para onde entrares
+    if (this.user) this.ctx.frotas.mudouSala(this.user.id);
     this.avisarPresenca();
   }
 }

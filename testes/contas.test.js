@@ -32,14 +32,16 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     assert.deepStrictEqual(lerRegioes('Europa|;América|wss://us.exemplo.com/;má|http://x'), [{ nome: 'Europa', url: '' }, { nome: 'América', url: 'wss://us.exemplo.com' }]); ok('regiões: só endereços ws(s) entram');
     const erro = console.error; console.error = () => {}; assert.deepStrictEqual(['', 'http://192.168.1.5:3000', 'xpto', 'https://k.exemplo/', 'http://localhost:3000'].map(url => criarLicencas({ url }).configurado), [false, false, false, true, true]); console.error = erro; ok('servidor de licenças: só https, ou http na própria máquina'); }
   console.log('API + WebSocket:');
-  const keys = new Map(); let licencasEmBaixo = false, pedidosKey = 0; // servidor de licenças falso, com as respostas do verdadeiro
+  const keys = new Map(), convidados = [], N = 5; let licencasEmBaixo = false, botsEmBaixo = false, pedidosKey = 0, iniciados = 0; // jpl-server falso, com as respostas do verdadeiro
   const licencas = http.createServer(async (req, res) => {
-    let t = ''; for await (const c of req) t += c; const { key, uid } = JSON.parse(t), k = keys.get(key); pedidosKey++;
+    let t = ''; for await (const c of req) t += c; const { key, uid, ticket } = JSON.parse(t), k = keys.get(key), bots = req.url === '/api/bots/start'; if (!bots) pedidosKey++;
     const dizer = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
-    if (licencasEmBaixo || req.url !== '/api/licenses/validate') return dizer(502, {});
+    if (bots ? botsEmBaixo : licencasEmBaixo || req.url !== '/api/licenses/validate') return dizer(502, {});
+    if (k && !k.uid) k.uid = uid;
     if (!k || k.uid !== uid) return dizer(403, { valid: false, status: 'invalid' });
     if (k.estado) return dizer(403, { valid: false, status: k.estado });
-    dizer(200, { valid: true, status: 'active', expiresAt: k.expira === null ? null : new Date(k.expira).toISOString() });
+    if (bots) { iniciados++; dizer(200, { started: true, bots: N }); for (let i = 0; i < N; i++) convidados.push(await abrir(server.address().port, { bilhete: ticket })); return; }
+    dizer(200, { valid: true, status: 'active', expiresAt: k.expira ? new Date(k.expira).toISOString() : null, ...(k.uso ? { remainingSeconds: k.uso } : {}) });
   });
   await new Promise(r => licencas.listen(0, '127.0.0.1', r));
   const app = criarServidor({ licencasUrl: 'http://127.0.0.1:' + licencas.address().port, porta: 0, tickHz: 25, envioHz: 25, botsGeral: 23, segredo: 'teste-secreto', admins: new Set(['chefe@ex.pt']), databaseUrl: '', dataFile: tmp });
@@ -146,7 +148,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.coins, c0 + 12); ok('Sala Geral dá moedas ao morrer e ao sair');
     wr.enviar({ entrar: { sala: initR.sala } }); await wait(250); }
   { // bots: só com key válida, confirmada no servidor de licenças (aqui um falso)
-    const rm = rooms.get(initR.sala), bots = id => [...rm.players.values()].filter(q => q.minion && q.owner === id), user = async nome => app.db.findByName(nome);
+    const rm = rooms.get(initR.sala), bots = id => [...rm.players.values()].filter(q => q.owner === id), user = async nome => app.db.findByName(nome);
     const key = (k, tok) => call('/api/servos/key', 'POST', { key: k }, tok), servos = (d, tok) => call('/api/servos', 'POST', d, tok), ver = async tok => (await call('/api/servos', 'GET', null, tok)).d;
     const entrar = async tok => { const w = await wsOpen(); w.enviar({ autenticar: { token: tok } }); await wait(150); w.enviar({ entrar: { sala: initR.sala } }); await wait(200); return { w, id: de(w, 'entrou')[0].id }; };
     const uAdm = (await call('/api/me', 'GET', null, tcAdm)).d.user, uRui = (await call('/api/me', 'GET', null, tr)).d.user;
@@ -156,32 +158,35 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     const a = await entrar(tcAdm); a.w.enviar({ servos: { ligado: true, modo: 'track' } }); await wait(150); assert(!de(a.w, 'estadoServos').length && !bots(a.id).length);
     assert.strictEqual((await servos({ ligado: true }, tcAdm)).s, 403); assert.strictEqual((await ver(tcAdm)).key.estado, 'nenhuma'); assert.strictEqual((await call('/api/servos')).s, 401); ok('sem key ninguém liga bots, nem o administrador');
 
-    keys.set('JPL-boa', { uid: uAdm.uid, expira: Date.now() + 3600e3 }); keys.set('JPL-velha', { uid: uAdm.uid, estado: 'expired' }); keys.set('JPL-fim', { uid: uAdm.uid, estado: 'revoked' });
-    for (const [k, tok, erro] of [['JPL-nada', tcAdm, /errada/], ['JPL-boa', tr, /outro UID/], ['JPL-velha', tcAdm, /expirou/], ['JPL-fim', tcAdm, /revogada/], ['', tcAdm, /Escreve/]]) { const x = await key(k, tok); assert(x.s === 400 && erro.test(x.d.error), k); }
-    licencasEmBaixo = true; assert.strictEqual((await key('JPL-boa', tcAdm)).s, 503); licencasEmBaixo = false; ok('key errada, de outro UID, expirada, revogada ou sem resposta: recusada com o motivo');
-
+    keys.set('JPL-boa', { expira: Date.now() + 3600e3 }); keys.set('JPL-velha', { estado: 'expired' }); keys.set('JPL-fim', { estado: 'revoked' });
+    for (const [k, erro] of [['JPL-nada', /errada/], ['JPL-velha', /expirou/], ['JPL-fim', /revogada/], ['', /Escreve/]]) { const x = await key(k, tcAdm); assert(x.s === 400 && erro.test(x.d.error), k); }
+    licencasEmBaixo = true; assert.strictEqual((await key('JPL-boa', tcAdm)).s, 503); licencasEmBaixo = false; ok('key errada, expirada, revogada ou sem resposta: recusada com o motivo');
     let x = await key(' JPL-boa ', tcAdm); assert(x.s === 200 && x.d.user.bots.ativa && x.d.user.bots.restante > 3590 && x.d.user.bots.restante <= 3600); assert(!JSON.stringify(x.d).includes('JPL-boa'), 'a key não volta ao cliente');
-    x = await servos({ ligado: true, modo: 'farm', nome: ' <Cardume> ' }, tcAdm); assert.deepStrictEqual(x.d, { ligado: true, modo: 'farm', nome: 'Cardume' }); await wait(150);
-    assert(bots(a.id).length === 40 && bots(a.id).every(b => b.name === 'Cardume' && b.mode === 'farm')); assert.deepStrictEqual(de(a.w, 'estadoServos').pop(), { ligado: true, modo: 'farm', n: 40 }); ok('com key: iniciar, modo e nome, já na sala onde está');
-    x = await servos({ nome: '' }, tcAdm); assert(x.d.ligado && x.d.nome === '' && bots(a.id).every(b => b.name === 'Bot')); await servos({ nome: 'Trupe' }, tcAdm);
-    a.w.enviar({ servos: { modo: 'feed' } }); await wait(150); assert.deepStrictEqual(await ver(tcAdm).then(({ ligado, modo, nome }) => [ligado, modo, nome]), [true, 'feed', 'Trupe']); ok('mudar o modo no jogo não perde o nome');
-    a.w.close(); await wait(200); assert.strictEqual(bots(a.id).length, 0);
-    const b = await entrar(tcAdm); assert(bots(b.id).length === 40 && bots(b.id)[0].name === 'Trupe'); ok('os bots saem com o dono e voltam com ele na sala seguinte');
+    x = await key('JPL-boa', tr); assert(x.s === 400 && /outra conta/.test(x.d.error)); ok('a key fica presa à primeira conta que a usa');
 
-    keys.set('JPL-rui', { uid: uRui.uid, expira: null }); await key('JPL-rui', tr); assert.strictEqual((await ver(tr)).key.restante, null); const idRui = de(wr, 'entrou').pop().id; await servos({ ligado: true, modo: 'track' }, tr); await wait(150);
-    assert(bots(idRui).length === 40 && bots(b.id).length === 40); ok('uma conta normal com key tem os seus próprios bots (key sem limite)');
+    botsEmBaixo = true; x = await servos({ ligado: true }, tcAdm); assert(x.s === 503 && /não responde/.test(x.d.error) && !(await ver(tcAdm)).ligado && !app.frotas.de(uAdm.id)); botsEmBaixo = false; ok('servidor dos bots em baixo: diz porquê e não fica nada ligado');
+    x = await servos({ ligado: true, modo: 'farm', nome: ' <Cardume> ' }, tcAdm); assert.deepStrictEqual(x.d, { ligado: true, modo: 'farm', nome: 'Cardume' }); await wait(1300);
+    assert(bots(a.id).length === N && bots(a.id).every(b => !b.bot && b.name === 'Cardume') && rm.players.get(a.id).modoBots === 'farm'); assert.deepStrictEqual(de(a.w, 'estadoServos').pop(), { ligado: true, modo: 'farm', n: N });
+    const g0 = convidados[0]; assert.strictEqual(de(g0, 'instantaneo').at(-1).dono.modo, 'farm'); ok('com key: os convidados ligam-se com o bilhete e entram na sala do dono, com o nome e o modo pedidos');
+    const nada = convidados.length; await assert.rejects(abrir(server.address().port, { bilhete: 'inventado' })); g0.enviar({ entrar: { sala: 'GERAL' } }); g0.enviar({ configurarSala: { bots: 0 } }); g0.enviar({ grupoCriar: { nome: 'x' } }); await wait(150); assert(bots(a.id).length === N && !de(g0, 'grupo').length && convidados.length === nada); ok('bilhete inventado recusado; um convidado só joga, não muda salas nem grupos');
+    { const antes = de(g0, 'entrou').at(-1).id; g0.enviar({ sair: {} }); await wait(150); assert(de(g0, 'entrou').at(-1).id !== antes && bots(a.id).length === N); ok('convidado sem comida sai e volta como outro'); }
+    x = await servos({ nome: '' }, tcAdm); assert(x.d.ligado && new Set(bots(a.id).map(b => b.name)).size > 1); await servos({ nome: 'Trupe' }, tcAdm);
+    a.w.enviar({ servos: { modo: 'feed' } }); await wait(150); assert.deepStrictEqual(await ver(tcAdm).then(({ ligado, modo, nome }) => [ligado, modo, nome]), [true, 'feed', 'Trupe']); assert.strictEqual(rm.players.get(a.id).modoBots, 'feed'); ok('mudar o modo no jogo não perde o nome; sem nome, cada um tem o seu');
+    a.w.enviar({ sair: {} }); await wait(150); assert.strictEqual([...rm.players.values()].filter(p => p.owner).length, 0); a.w.enviar({ entrar: { sala: 'GERAL' } }); await wait(200);
+    { const g = rooms.get('GERAL'), id = de(a.w, 'entrou').at(-1).id; assert.strictEqual([...g.players.values()].filter(p => p.owner === id).length, N); assert.strictEqual(iniciados, 1, 'os mesmos convidados, sem os chamar outra vez'); ok('seguem o dono quando muda de sala'); }
+    a.w.close(); await wait(200); const b = await entrar(tcAdm); assert(bots(b.id).length === N && iniciados === 1); ok('a ligação do dono cai e volta: os bots esperam por ele');
 
-    const envelhecer = async (nome, ms) => { const u = await user(nome), licenca = { ...u.licenca, em: Date.now() - ms }; await app.db.updateUser(u.id, { licenca }); app.presenca.sessoes(u.id).forEach(s => { s.user.licenca = licenca; }); };
-    pedidosKey = 0; await app.reconfirmarKeys(); assert.strictEqual(pedidosKey, 0, 'confirmadas há pouco'); keys.get('JPL-rui').estado = 'revoked'; await envelhecer('Rui', 11 * 60e3); await app.reconfirmarKeys(); await wait(100);
-    assert(pedidosKey === 1 && !bots(idRui).length && bots(b.id).length === 40); assert.strictEqual(de(wr, 'estadoServos').pop().ligado, false); assert.strictEqual((await ver(tr)).key.estado, 'revoked'); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await servos({ ligado: false }, tr)).s, 200);
+    keys.set('JPL-rui', { uso: 7200 }); x = await key('JPL-rui', tr); assert(x.d.user.bots.especial && x.d.user.bots.restante === 7200); const idRui = de(wr, 'entrou').pop().id; await servos({ ligado: true, modo: 'track' }, tr); await wait(200);
+    assert(bots(idRui).length === N && bots(b.id).length === N); ok('uma conta normal com key especial tem os seus próprios bots');
+    const envelhecer = async (nome, ms) => { const u = await user(nome), licenca = { ...u.licenca, em: Date.now() - ms }; await app.db.updateUser(u.id, { licenca }); for (const s of app.presenca.sessoes(u.id)) s.user.licenca = licenca; };
+    pedidosKey = 0; await app.reconfirmarKeys(); assert.strictEqual(pedidosKey, 0, 'confirmadas há pouco'); keys.get('JPL-rui').estado = 'revoked'; await envelhecer('Rui', 11 * 60e3); await app.reconfirmarKeys(); await wait(200);
+    assert(pedidosKey === 1 && !bots(idRui).length && bots(b.id).length === N); assert.strictEqual(de(wr, 'estadoServos').pop().ligado, false); assert.strictEqual((await ver(tr)).key.estado, 'revoked'); assert.strictEqual((await servos({ ligado: true }, tr)).s, 403); assert.strictEqual((await servos({ ligado: false }, tr)).s, 200);
     ok('key revogada: os bots param a meio da partida, sem mexer nos dos outros');
 
-    await envelhecer('Chefe', 25 * 3600e3); x = await ver(tcAdm); assert(x.key.ativa, 'quem não joga há dias é confirmado ao entrar');
-    await servos({ ligado: true }, tcAdm); licencasEmBaixo = true; await envelhecer('Chefe', 3600e3); await app.reconfirmarKeys(); await wait(1100); assert.strictEqual(bots(b.id).length, 40); await envelhecer('Chefe', 25 * 3600e3); await wait(1200); assert.strictEqual(bots(b.id).length, 0); assert.strictEqual((await ver(tcAdm)).key.estado, 'indisponivel');
-    licencasEmBaixo = false; ok('servidor de licenças em baixo: a última confirmação vale 24 h');
-
-    keys.set('JPL-curta', { uid: uAdm.uid, expira: Date.now() + 1500 }); await key('JPL-curta', tcAdm); await servos({ ligado: true }, tcAdm); await wait(100); assert.strictEqual(bots(b.id).length, 40);
-    await wait(2600); assert.strictEqual(bots(b.id).length, 0); assert.strictEqual((await ver(tcAdm)).key.estado, 'expired'); b.w.close(); await wait(150); ok('a key expira: os bots param sozinhos'); }
+    keys.set('JPL-curta', { expira: Date.now() + 1500 }); await key('JPL-curta', tcAdm); await wait(2700); assert.strictEqual(bots(b.id).length, 0); assert.strictEqual((await ver(tcAdm)).key.estado, 'expired'); assert(!(await ver(tcAdm)).ligado); ok('a key expira: os bots param sozinhos');
+    keys.set('JPL-nova', { expira: null }); await key('JPL-nova', tcAdm); await servos({ ligado: true }, tcAdm); await wait(200); assert.strictEqual(bots(b.id).length, N); await servos({ ligado: false }, tcAdm); await wait(200); assert(!bots(b.id).length && convidados.every(c => c.readyState === 3 || de(c, 'entrou').length === 0 || c.readyState !== 1)); assert(de(convidados.at(-1), 'erro').some(e => e.codigo === 'bots')); ok('parar desliga os convidados e diz-lhes que acabou');
+    await servos({ ligado: true }, tcAdm); await wait(200); b.w.enviar({ sair: {} }); await wait(100); app.frotas.vigiar(Date.now() + 31000); assert(!app.frotas.de(uAdm.id)); b.w.close(); await servos({ ligado: false }, tcAdm); ok('dono fora da sala há 30 s: os convidados vão-se embora');
+    await envelhecer('Chefe', 25 * 3600e3); assert((await ver(tcAdm)).key.ativa); ok('quem não joga há dias é confirmado ao entrar'); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.enviar({ entrar: { criar: true, publica: true, bots: 0, nome: 'P' } }); pr.enviar({ entrar: { criar: true, bots: 0, nome: 'R' } }); await wait(300);
     const cu = de(pu, 'entrou')[0], cr = de(pr, 'entrou')[0]; assert(/^\d{4}$/.test(cu.sala) && /^\d{4}$/.test(cr.sala) && cu.publica === true && cr.publica === false);

@@ -11,12 +11,9 @@ export const speedOf = r => 1135 * Math.pow(r, -0.439);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Bots escalados com a área da arena (×2,3 desde 7000²): defeito 18, máximo 115.
 export const MAX_BOTS = 115;
-// Bots do administrador ("servos"): jogam com as mesmas regras dos outros (comem comida e bolhas, podem ser comidos),
-// mas nunca comem o dono nem uns aos outros, e obedecem ao dono. feed: giram onde estão a soltar massa até ficarem vazios e saem;
-// track: vão ter com o dono e dividem-se para dentro dele (se o dono for pequeno, primeiro dão-lhe comida); shooter: alimentam um vírus para o disparar contra quem está perto;
-// farm: atiram-se aos vírus e explodem (os pedaços pequenos vão ter com o dono).
-// Nascem em sítios aleatórios de toda a arena e há sempre 40: quando um morre ou sai, entra outro.
-export const MINION = { N: 40, MASS: 100, THINK: 110, MODES: ['feed', 'track', 'shooter', 'farm'] };
+// Bots de uma conta com key: 40 convidados comandados pelo jpl-server (salas/frotas.js). Jogam com as regras de todos,
+// mas começam com MASSA, nunca comem o dono nem uns aos outros e, em modo farm, rebentam nos ouriços já com FARM de massa.
+export const FROTA = { N: 40, MASSA: 100, FARM: 80, MODOS: ['feed', 'track', 'shooter', 'farm'], ENVIO: 8 }; // ENVIO: recebem 1 em cada 8 estados
 // nível dos bots: tempo de reação, alcance de visão, limiar de fuga, divisões e perseguição
 export const LEVELS = { facil: { ev: [380, 260], rg: 0.6, thr: 1.2, split: false, chase: 0.5 }, normal: { ev: [120, 100], rg: 1, thr: 0.3, split: true, chase: 1 }, dificil: { ev: [70, 50], rg: 1.5, thr: 0.15, split: true, chase: 1 } };
 // ritmo de dividir e ejetar: [um a cada N ms, rajada]. As salas com macros deixam fazê-lo mais depressa.

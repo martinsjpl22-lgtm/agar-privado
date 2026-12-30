@@ -10,10 +10,13 @@ import { pbarShow } from './poderes.js';
 
 const MN_MODES = [['feed', '🍽️', 'Feed', 'Giram a soltar comida até ficarem vazios'], ['track', '🧲', 'Track', 'Vêm ter contigo e dividem-se para dentro de ti'], ['shooter', '🎯', 'Shooter', 'Disparam o espinho em quem está perto'], ['farm', '💥', 'Farm', 'Explodem nos espinhos']];
 export const MN = { on: false, mode: 'feed', n: 0 }; try { const m = localStorage.getItem('agar_mn'); if (MN_MODES.some(x => x[0] === m)) MN.mode = m; } catch (e) {}
-// a validade conta-se a partir do momento em que a conta chegou (não depende do relógio do aparelho)
-export function receberKey(u) { if (u) u.bots.ate = u.bots.restante === null ? Infinity : performance.now() + u.bots.restante * 1000; }
-const keyAtiva = () => !!A.user && A.user.bots.ativa && A.user.bots.ate > performance.now();
-const tempo = () => { const s = Math.max(0, Math.round((A.user.bots.ate - performance.now()) / 1000)); return s === Infinity ? 'Sem limite' : s >= 86400 ? Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h' : fmtDur(s); };
+// O tempo que falta conta-se desde que a conta chegou (não depende do relógio do aparelho).
+// Uma key especial só gasta tempo com os bots ligados.
+export function receberKey(u) { if (u) u.bots.desde = performance.now(); }
+function falta() { const b = A.user.bots; return !b.ativa ? 0 : b.restante === null ? Infinity : b.especial && !MN.on ? b.restante : Math.max(0, b.restante - (performance.now() - b.desde) / 1000); }
+export function contarKey() { if (A.user && Number.isFinite(falta())) { A.user.bots.restante = falta(); A.user.bots.desde = performance.now(); } } // antes de ligar ou desligar
+const keyAtiva = () => !!A.user && falta() > 0;
+const tempo = () => { const s = Math.round(falta()); return s === Infinity ? 'Sem limite' : s >= 86400 ? Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h' : fmtDur(s); };
 const ESTADOS = { nenhuma: 'Sem key', expired: 'Key expirada', revoked: 'Key revogada', invalid: 'Key inválida', indisponivel: 'Key por confirmar' };
 
 export function renderMinions() {
@@ -58,7 +61,7 @@ async function renderBots(qual) {
 function painelIniciar(pane, msg, d) {
   const pode = keyAtiva();
   const modo = h('select', { class: 'sel', id: 'btmodo', disabled: !pode }, MN_MODES.map(([k, e, n]) => h('option', { value: k, selected: k === d.modo }, e + ' ' + n)));
-  const nome = h('input', { type: 'text', id: 'btnome', maxlength: 15, value: d.nome, placeholder: 'Bot', autocomplete: 'off', disabled: !pode });
+  const nome = h('input', { type: 'text', id: 'btnome', maxlength: 15, value: d.nome, placeholder: 'Nomes variados', autocomplete: 'off', disabled: !pode });
   const dica = h('p', { class: 'phint' }), explicar = () => { dica.textContent = MN_MODES.find(x => x[0] === modo.value)[3] + '.'; }; explicar();
   const pedir = async (dados, aviso) => {
     msg.textContent = ''; const r = await api('/api/servos', 'POST', dados);
@@ -89,7 +92,7 @@ function painelGerir(pane, msg, d) {
       if (!r.ok) { msg.textContent = r.d.error || 'Erro.'; return; }
       setUser(r.d.user); toast('Key adicionada.'); if (pane.isConnected) renderBots('gerir');
     } }, key, botao),
-    h('p', { class: 'phint' }, 'A key é feita para o teu UID. Uma key nova substitui a anterior.'));
+    h('p', { class: 'phint' }, (d.key.especial ? 'Key especial: só gasta tempo com os bots ligados. ' : '') + 'A key fica presa à tua conta quando a adicionas. Uma key nova substitui a anterior.'));
 }
 
 export function iniciarServos() {

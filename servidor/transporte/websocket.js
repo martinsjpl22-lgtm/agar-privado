@@ -80,24 +80,27 @@ class LigacaoWebSocket {
   }
 }
 
-export function ligarWebSocket(server, { caminho = '/ws', aoLigar, limites = LIMITES, keepAliveMs = 25000, confiarProxy = false }) {
+export function ligarWebSocket(server, { caminho = '/ws', aoLigar, bilhetes = null, limites = LIMITES, keepAliveMs = 25000, confiarProxy = false }) {
   const ligacoes = new Set(), porIp = new Map();
   server.on('upgrade', (req, sock) => {
     sock.on('error', () => sock.destroy()); // uma ligação cortada a meio não pode derrubar o servidor
     const key = req.headers['sec-websocket-key'];
     if ((req.url || '').split('?')[0] !== caminho || !key) return sock.destroy();
     const { ip, fiavel } = ipDoCliente(req, confiarProxy);
-    if (ligacoes.size >= limites.maxLigacoes || (fiavel && (porIp.get(ip) || 0) >= limites.maxPorIp)) {
+    // convidados de uma frota (salas/frotas.js): vêm todos do mesmo endereço, por isso o bilhete dispensa esse limite
+    const bilhete = req.headers['x-bilhete'], frota = bilhete && bilhetes ? bilhetes(bilhete) : null;
+    if (bilhete && !frota) return sock.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    if (ligacoes.size >= limites.maxLigacoes || (!frota && fiavel && (porIp.get(ip) || 0) >= limites.maxPorIp)) {
       return sock.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     }
     const aceita = crypto.createHash('sha1').update(key + GUID).digest('base64');
     sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + aceita + '\r\n\r\n');
     const l = new LigacaoWebSocket(sock, ip, limites);
-    l.ipFiavel = fiavel;
-    ligacoes.add(l); porIp.set(ip, (porIp.get(ip) || 0) + 1); aoLigar(l);
+    l.ipFiavel = fiavel; l.frota = frota;
+    ligacoes.add(l); if (!frota) porIp.set(ip, (porIp.get(ip) || 0) + 1); aoLigar(l);
     const fechar = l.aoFechar;
     l.aoFechar = () => {
-      if (ligacoes.delete(l)) { const n = porIp.get(ip) - 1; if (n > 0) porIp.set(ip, n); else porIp.delete(ip); }
+      if (ligacoes.delete(l) && !frota) { const n = porIp.get(ip) - 1; if (n > 0) porIp.set(ip, n); else porIp.delete(ip); }
       fechar();
     };
   });

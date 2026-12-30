@@ -10,6 +10,7 @@ import { Matchmaking } from './salas/matchmaking.js';
 import { criarCarga } from './salas/carga.js';
 import { Presenca } from './salas/presenca.js';
 import { Grupos } from './salas/grupos.js';
+import { Frotas } from './salas/frotas.js';
 import { Sessao } from './gateway/sessao.js';
 import { ligarWebSocket, LIMITES } from './transporte/websocket.js';
 import { servirFicheiro } from './estatico.js';
@@ -25,6 +26,14 @@ export function criarServidor(cfg = lerConfig()) {
   const presenca = new Presenca();
   const grupos = new Grupos();
   const sessoes = new Set();
+  // os bots pararam: pergunta quanto falta da key (2 s depois, para o jpl-server já ter feito as contas)
+  const saberKey = id => { setTimeout(() => contas.reconfirmarKey(id).catch(e => console.error('key', e.message)), 2000).unref(); };
+  const frotas = new Frotas({ presenca, chamar: (u, bilhete) => contas.chamarBots(u, bilhete), acabou: saberKey });
+  // aplica à frota o que a conta escolheu: '' ou a mensagem de erro
+  async function aplicarBots(u, { on, mode, name }) {
+    if (!on) { const havia = frotas.de(u.id); frotas.desligar(u.id); if (havia) saberKey(u.id); return ''; }
+    return frotas.donoDe(u.id) ? frotas.ligar(u, mode, name) : '';
+  }
 
   const avisarAmigos = ids => { for (const id of ids) for (const s of presenca.sessoes(id)) s.responder({ amigosMudaram: {} }); };
   async function presencaMudou(id) {
@@ -38,14 +47,17 @@ export function criarServidor(cfg = lerConfig()) {
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
-      // bots mudados de fora (/api/servos): aplica já, se estiver a jogar
-      if ('minions' in f && s.p && s.sala && !s.sala.soAdmin && (s.podeBots || !f.minions.on)) s.mudarBots(f.minions.on, f.minions.mode, f.minions.name);
-      if ('licenca' in f) s.vigiarBots(); // key revogada ou expirada: param na hora
     }
+    if ('licenca' in f) vigiarBots();
+  }
+  // key revogada ou expirada: os bots dessa conta param na hora
+  function vigiarBots() {
+    for (const f of [...frotas.contas.values()]) { const s = [...presenca.sessoes(f.id)][0]; if (s && s.user && !s.podeBots) frotas.desligar(f.id); }
+    frotas.vigiar();
   }
   const contadores = { ignoradas: 0, cortadas: 0 }; // anti-trapaça
   const carga = criarCarga({ no, sessoes, contadores, skins: matchmaking.skinsBots });
-  const ctx = { cfg, matchmaking, presenca, grupos, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db };
+  const ctx = { cfg, matchmaking, presenca, grupos, frotas, sessoes, contadores, presencaMudou, contaMudou, contas: () => contas, db: () => db, bots: { mudar: (id, o) => contas.mudarBots(id, o) } };
 
   const server = http.createServer((req, res) => {
     let url = '';
@@ -58,7 +70,7 @@ export function criarServidor(cfg = lerConfig()) {
     }
     servirFicheiro(url, res);
   });
-  const ws = ligarWebSocket(server, { aoLigar: l => new Sessao(l, ctx), confiarProxy: cfg.confiarProxy, limites: { ...LIMITES, maxPorIp: cfg.maxPorIp || LIMITES.maxPorIp } });
+  const ws = ligarWebSocket(server, { aoLigar: l => new Sessao(l, ctx), bilhetes: b => frotas.porBilhete(b), confiarProxy: cfg.confiarProxy, limites: { ...LIMITES, maxPorIp: cfg.maxPorIp || LIMITES.maxPorIp } });
 
   let parado = false;
   const pronto = (async () => {
@@ -66,7 +78,7 @@ export function criarServidor(cfg = lerConfig()) {
       try {
         const aberta = await openDb(cfg);
         const segredo = cfg.segredo || await aberta.segredo('sessao', () => crypto.randomBytes(32).toString('hex'));
-        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, servidor: carga }, { ...cfg, segredo });
+        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, bots: aplicarBots, servidor: carga }, { ...cfg, segredo });
         console.log('Contas: ' + db.kind); return;
       } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
     }
@@ -74,13 +86,13 @@ export function criarServidor(cfg = lerConfig()) {
 
   // keys de quem tem bots ligados: poucas de cada vez, porque o servidor de licenças só aceita 30 pedidos por minuto
   async function reconfirmarKeys() {
-    const ids = new Set(); for (const s of sessoes) if (s.user && s.p && s.p.minionsOn && Date.now() - s.user.licenca.em > RECONFIRMAR) ids.add(s.user.id);
+const ids = new Set(); for (const id of frotas.contas.keys()) for (const s of presenca.sessoes(id)) if (s.user && s.user.licenca && Date.now() - s.user.licenca.em > RECONFIRMAR) ids.add(id);
     for (const id of [...ids].slice(0, 20)) await contas.reconfirmarKey(id).catch(e => console.error('key', e.message));
   }
-  const timers = [setInterval(() => { for (const s of sessoes) { s.msgs = 0; s.vigiarBots(); } }, 1000), setInterval(reconfirmarKeys, 60000), setInterval(() => { matchmaking.limpar(); grupos.limpar(); }, 25000)];
+  const timers = [setInterval(() => { for (const s of sessoes) s.msgs = 0; vigiarBots(); }, 1000), setInterval(reconfirmarKeys, 60000), setInterval(() => { matchmaking.limpar(); grupos.limpar(); }, 25000)];
   for (const t of timers) t.unref();
   no.iniciar();
 
   function fechar() { parado = true; carga.desligar(); no.parar(); timers.forEach(clearInterval); ws.fechar(); server.close(); if (db && db.flush) db.flush(); }
-  return { server, no, matchmaking, presenca, grupos, carga, contadores, pronto, fechar, reconfirmarKeys, get db() { return db; } };
+  return { server, no, matchmaking, presenca, grupos, frotas, carga, contadores, pronto, fechar, reconfirmarKeys, get db() { return db; } };
 }

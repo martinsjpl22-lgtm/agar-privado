@@ -1,12 +1,11 @@
 // IA dos bots do servidor (níveis em constantes.js). Métodos acrescentados à Room.
-import { CFG, rad, clamp, MINION, LEVELS } from './constantes.js';
+import { CFG, rad, clamp, LEVELS } from './constantes.js';
 
 export const bots = {
-  // quem está a jogar sozinho decide o que fazer (bots normais e servos)
+  // quem está a jogar sozinho decide o que fazer
   pensarBots(now) {
     for (const p of this.players.values()) {
       if (!p.bot) continue;
-      if (p.minion) { if (p.alive && now >= p.nextThink) { p.nextThink = now + MINION.THINK; this.thinkMinion(p, now); } continue; }
       if (!p.alive) { if (now >= p.respawnAt) this.spawn(p, now); }
       else if (now >= p.nextThink) { const lv = LEVELS[this.level]; p.nextThink = now + lv.ev[0] + this.rnd() * lv.ev[1]; this.think(p, now); }
     }

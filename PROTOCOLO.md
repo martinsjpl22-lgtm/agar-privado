@@ -14,6 +14,7 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 4. O cliente espera até 15 s pela abertura e 10 s pelo `bemVindo`. Se falhar ou cair, tenta de novo ao fim de 1 s, 2 s, 3 s... até 8 s; a espera só volta ao início com 5 s de ligação estável.
 5. À 3.ª falha seguida pode passar a outra região de `/api/regioes` (ver `ARQUITETURA.md`). Se a versão continuar errada depois de recarregar, avisa e deixa de insistir.
 - O cliente ignora tramas de texto ou mal formadas; à 5.ª seguida larga a ligação e tenta de novo.
+- **Bots de uma conta:** o `jpl-server` liga-se com o cabeçalho `x-bilhete`, dado pelo jogo a cada arranque (403 se já não vale). O bilhete dispensa o limite de ligações por endereço. Depois do `ola` o servidor põe o convidado na sala do dono; ele só pode enviar `entrada`, `dividir`, `ejetar`, `reaparecer`, `sair` (volta logo como outro) e `ping`. `erro { codigo: "bots" }` = parar.
 - Qualquer outra mensagem antes do `ola`, texto, ou bytes mal formados: a ligação é fechada.
 
 **Regra de versões:** acrescentar campos ou mensagens é compatível (campos desconhecidos são ignorados). Mudar o significado, o tipo ou o número de um campo obriga a subir `VERSAO` em `partilhado/protocolo.js`.
@@ -104,6 +105,7 @@ Só o que está perto de cada jogador (área de interesse calculada pelo tamanho
 | `cardume[]` | Peixes da concha que vêm para este jogador (`id`, `x`, `y`). |
 | `classificacao?` | Uma vez por segundo: `lugares[] { id, nome, massa }` (10 primeiros), `jogadores`, `posicao`. |
 | `restante?` | Só nos modos por tempo: segundos que faltam. |
+| `dono?` | Só para os bots de uma conta: `id`, `modo`, `vivo`, `x`, `y`, `massa` do dono. Recebem 1 em cada 8 estados, só com o que o modo usa e com o plâncton mais próximo (sem diferenças). |
 
 As posições são inteiros sem sinal (unidades do mundo, 0 a 10 600).
 
@@ -133,8 +135,8 @@ Bots da conta (qualquer conta com sessão; ver `servidor/contas/licencas.js`):
 
 | Pedido | Resposta |
 |---|---|
-| `GET /api/servos` | `ligado`, `modo`, `nome`, `uid`, `key { ativa, estado, fim, restante }`. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
-| `POST /api/servos { ligado?, modo?, nome? }` | Liga, desliga ou muda os bots. Aplica-se já, se estiver a jogar, e fica guardado para a próxima sala. 403 sem key válida (parar pode-se sempre). Ver `ferramentas/servos.js`. |
+| `GET /api/servos` | `ligado`, `modo`, `nome`, `uid`, `key { ativa, estado, especial, fim, restante }`. `especial`: só gasta tempo com os bots ligados. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
+| `POST /api/servos { ligado?, modo?, nome? }` | Liga, desliga ou muda os bots. Aplica-se já, se estiver a jogar, e fica guardado para a próxima sala. 403 sem key válida (parar pode-se sempre); 503 se o `jpl-server` não responde. Ver `ferramentas/servos.js`. |
 | `POST /api/servos/key { key }` | Confirma a key no servidor de licenças e guarda-a na conta. 400 com o motivo se não serve, 503 se o servidor não responde. |
 
 ## Ver as mensagens

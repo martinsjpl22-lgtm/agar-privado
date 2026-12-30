@@ -1,9 +1,8 @@
 // Motor de jogo autoritativo. Uma instância de Room = uma arena: estado, física, colisões, massa, vírus e comida.
-// Os bots, os servos, os poderes e a vista de cada jogador estão em módulos à parte (acrescentados no fim).
-import { CFG, GS, rad, speedOf, clamp, MAX_BOTS, MINION, LEVELS, mergeDelay, NAMES, clean, coinsFor, LIMITE_ACAO, LIMITE_MACROS } from './constantes.js';
+// Os bots, os poderes e a vista de cada jogador estão em módulos à parte (acrescentados no fim).
+import { CFG, GS, rad, speedOf, clamp, MAX_BOTS, FROTA, LEVELS, mergeDelay, NAMES, clean, coinsFor, LIMITE_ACAO, LIMITE_MACROS } from './constantes.js';
 import { criarRng } from './rng.js';
 import { bots } from './bots.js';
-import { servos } from './servos.js';
 import { poderes } from './poderes.js';
 import { vista } from './vista.js';
 import { MODOS, nomeDoModo } from './modos.js';
@@ -28,8 +27,8 @@ export class Room {
   // segundos que faltam na partida (null nos modos sem fim; 0 durante os resultados)
   restante(now = this.agora) { if (this.pausaAte) return 0; return this.fimEm ? Math.max(0, Math.ceil((this.fimEm - now) / 1000)) : null; }
   setLevel(l) { if (Object.hasOwn(LEVELS, l)) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
-  humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
-  bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && p !== except) p.send(s, true); }
+  humans() { let n = 0; for (const p of this.players.values()) if (!p.bot && !p.owner) n++; return n; } // pessoas (os convidados de uma frota não contam)
+  bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && !p.owner && p !== except) p.send(s, true); } // os convidados de uma frota dispensam avisos
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
   // vantagens que o anfitrião liga e desliga (nunca na Sala Geral)
   setFlags({ macros, zoomLivre } = {}) {
@@ -45,6 +44,7 @@ export class Room {
     f.n = Math.min(rajada, f.n + Math.max(0, now - f.t) / cada); f.t = Math.max(f.t, now);
     if (f.n < 1) return false; f.n -= 1; return true;
   }
+  modoDaFrota(p) { const o = this.players.get(p.owner); return (o && o.modoBots) || ''; }
   fichaDe(p) { return { id: p.id, nome: p.name, matiz: p.hue, skin: p.skin }; }
   // o jogador aponta para (dx, dy) a partir do centro das suas células
   mirar(p, dx, dy) {
@@ -76,30 +76,30 @@ export class Room {
   newCell(p, x, y, m) { const c = { id: this.nid++, p, x, y, m, bx: 0, by: 0, merge: 0, dead: false }; p.cells.push(c); return c; }
   // ---------- jogadores ----------
   makePlayer(name, bot, send, skin) {
-    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
+    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, owner: 0, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
       cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), zoom: 1, fichas: {}, lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '', cd: {}, fx: { net: 0, turbo: 0, shield: 0, magnet: 0 } };
     this.players.set(p.id, p); return p;
   }
-  addHuman(send, name, skin) {
-    if (this.regras.duracao && !this.humans()) this.novaRonda(); // sala parada: quem chega começa uma partida inteira
-    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin);
-    if (this.hostId === null && !this.permanente) this.hostId = p.id;
+  // owner: id do jogador dono, se for um convidado da frota dele
+  addHuman(send, name, skin, owner = 0) {
+    if (!owner && this.regras.duracao && !this.humans()) this.novaRonda(); // sala parada: quem chega começa uma partida inteira
+    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin); p.owner = owner;
+    if (!owner && this.hostId === null && !this.permanente) this.hostId = p.id;
     this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.permanente,
-      jogadores: [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });
+      jogadores: owner ? [] : [...this.players.values()].map(q => this.fichaDe(q)), macros: this.flags.macros, zoomLivre: this.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });
     this.bc({ jogador: this.fichaDe(p) }, p);
     this.spawn(p); return p;
   }
   removePlayer(id) {
     const p = this.players.get(id); if (!p) return;
-    if (!p.bot) for (const q of [...this.players.values()]) if (q.minion && q.owner === id) this.dropMinion(q, true);
     if (p.alive) this.endLife(p, this.agora, false);
     this.players.delete(id); this.bc({ jogadorSaiu: { id } });
-    if (this.hostId === id) { this.hostId = null; if (!this.permanente) for (const q of this.players.values()) if (!q.bot) { this.hostId = q.id; break; } this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } }); }
+    if (this.hostId === id) { this.hostId = null; if (!this.permanente) for (const q of this.players.values()) if (!q.bot && !q.owner) { this.hostId = q.id; break; } this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } }); }
     if (this.humans() === 0) this.emptySince = Date.now();
   }
   setBots(n, silent) {
     this.botTarget = clamp(Math.floor(+n || 0), 0, this.maxBots);
-    let bots = [...this.players.values()].filter(p => p.bot && !p.minion);
+    let bots = [...this.players.values()].filter(p => p.bot);
     while (bots.length < this.botTarget) {
       const sk = this.skins.length && this.rnd() < 0.6 ? this.skins[(this.rnd() * this.skins.length) | 0] : '';
       const p = this.makePlayer(NAMES[(this.rnd() * NAMES.length) | 0], true, null, sk);
@@ -109,7 +109,6 @@ export class Room {
     if (!silent) this.bc({ estadoSala: { anfitriao: this.hostId || 0, bots: this.botTarget } });
   }
   restart() {
-    for (const p of [...this.players.values()]) if (p.minion) this.dropMinion(p, true);
     this.fill(); this.shell = null; this.shellT = CFG.SHELL_FIRST; this.shoal = []; this.nets = []; this.acertarRelogio();
     const now = this.agora;
     for (const p of this.players.values()) { if (p.alive) this.endLife(p, now, false); p.cells = []; p.alive = false; this.spawn(p); }
@@ -118,7 +117,7 @@ export class Room {
   novaRonda() { this.restart(); }
   // fim do tempo: resultados para todos, pausa, e depois começa outra partida
   acabarPartida(now) {
-    const linhas = [...this.players.values()].filter(p => !p.minion)
+    const linhas = [...this.players.values()]
       .map(p => ({ p, massa: p.alive ? Math.floor(p.cells.reduce((s, c) => s + c.m, 0)) : 0 }))
       .sort((a, b) => b.massa - a.massa || (b.p.peak || 0) - (a.p.peak || 0));
     const lugares = linhas.slice(0, 10).map(({ p, massa }) => ({ id: p.id, nome: p.name, massa }));
@@ -127,7 +126,7 @@ export class Room {
     this.pausaAte = now + this.regras.intervalo * 1000;
   }
   spawn(p, now = this.agora) {
-    const m0 = p.minion ? CFG.START : this.regras.massaInicial;
+    const m0 = p.owner ? FROTA.MASSA : this.regras.massaInicial;
     let best = null, bd = -Infinity;
     for (let i = 0; i < 8; i++) {
       const x = 200 + this.rnd() * (CFG.W - 400), y = 200 + this.rnd() * (CFG.H - 400);
@@ -141,7 +140,6 @@ export class Room {
   }
   die(p, now) {
     p.alive = false;
-    if (p.minion) { p.gone = true; return; }
     if (p.bot) p.respawnAt = now + 3000 + this.rnd() * 4000;
     else { this.ctl(p, { morte: { por: p.killer, pico: Math.floor(p.peak), segundos: Math.round((now - (p.born || now)) / 1000), comidos: p.eaten || 0, moedas: this.isDefault ? coinsFor(p.peak, p.eaten) : undefined } }); this.endLife(p, now, true); }
   }
@@ -190,7 +188,7 @@ export class Room {
       if (!p.alive) continue; const cs = p.cells;
       for (const c of cs) {
         const r = rad(c.m), dx = p.tx - c.x, dy = p.ty - c.y, d = Math.hypot(dx, dy);
-        const frozen = now < p.fx.net || p.hold; if (frozen) c.bx = c.by = 0;
+        const frozen = now < p.fx.net; if (frozen) c.bx = c.by = 0;
         if (d > 1 && !frozen) { const sp = speedOf(r) * Math.min(1, d / 40) * dt * (now < p.fx.turbo ? CFG.TURBO_MULT : 1); c.x += dx / d * sp; c.y += dy / d * sp; }
         if (c.bx || c.by) { c.x += c.bx * dt; c.y += c.by * dt; c.bx *= f; c.by *= f; if (Math.abs(c.bx) + Math.abs(c.by) < 8) c.bx = c.by = 0; }
         if (c.m > 22) c.m -= c.m * 0.002 * dt;
@@ -253,7 +251,7 @@ export class Room {
       if (v.bx || v.by) { v.x = clamp(v.x + v.bx * dt, 100, W - 100); v.y = clamp(v.y + v.by * dt, 100, H - 100); v.bx *= f; v.by *= f; if (Math.abs(v.bx) + Math.abs(v.by) < 8) v.bx = v.by = 0; }
       const vr = rad(v.m);
       for (const c of all) {
-        if (c.dead || (c.m <= v.m * 1.33 && !(c.p.minion && c.p.mode === 'farm' && c.m >= MINION.MASS * 0.8))) continue;
+        if (c.dead || (c.m <= v.m * 1.33 && !(c.m >= FROTA.FARM && c.p.owner && this.modoDaFrota(c.p) === 'farm'))) continue;
         const lim = rad(c.m) - vr * 0.4, dx = c.x - v.x, dy = c.y - v.y;
         if (lim > 0 && dx * dx + dy * dy < lim * lim) { this.pop(c, v, now); v.dead = true; break; }
       }
@@ -266,8 +264,8 @@ export class Room {
       for (let j = i + 1; j < n; j++) {
         const b = all[j]; if (b.dead || a.p === b.p) continue;
         const big = b.m > a.m ? b : a, sm = big === a ? b : a;
-        // servos: nunca comem o dono nem uns aos outros (o dono come-os pelas regras normais)
-        if (big.p.minion && (big.p.owner === sm.p.id || (sm.p.minion && sm.p.owner === big.p.owner))) continue;
+        // convidados de uma frota: nunca comem o dono nem uns aos outros (o dono come-os pelas regras normais)
+        if (big.p.owner && (big.p.owner === sm.p.id || sm.p.owner === big.p.owner)) continue;
         if (big.m <= sm.m * 1.25 || now < sm.p.fx.shield) continue;
         const dx = a.x - b.x, dy = a.y - b.y, lim = rad(big.m) - rad(sm.m) * 0.4;
         if (lim > 0 && dx * dx + dy * dy < lim * lim) {
@@ -282,9 +280,8 @@ export class Room {
       p.cells = p.cells.filter(c => !c.dead);
       if (!p.cells.length) { this.die(p, now); continue; }
       let tot = 0; for (const c of p.cells) { all.push(c); tot += c.m; }
-      if (tot > p.peak) p.peak = tot; if (needLb && !p.minion) rows.push([p.id, p.name, Math.floor(tot)]);
+      if (tot > p.peak) p.peak = tot; if (needLb) rows.push([p.id, p.name, Math.floor(tot)]);
     }
-    for (const p of [...this.players.values()]) if (p.gone) this.dropMinion(p);
     if (needLb) { rows.sort((a, b) => b[2] - a[2]); this.ranks = new Map(rows.map((r, i) => [r[0], i + 1])); this.lbMsg = { lugares: rows.slice(0, 10).map(([id, nome, massa]) => ({ id, nome, massa })), jogadores: this.players.size }; }
     this.passoRedes(dt, all, now);
     this.passoConcha(dt, all, now);
@@ -293,4 +290,4 @@ export class Room {
     while (this.viruses.length < this.vTarget) this.addVirus(); // explodiu um → aparece logo outro
   }
 }
-Object.assign(Room.prototype, bots, servos, poderes, vista);
+Object.assign(Room.prototype, bots, poderes, vista);

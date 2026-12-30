@@ -9,7 +9,7 @@ import { showMsg, toast, banner } from './ui/dom.js';
 import { showMenu, showStats } from './ui/menu.js';
 import { closeModal } from './ui/janelas.js';
 import { cdEnd, renderPowerBar, tickBar } from './ui/poderes.js';
-import { MN, renderMinions, botsMudaram } from './ui/servos.js';
+import { MN, renderMinions, botsMudaram, contarKey } from './ui/servos.js';
 import { updateHud, updateFriendsHud, onEvent } from './hud.js';
 import { fillRooms } from './ui/salas.js';
 import { logout, renderProfile } from './ui/conta.js';
@@ -36,6 +36,7 @@ const tratadores = {
     if (d.codigo === 'versao') { // o servidor foi atualizado: recarrega uma vez para buscar o cliente novo
       if (!lido('fish_recarregou')) { guardar('fish_recarregou', '1'); return location.reload(); }
     }
+    if (d.codigo === 'bots') return toast(d.mensagem);
     if (d.codigo === 'grupo') return erroGrupo(d.mensagem);
     if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = d.mensagem; else showMenu(d.mensagem);
   },
@@ -78,7 +79,7 @@ const tratadores = {
     const w = $('wonN');
     if (d.ganhas && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(d.ganhas); else if (d.ganhas) toast('Ganhaste ' + fmtN(d.ganhas) + ' moedas'); else if (dif > 0) toast('Recebeste ' + fmtN(dif) + ' moedas!');
   },
-  estadoServos(d) { const antes = MN.on; MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); botsMudaram(antes); },
+  estadoServos(d) { const antes = MN.on; if (antes !== d.ligado) contarKey(); MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); botsMudaram(antes); },
   listaSalas(d) { S.rooms = d.salas; if (A.modal === 'extra') fillRooms(); },
   amigosMudaram() { refreshFriends(); },
 };
