@@ -127,7 +127,7 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 | Pedido | Resposta |
 |---|---|
 | `GET /api/admin/users` | `users[] { username, uid }`: todas as contas. |
-| `POST /api/admin/mod { username, ativo }` | Liga ou desliga o Mod (o menu dos bots) de uma conta. `player`, `mod`. |
+| `POST /api/admin/mod { username, ativo }` | Liga ou desliga o Mod (o menu dos bots) de uma conta. Os administradores têm-no de origem e também o podem desligar. `player`, `mod`. |
 | `POST /api/admin/lookup { username }` | `player { username, coins }`. |
 | `POST /api/admin/stats { username }` | `player`, `stats`. |
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |

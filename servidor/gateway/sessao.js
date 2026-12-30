@@ -23,7 +23,7 @@ export class Sessao {
     ligacao.aoFechar = () => this.encerrar();
     ctx.sessoes.add(this);
   }
-  get temMod() { return !!this.user && (this.admin || !!this.user.mod); }
+  get temMod() { return !!this.user && (this.admin ? !this.user.semMod : !!this.user.mod); }
   // macros e zoom livre que a conta escolheu (janela Bots); sem Mod não há
   get vantagens() { const m = (this.temMod && this.user.minions) || {}; return { macros: !!m.macros, zoomLivre: !!m.zoomLivre }; }
   get podeBots() { return !!this.user && this.temMod && licencaAtiva(this.user.licenca); } // Mod ligado e key válida (a key também é precisa aos administradores)
@@ -66,7 +66,7 @@ export class Sessao {
     if (!id) return this.responder({ sessao: { ok: false } });
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
-      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod, pontos: pontosDe(u) }); this.admin = eAdmin(u);
+      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod, semMod: !!u.semMod, pontos: pontosDe(u) }); this.admin = eAdmin(u);
       if (this.p) this.sala.setFlags(this.p, this.vantagens);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));

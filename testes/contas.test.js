@@ -165,7 +165,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     let x = await key(' JPL-boa ', tcAdm); assert(x.s === 200 && x.d.user.bots.ativa && x.d.user.bots.restante > 3590 && x.d.user.bots.restante <= 3600); assert(!JSON.stringify(x.d).includes('JPL-boa'), 'a key não volta ao cliente');
     { // Mod: dado por um administrador; sem ele nem com key se usam os bots
       const mod = (username, ativo, tok = tcAdm) => call('/api/admin/mod', 'POST', { username, ativo }, tok);
-      assert(uAdm.mod === true && uRui.mod === false); assert.strictEqual((await key('JPL-boa', tr)).s, 403); assert.strictEqual((await mod('Rui', true, tr)).s, 403); assert.strictEqual((await mod('Chefe', false)).s, 400);
+      assert(uAdm.mod === true && uRui.mod === false); assert.strictEqual((await key('JPL-boa', tr)).s, 403); assert.strictEqual((await mod('Rui', true, tr)).s, 403); { const eu = async () => (await call('/api/me', 'GET', null, tcAdm)).d.user.mod; assert.strictEqual((await mod('Chefe', false)).d.mod, false); assert(!(await eu()) && (await servos({ ligado: true }, tcAdm)).s === 403); assert.strictEqual((await mod('Chefe', true)).d.mod, true); assert(await eu()); }
       assert.strictEqual((await mod('Rui', true)).d.mod, true); await wait(100); assert.strictEqual(de(wr, 'contaMudou').length, 1); assert.strictEqual((await call('/api/me', 'GET', null, tr)).d.user.mod, true); assert.strictEqual((await call('/api/admin/stats', 'POST', { username: 'Rui' }, tcAdm)).d.stats.mod, true);
       ok('Mod: só um administrador o liga; a conta fica logo a saber'); }
     x = await key('JPL-boa', tr); assert(x.s === 400 && /outra conta/.test(x.d.error)); ok('a key fica presa à primeira conta que a usa');

@@ -319,10 +319,10 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
           hooks.userChanged(t.id, { coins: u.coins }); console.log('admin', me.id, 'moedas', amount, '->', t.id);
           return send(200, { player: info(u) });
         }
-        if (route === 'POST /api/admin/mod') { // dá ou tira o menu dos bots a uma conta (os administradores têm-no sempre)
-          if (eAdmin(t)) return fail(400, 'Os administradores têm sempre o Mod.');
+        if (route === 'POST /api/admin/mod') { // dá ou tira o menu dos bots a uma conta (os administradores têm-no de origem; aí guarda-se só se o desligaram)
           const mod = body.ativo === true;
-          await db.updateUser(t.id, { mod }); hooks.userChanged(t.id, { mod }); console.log('admin', me.id, 'mod', mod, '->', t.id);
+          const f = eAdmin(t) ? { mod: !!t.mod, semMod: !mod } : { mod };
+          await db.updateUser(t.id, f); hooks.userChanged(t.id, f); console.log('admin', me.id, 'mod', mod, '->', t.id);
           return send(200, { player: info(t), mod });
         }
         return fail(404, 'Não encontrado.');

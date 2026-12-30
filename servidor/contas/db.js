@@ -50,6 +50,7 @@ export class FileDb {
     if ('minions' in f) u.minions = f.minions;
     if ('licenca' in f) u.licenca = f.licenca;
     if ('mod' in f) u.mod = !!f.mod;
+    if ('semMod' in f) u.semMod = !!f.semMod;
     if ('oculto' in f) u.oculto = !!f.oculto;
     this.save(); return clone(u);
   }
@@ -121,6 +122,7 @@ export class PgDb {
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS minions TEXT NOT NULL DEFAULT ''"); // bots: ligam-se sozinhos ao entrar numa sala
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS licenca TEXT NOT NULL DEFAULT ''"); // key dos bots e a última resposta sobre ela (licencas.js)
     await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS mod BOOLEAN NOT NULL DEFAULT false'); // um administrador deu a esta conta o menu dos bots
+    await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS sem_mod BOOLEAN NOT NULL DEFAULT false'); // administrador que desligou o seu Mod
     await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS oculto BOOLEAN NOT NULL DEFAULT false'); // não mostra aos amigos quando está online
     await this.pool.query('CREATE TABLE IF NOT EXISTS segredos(nome TEXT PRIMARY KEY, valor TEXT NOT NULL)');
   }
@@ -129,7 +131,7 @@ export class PgDb {
     await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
     return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions), licenca: lerJson(r.licenca), mod: !!r.mod, oculto: !!r.oculto, total_pts: Number(r.total_pts) || 0 } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions), licenca: lerJson(r.licenca), mod: !!r.mod, semMod: !!r.sem_mod, oculto: !!r.oculto, total_pts: Number(r.total_pts) || 0 } : null; }
   async createUser({ email, username, pass, google = '' }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins,google) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS, google]);
@@ -166,6 +168,7 @@ export class PgDb {
     if ('minions' in f) await this.pool.query('UPDATE users SET minions=$1 WHERE id=$2', [JSON.stringify(f.minions), id]);
     if ('oculto' in f) await this.pool.query('UPDATE users SET oculto=$1 WHERE id=$2', [!!f.oculto, id]);
     if ('mod' in f) await this.pool.query('UPDATE users SET mod=$1 WHERE id=$2', [!!f.mod, id]);
+    if ('semMod' in f) await this.pool.query('UPDATE users SET sem_mod=$1 WHERE id=$2', [!!f.semMod, id]);
     if ('licenca' in f) await this.pool.query('UPDATE users SET licenca=$1 WHERE id=$2', [JSON.stringify(f.licenca), id]);
     return this.findById(id);
   }

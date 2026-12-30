@@ -2,6 +2,10 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Administrador mais compacto
+- Gerir users cabe num ecrã de telemóvel deitado; o Mod é um botão ON/OFF. Os administradores têm o Mod de origem, mas já o podem desligar.
+- Corrigido: *Ver a sala* do teste de carga não abria a sala certa.
+
 ## Criar grupo entra logo na sala
 - Sem *Sala só para o grupo*: criar o grupo começa a partida na sala dele, e quem entra com o código ou o convite vai direto para lá. O grupo já não vai junto para a Geral.
 

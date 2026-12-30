@@ -20,7 +20,7 @@ async function renderUsers(body, tabs) {
   const busca = h('input', { type: 'search', id: 'admq', placeholder: 'Nome ou UID', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Procurar por nome ou UID' });
   const sel = h('select', { class: 'admsel', 'aria-label': 'Jogador' }, h('option', { value: '' }, 'A carregar jogadores…'));
   const ficha = h('div', { class: 'adm' }), msg = h('p', { class: 'err', role: 'alert' });
-  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, h('div', { class: 'addrow' }, busca, sel), ficha, msg);
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Administrador'), tabs), h('div', { class: 'addrow' }, busca, sel), ficha, msg);
   const r = await api('/api/admin/users'); if (!ficha.isConnected) return;
   if (!r.ok) { if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.'; return; }
   const pedir = async (path, data = {}) => {
@@ -51,11 +51,11 @@ function fichaDe({ player, stats: s }, pedir) {
     saldo.textContent = fmtN(d.player.coins); if (A.user && player.username === A.user.username) { A.user.coins = d.player.coins; renderProfile(); }
     toast((sinal > 0 ? 'Dadas ' : 'Tiradas ') + n + ' moedas a ' + player.username + '.');
   };
-  const opcao = (v, t) => h('button', { class: 'tab', type: 'button', disabled: s.admin, onclick: async () => {
-    if (s.mod === v) return; const d = await pedir('/api/admin/mod', { username: player.username, ativo: v }); if (!d) return;
+  const mod = h('button', { class: 'btn', id: 'admmod', type: 'button', onclick: async () => {
+    mod.disabled = true; const d = await pedir('/api/admin/mod', { username: player.username, ativo: !s.mod }); mod.disabled = false; if (!d) return;
     s.mod = d.mod; marcar(); toast('Mod ' + (d.mod ? 'ligado' : 'desligado') + ' para ' + player.username + '.');
-  } }, t), sim = opcao(true, 'Sim'), nao = opcao(false, 'Não');
-  const marcar = () => { sim.classList.toggle('on', s.mod); nao.classList.toggle('on', !s.mod); }; marcar();
+  } });
+  const marcar = () => { mod.textContent = s.mod ? 'Mod: ON' : 'Mod: OFF'; mod.setAttribute('aria-pressed', s.mod); mod.classList.toggle('green', s.mod); mod.classList.toggle('gray', !s.mod); }; marcar();
   const pw = Object.entries(s.powers || {}).filter(([, n]) => n > 0), pe = id => ((A.powers || []).find(p => p.id === id) || {}).emoji || id;
   const itens = [
     ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
@@ -66,13 +66,10 @@ function fichaDe({ player, stats: s }, pedir) {
   ];
   return [
     h('p', { class: 'who' }, h('span', { translate: 'no' }, player.username), h('small', null, ' UID ' + s.uid)),
-    h('div', { class: 'xgrid' },
-      h('div', { class: 'xcol' }, h('div', { class: 'row' }, 'Moedas', saldo),
-        h('div', { class: 'addrow' }, amt, ...[100, 1000].map(n => h('button', { class: 'btn gray q', type: 'button', onclick: () => { amt.value = n; } }, String(n)))),
-        h('div', { class: 'quick' }, h('button', { class: 'btn green', type: 'button', onclick: () => dar(1) }, 'Dar'), h('button', { class: 'btn red', type: 'button', onclick: () => dar(-1) }, 'Tirar'))),
-      h('div', { class: 'xcol' }, h('div', { class: 'row' }, 'Mod'), h('div', { class: 'tabs', id: 'admmod', role: 'group', 'aria-label': 'Mod' }, sim, nao),
-        h('p', { class: 'phint' }, s.admin ? 'Os administradores têm sempre o Mod.' : 'Com Sim, a conta passa a ter o botão dos bots. Continua a precisar de uma key.'))),
-    h('h3', { class: 'shsec' }, 'Estatísticas'), h('div', { class: 'astats' }, itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v))))),
+    h('div', { class: 'admlinha' }, h('span', null, 'Moedas'), saldo, amt,
+      ...[100, 1000].map(n => h('button', { class: 'btn gray', type: 'button', onclick: () => { amt.value = n; } }, String(n))),
+      h('button', { class: 'btn green', type: 'button', onclick: () => dar(1) }, 'Dar'), h('button', { class: 'btn red', type: 'button', onclick: () => dar(-1) }, 'Tirar'), mod),
+    h('div', { class: 'astats compacta' }, itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v))))),
     h('p', { class: 'anote' }, 'Partidas, mortes, tempo, comidas e pontos contam a partir de 22/12/2026.'),
   ];
 }
@@ -81,7 +78,7 @@ function fichaDe({ player, stats: s }, pedir) {
 let volta = 0;
 function renderServidor(body, tabs) {
   const n = ++volta, grid = h('div', { class: 'astats compacta' }), salas = h('p', { class: 'anote' }), estado = h('p', { class: 'who' }), msg = h('p', { class: 'err', role: 'alert' });
-  const ver = h('button', { class: 'btn sm hidden', type: 'button', onclick: () => { closeModal(); joinRoom(false, 'CARGA'); } }, 'Ver a sala');
+  const ver = h('button', { class: 'btn sm hidden', type: 'button', onclick: () => { closeModal(); joinRoom('CARGA'); } }, 'Ver a sala');
   const num = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '500', value: '100', 'aria-label': 'Bots do teste de carga' });
   const aberto = () => n === volta && grid.isConnected && A.modal === 'admin';
   const mostrar = d => {
@@ -102,7 +99,7 @@ function renderServidor(body, tabs) {
     if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.';
   };
   const carga = bots => pedir('/api/admin/carga', 'POST', { bots });
-  body.append(h('h2', { id: 'mtitle' }, 'Administrador'), tabs, grid, salas,
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Administrador'), tabs), grid, salas,
     h('h3', { class: 'shsec' }, 'Teste de carga'),
     h('div', { class: 'adm' }, h('div', { class: 'addrow' }, num, h('button', { class: 'btn green', onclick: () => carga(Math.round(+num.value)) }, 'Ligar'), h('button', { class: 'btn red', onclick: () => carga(0) }, 'Desligar')), estado, ver),
     msg, h('p', { class: 'anote' }, 'Corre neste mesmo servidor: enquanto durar, o jogo pode ficar mais lento para todos. Desliga-se sozinho ao fim de 5 minutos.'));
