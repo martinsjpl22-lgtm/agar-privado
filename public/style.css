@@ -160,6 +160,7 @@ body:has(#menu.deadmode:not(.hidden)) #hud{display:none}
 #mbody{flex:1;min-width:0;overflow:auto;padding:16px 22px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;user-select:text;-webkit-user-select:text}
 .mpanel:has(.sgrid),.mpanel:has(.xgrid),.mpanel:has(.adm){width:min(900px,100%)}
 /* amigos e grupo: tamanho fixo, para não saltar quando a lista muda */
+.mpanel:has(.adm){height:min(400px,100%)} /* administrador: sempre do mesmo tamanho, com ou sem jogador escolhido */
 .mpanel:has(.janela){width:min(900px,100%);height:min(440px,100%)}
 #mclose{position:absolute;z-index:3;top:12px;right:14px;width:40px;height:40px;border:0;border-radius:14px;background:#e6f2f6;font-size:24px;line-height:1;padding:0}
 .mpanel h2{margin:0 52px 12px 0;font-size:24px;line-height:32px;font-weight:800}
