@@ -2,6 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Camada de rede do cliente
+- `public/js/rede.js` dividido em regiões, transporte e sessão (`public/js/rede/`). O protocolo, o servidor e a app iOS não mudam.
+- Se o servidor não responder, o jogo passa sozinho a outra região de `REGIOES`, a não ser que tenhas escolhido uma, estejas num grupo ou tenhas um convite. Com uma só região nada muda.
+- Limites de tempo na ligação, no olá e nos pedidos; a espera entre tentativas já não volta a 1 s quando o servidor aceita e fecha logo.
+- Testar: `npm test` (inclui `testes/cliente-rede.test.js`).
+
 ## Bots de administrador ligam-se sozinhos; autorizar amigos sem os tornar administradores
 - A preferência (ligado/desligado e o modo) fica guardada na conta. Sempre que a pessoa entra numa sala (qualquer uma, incluindo ao mudar de sala com um grupo), os bots aparecem sozinhos no mesmo estado em que ficaram — não é preciso carregar outra vez no botão.
 - O administrador pode autorizar outra conta a comandar os seus próprios bots (`POST /api/admin/bots { username, permitido }`), sem lhe dar os outros poderes de administrador. Tirar a autorização desliga os bots dessa pessoa na hora.

@@ -2,7 +2,7 @@
 import { $, store, fmtN, isTouch } from '../util.js';
 import { S, A, opcoes } from '../estado.js';
 import { api } from '../api.js';
-import { enviar, regiao } from '../rede.js';
+import { enviar, regiao, loadEndpoints, setEndPoint, esquecerRegiaoSeSaiu } from '../rede.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { updateFriendsHud } from '../hud.js';
@@ -101,10 +101,10 @@ function renderSettings() {
   lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) enviar('configurarSala', { nivel: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
   // região: só se escolhe quando o servidor anuncia mais do que uma
   const regSel = h('select', { class: 'sel', disabled: true, 'aria-label': 'Região' }, h('option', null, 'Europa'));
-  carregarRegioes().then(l => {
+  loadEndpoints().then(l => {
     regSel.textContent = ''; regSel.append(...l.map(r => h('option', { value: r.url, selected: r.url === regiao() }, r.nome))); regSel.disabled = l.length < 2;
   });
-  regSel.onchange = () => { store.set('agar_regiao', regSel.value); location.reload(); };
+  regSel.onchange = () => { if (setEndPoint(regSel.value)) location.reload(); };
   const lvlBox = h('div', null, h('label', { class: 'row' }, 'Região', regSel), h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
   body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
     h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
@@ -130,14 +130,9 @@ function renderAuth(mode = 'login') {
     google, form, h('p', null, 'Com conta guardas as tuas skins, adicionas amigos e vês quem está online.'));
 }
 
-let regioes = null;
-async function carregarRegioes() {
-  if (!regioes) { const r = await api('/api/regioes'); if (r.ok) regioes = r.d.regioes; }
-  return regioes || [{ nome: 'Europa', url: '' }];
-}
 export function iniciarConta() {
   // uma região guardada que deixou de existir impediria de ligar
-  if (regiao()) carregarRegioes().then(l => { if (regioes && !l.some(r => r.url === regiao())) { store.set('agar_regiao', ''); location.reload(); } });
+  if (regiao()) loadEndpoints().then(() => { if (esquecerRegiaoSeSaiu()) location.reload(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A.user && !A.user.daily.ready) loadMe(); });
   $('saldo').onclick = e => { if (!e.target.closest('.plus')) receberPresente(); };
   addEventListener('hashchange', voltaDoGoogle); // na app iOS o código chega sem recarregar a página

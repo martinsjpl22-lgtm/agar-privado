@@ -15,7 +15,7 @@ import { fillRooms } from './ui/salas.js';
 import { logout, renderProfile } from './ui/conta.js';
 import { refreshFriends } from './ui/amigos.js';
 import { renderShop } from './ui/loja.js';
-import { aoGrupo, erroGrupo, aoLigar } from './ui/grupo.js';
+import { aoGrupo, erroGrupo, aoLigar, temGrupo } from './ui/grupo.js';
 import { missoesMudaram } from './ui/perfil.js';
 import { guardarMorte, novaVida } from './ui/rever.js';
 import { mostrarFim, esconderFim } from './ui/fim.js';
@@ -90,6 +90,8 @@ export const ligacao = {
   mensagem: tratarMensagem,
   aLigar: () => showMsg('A ligar ao servidor...'),
   ligado: () => showMsg(''),
+  podeMudarDeRegiao: () => !temGrupo() && !/^\d{4}$/.test(convite.sala), // as salas com código também são de um só servidor
+  regiaoAlternativa: nome => toast('A tua região não responde. Ligado a: ' + nome),
   fechado() {
     const estava = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');
     esconderFim(); novaVida();

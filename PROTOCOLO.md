@@ -1,6 +1,6 @@
 # Protocolo de rede do fish.io (versão 1)
 
-Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto). O mesmo ficheiro é lido pelo servidor (`servidor/protocolo.js`) e pelo browser (`public/js/rede.js`), com o codificador de `partilhado/pb.js` (subconjunto de Protocol Buffers proto3, sem dependências). O teste `testes/protocolo.test.js` compara-o com a biblioteca oficial `protobufjs`.
+Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto). O mesmo ficheiro é lido pelo servidor (`servidor/protocolo.js`) e pelo browser (`public/js/rede.js`, com as peças em `public/js/rede/`), com o codificador de `partilhado/pb.js` (subconjunto de Protocol Buffers proto3, sem dependências). O teste `testes/protocolo.test.js` compara-o com a biblioteca oficial `protobufjs`.
 
 ## Transporte e tramas
 - WebSocket em `/ws`, só tramas **binárias**. Uma trama leva uma ou mais mensagens, cada uma precedida do seu **tamanho em varint**.
@@ -11,6 +11,9 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 1. O cliente abre a ligação e envia **primeiro** `ola { versao, token }`.
 2. Versão diferente: o servidor responde `erro { codigo: "versao" }` e fecha. O cliente recarrega a página uma vez.
 3. Versão igual: `bemVindo { versao, tickHz, envioHz }`; com `token` válido segue `sessao { ok: true }`.
+4. O cliente espera até 15 s pela abertura e 10 s pelo `bemVindo`. Se falhar ou cair, tenta de novo ao fim de 1 s, 2 s, 3 s... até 8 s; a espera só volta ao início com 5 s de ligação estável.
+5. À 3.ª falha seguida pode passar a outra região de `/api/regioes` (ver `ARQUITETURA.md`). Se a versão continuar errada depois de recarregar, avisa e deixa de insistir.
+- O cliente ignora tramas de texto ou mal formadas; à 5.ª seguida larga a ligação e tenta de novo.
 - Qualquer outra mensagem antes do `ola`, texto, ou bytes mal formados: a ligação é fechada.
 
 **Regra de versões:** acrescentar campos ou mensagens é compatível (campos desconhecidos são ignorados). Mudar o significado, o tipo ou o número de um campo obriga a subir `VERSAO` em `partilhado/protocolo.js`.
@@ -46,7 +49,7 @@ A Sala Geral nunca tem vantagens. Nas outras, o anfitrião liga `macros` e `zoom
 | `terminarSessao` | — | Passa a convidado; desliga os bots de administrador. |
 | `entrar` | `criar`, `sala`, `nome`, `bots?`, `publica`, `nivel`, `macros`, `zoomLivre`, `modo` | Entra numa sala (vazio = `GERAL`; `RAPIDA` = Relâmpago aberto a todos) ou cria uma (`criar`; só aí contam `macros`, `zoomLivre` e `modo`: `classico` ou `relampago`). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
-| `entrada` | `dx`, `dy` (sint32) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
+| `entrada` | `dx`, `dy` (sint32, limitados a ±100 000) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
 | `ejetar` | — | Idem. |
 | `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a largura e a altura normais. |

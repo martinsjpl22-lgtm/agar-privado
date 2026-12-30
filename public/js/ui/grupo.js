@@ -30,6 +30,8 @@ export function erroGrupo(mensagem) {
   if (guardado() && !G.codigo) guardar(null); // o grupo já não existe
   if ($('gbody')) desenhar(); else toast(mensagem);
 }
+// o grupo só existe no servidor onde foi criado: enquanto houver um (ou um convite) não se muda de região
+export const temGrupo = () => !!(G.codigo || convidado || guardado());
 // depois de (re)ligar: volta ao grupo em que estavas, ou entra no do convite
 export function aoLigar() {
   const g = guardado();

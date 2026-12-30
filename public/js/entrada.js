@@ -2,7 +2,7 @@
 import { $ } from './util.js';
 import { S, A, cam, ecra } from './estado.js';
 import { mudarZoom } from './camara.js';
-import { enviar } from './rede.js';
+import { enviar, sendVector } from './rede.js';
 import { SFX } from './som.js';
 import { meuCorpo, marcarDivisao } from './mundo.js';
 import { menuOpen } from './ui/dom.js';
@@ -27,7 +27,7 @@ function enviarDirecao() {
   if (!S.inRoom || !S.alive || menuOpen()) return;
   const c = meuCorpo(); if (!c.n) return;
   const dx = mouse.visto ? cam.x + (mouse.x - ecra.w / 2) / cam.s - c.x : 0, dy = mouse.visto ? cam.y + (mouse.y - ecra.h / 2) / cam.s - c.y : 0;
-  enviar('entrada', { dx: Math.round(dx), dy: Math.round(dy) });
+  sendVector(dx, dy);
 }
 
 function teclas() {
