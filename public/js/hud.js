@@ -1,6 +1,6 @@
 // O que aparece por cima do jogo: pontos, classificação, botões de ação, código da sala e amigos.
 import { $, fmtN, fmtT } from './util.js';
-import { S, A, players } from './estado.js';
+import { S, A, G, players } from './estado.js';
 import { on } from './bus.js';
 import { cells, mundo, meuCorpo } from './mundo.js';
 import { h, banner } from './ui/dom.js';
@@ -49,10 +49,10 @@ export function setLb(open) {
 }
 
 export function updateHud() {
-  $('rcode').textContent = S.code + (S.def ? '' : S.pub ? ' \u00b7 p\u00fablica' : ' \u00b7 privada') + (S.flags.macros ? ' \u00b7 macros' : '') + (S.flags.zoomLivre ? ' \u00b7 zoom' : '');
+  $('rcode').textContent = 'Grupo' + (G.codigo ? ' ' + G.codigo : '') + (S.flags.macros ? ' \u00b7 macros' : '') + (S.flags.zoomLivre ? ' \u00b7 zoom' : '');
   $('bM2').classList.toggle('hidden', !S.flags.macros); $('bM4').classList.toggle('hidden', !S.flags.macros);
   $('host').classList.toggle('hidden', !(S.host === S.me && !S.def));
-  $('copy').classList.toggle('hidden', !!S.def);
+  $('copy').classList.toggle('hidden', !G.codigo);
   $('hlvl').value = S.level || 'normal'; $('hbots').value = S.bots; $('hbv').textContent = S.bots; $('count').textContent = ''; $('rbox').classList.toggle('hidden', !!S.def); $('info').classList.toggle('hidden', !!S.def);
 }
 const ICO_PL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>';

@@ -1,6 +1,6 @@
 // O que fazer com cada mensagem do servidor (nomes de proto/jogo.proto, DoServidor).
 import { $, fmtN } from './util.js';
-import { S, A, players, convite } from './estado.js';
+import { S, A, players } from './estado.js';
 import { emit } from './bus.js';
 import { SFX } from './som.js';
 import { limparMundo, receberInstantaneo } from './mundo.js';
@@ -11,7 +11,6 @@ import { closeModal } from './ui/janelas.js';
 import { cdEnd, renderPowerBar, tickBar } from './ui/poderes.js';
 import { MN, renderMinions, botsMudaram, contarKey } from './ui/servos.js';
 import { updateHud, updateFriendsHud, onEvent } from './hud.js';
-import { fillRooms } from './ui/salas.js';
 import { logout, loadMe, renderProfile } from './ui/conta.js';
 import { refreshFriends } from './ui/amigos.js';
 import { renderShop } from './ui/loja.js';
@@ -41,7 +40,7 @@ const tratadores = {
     }
     if (d.codigo === 'bots') return toast(d.mensagem);
     if (d.codigo === 'grupo') return erroGrupo(d.mensagem);
-    if (A.modal === 'extra' && $('xmsg')) $('xmsg').textContent = d.mensagem; else showMenu(d.mensagem);
+    showMenu(d.mensagem);
   },
   entrou(d) {
     SFX.game(true); SFX.play('start'); MN.on = false; MN.n = 0; esquecerRecargas();
@@ -49,8 +48,8 @@ const tratadores = {
     mudarFlags({ macros: d.macros, zoomLivre: d.zoomLivre });
     S.modo = d.modo || 'classico'; S.restante = S.modo === 'classico' ? null : d.restante; esconderFim();
     novaVida(); limparMundo(envioHz); players.clear(); d.jogadores.forEach(ficha);
-    closeModal(); renderPowerBar(); convite.sala = ''; $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
-    const u = new URLSearchParams(location.search); u.set('sala', S.code); history.replaceState(null, '', '?' + u); enviarEcra();
+    closeModal(); renderPowerBar(); $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); updateHud(); updateFriendsHud();
+    enviarEcra();
     emit('sala', { codigo: S.code, geral: S.def, publica: S.pub, modo: S.modo });
   },
   jogador: ficha,
@@ -83,7 +82,6 @@ const tratadores = {
     if (d.ganhas && w && $('menu').classList.contains('deadmode')) w.textContent = '+' + fmtN(d.ganhas); else if (d.ganhas) toast('Ganhaste ' + fmtN(d.ganhas) + ' moedas'); else if (dif > 0) toast('Recebeste ' + fmtN(dif) + ' moedas!');
   },
   estadoServos(d) { const antes = MN.on; if (antes !== d.ligado) contarKey(); MN.on = d.ligado; MN.n = d.n; if (d.modo) MN.mode = d.modo; renderMinions(); botsMudaram(antes); },
-  listaSalas(d) { S.rooms = d.salas; if (A.modal === 'extra') fillRooms(); },
   amigosMudaram() { refreshFriends(); },
   contaMudou() { loadMe(); },
 };
@@ -95,7 +93,7 @@ export const ligacao = {
   mensagem: tratarMensagem,
   aLigar: () => showMsg('A ligar ao servidor...'),
   ligado: () => showMsg(''),
-  podeMudarDeRegiao: () => !temGrupo() && !/^\d{4}$/.test(convite.sala), // as salas com código também são de um só servidor
+  podeMudarDeRegiao: () => !temGrupo(),
   regiaoAlternativa: nome => toast('A tua região não responde. Ligado a: ' + nome),
   fechado() {
     const estava = S.inRoom; S.inRoom = false; S.alive = false; $('hud').classList.add('hidden');

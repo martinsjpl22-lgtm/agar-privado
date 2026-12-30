@@ -112,8 +112,8 @@ small{color:var(--ink2);font-size:13px}
 .plusb{position:absolute;right:-5px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center;border:2px solid #fff}.plusb svg{width:11px;height:11px;fill:#fff}
 .inwrap{position:relative;flex:1;min-width:0}
 #nick{width:100%;height:54px;padding:0 48px 0 18px;font-weight:700;font-size:21px}
-#nick,.field input,.addrow input,#xcode{border:2px solid transparent;border-radius:16px;background:var(--fill);color:var(--ink);user-select:text;-webkit-user-select:text;outline:none;-webkit-appearance:none;appearance:none}
-#nick:focus,.field input:focus,.addrow input:focus,#xcode:focus{border-color:#16b4d6;background:#fff}
+#nick,.field input,.addrow input{border:2px solid transparent;border-radius:16px;background:var(--fill);color:var(--ink);user-select:text;-webkit-user-select:text;outline:none;-webkit-appearance:none;appearance:none}
+#nick:focus,.field input:focus,.addrow input:focus{border-color:#16b4d6;background:#fff}
 ::placeholder{color:rgba(11,74,99,.42);opacity:1}
 #clearNick{position:absolute;right:6px;top:50%;margin-top:-20px;width:40px;height:40px;border:0;background:none;color:var(--ink2);font-size:24px;line-height:1}
 #nick:placeholder-shown + #clearNick{display:none}
@@ -164,8 +164,8 @@ body:has(#menu.deadmode:not(.hidden)) #hud{display:none}
 .mpanel{position:relative;width:min(620px,100%);max-height:100%;display:flex;background:#f6fcfe;border-radius:24px;box-shadow:var(--sh2);overflow:hidden;animation:pop .16s ease-out}
 #mbody{flex:1;min-width:0;overflow:auto;padding:16px 22px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;user-select:text;-webkit-user-select:text}
 .mpanel:has(.sgrid),.mpanel:has(.xgrid),.mpanel:has(.adm){width:min(900px,100%)}
-/* amigos, grupo e salas: mesma janela, para os separadores não saltarem */
-.mpanel:has(.atabs){width:min(900px,100%);height:min(440px,100%)}
+/* amigos e grupo: tamanho fixo, para não saltar quando a lista muda */
+.mpanel:has(.janela){width:min(900px,100%);height:min(440px,100%)}
 #mclose{position:absolute;z-index:3;top:12px;right:14px;width:40px;height:40px;border:0;border-radius:14px;background:#e6f2f6;font-size:24px;line-height:1;padding:0}
 .mpanel h2{margin:0 52px 12px 0;font-size:24px;line-height:32px;font-weight:800}
 .mpanel h3{margin:16px 0 6px;font-size:14px;font-weight:700;color:var(--ink2)}
@@ -212,7 +212,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .namebox{margin-top:12px}.namebox .field{margin:0}
 .xgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;align-items:start}.xcol h3{margin-top:0;display:flex;align-items:center;justify-content:space-between;min-height:30px}.xcol .addrow{margin-bottom:12px}.xcol .tabs{margin-bottom:6px}
 .xcol h3 .btn{height:30px}.xflags{display:flex;gap:12px}.xflags .chk{min-height:30px;gap:6px;font-size:14px;color:var(--ink)}.xflags .chk input{width:19px;height:19px}
-#xcode{height:46px;text-align:center;letter-spacing:.4em;font-weight:800;font-size:21px}
 .adm .addrow{margin-top:8px}.adm .quick{display:flex;gap:8px;margin-top:8px}.adm .quick .btn{flex:1}.adm .addrow .q{padding:0 14px}
 .adm .who small{font-weight:600;font-size:13px;color:var(--ink2);user-select:text;-webkit-user-select:text}.adm .xgrid{margin-top:4px}.adm .xgrid .addrow{margin:0 0 8px}.adm .quick{margin-top:0}
 .adm .who{margin:10px 0 0;font-size:17px;font-weight:700;color:var(--ink)}
@@ -262,7 +261,7 @@ body.replaying #menu,body.replaying #hud{display:none}
   .menub,.shopb{height:46px}.pill{height:40px}
   #mbody{padding:12px 20px 14px}.shead{top:-12px;margin:-12px -20px 10px;padding:10px 64px 8px 20px}#mclose{top:9px;right:12px}
   .mpanel h2{margin-bottom:6px}.row{min-height:38px;padding:3px 0}.mpanel h3{margin-top:12px}
-  .field input,.addrow input,#xcode,.btn{height:42px}.btn.sm{height:34px}.adm .admsel{height:40px}
+  .field input,.addrow input,.btn{height:42px}.btn.sm{height:34px}.adm .admsel{height:40px}
   .btn.gbtn{height:38px}.ou{margin:3px 0}.gbox~form .field{margin-bottom:5px}
 }
 @media (max-width:640px){.xgrid{grid-template-columns:1fr}.shead{flex-wrap:wrap}}

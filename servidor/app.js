@@ -30,6 +30,8 @@ export function criarServidor(cfg = lerConfig()) {
   // os bots pararam: pergunta quanto falta da key (2 s depois, para o jpl-server já ter feito as contas)
   const saberKey = id => { setTimeout(() => contas.reconfirmarKey(id).catch(e => console.error('key', e.message)), 2000).unref(); };
   const frotas = new Frotas({ presenca, chamar: (u, bilhete) => contas.chamarBots(u, bilhete), acabou: saberKey });
+  // a jogar, mas não na sala de um grupo: aí os bots não entram
+  const foraDoGrupo = id => !frotas.donoDe(id) && [...presenca.sessoes(id)].some(s => s.p);
   // aplica à frota o que a conta escolheu: '' ou a mensagem de erro
   async function aplicarBots(u, { on, mode, name }) {
     if (!on) { const havia = frotas.de(u.id); frotas.desligar(u.id); if (havia) saberKey(u.id); return ''; }
@@ -86,7 +88,7 @@ export function criarServidor(cfg = lerConfig()) {
       try {
         const aberta = await openDb(cfg);
         const segredo = cfg.segredo || await aberta.segredo('sessao', () => crypto.randomBytes(32).toString('hex'));
-        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, presenca: presencaMudou, apagada: contaApagada, bots: aplicarBots, servidor: carga }, { ...cfg, segredo });
+        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, presenca: presencaMudou, apagada: contaApagada, bots: aplicarBots, foraDoGrupo, servidor: carga }, { ...cfg, segredo });
         console.log('Contas: ' + db.kind); return;
       } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
     }

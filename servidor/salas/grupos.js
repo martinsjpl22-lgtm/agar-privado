@@ -14,7 +14,7 @@ export class Grupos {
   criar(sessao, nome) {
     this.sair(sessao);
     if (this.mapa.size >= MAX_GRUPOS) return 'Há demasiados grupos. Tenta mais tarde.';
-    const grupo = { codigo: this.codigoNovo(), membros: [], lider: 0 }, m = this.membro(sessao, nome);
+    const grupo = { codigo: this.codigoNovo(), membros: [], lider: 0, sala: '' }, m = this.membro(sessao, nome);
     grupo.membros.push(m); grupo.lider = m.id; this.mapa.set(grupo.codigo, grupo); this.ligar(grupo, m, sessao);
   }
   // devolve uma mensagem de erro, ou nada se correu bem
@@ -50,7 +50,9 @@ export class Grupos {
   }
   avisar(grupo) {
     const membros = grupo.membros.map(m => ({ id: m.id, nome: m.nome, lider: m.id === grupo.lider, ausente: !m.sessao }));
-    for (const m of grupo.membros) if (m.sessao) m.sessao.responder({ grupo: { codigo: grupo.codigo, eu: m.id, chave: m.chave, membros } });
+    for (const m of grupo.membros) if (m.sessao) m.sessao.responder({ grupo: { codigo: grupo.codigo, eu: m.id, chave: m.chave, membros, sala: grupo.sala } });
   }
+  // sala onde o grupo está a jogar ('' = nenhuma): quem chegar depois pode ir lá ter
+  naSala(grupo, sala) { if (grupo.sala === sala) return; grupo.sala = sala; this.avisar(grupo); }
   eLider(sessao) { return !!sessao.grupo && sessao.grupo.grupo.lider === sessao.grupo.m.id; }
 }

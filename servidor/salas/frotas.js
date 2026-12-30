@@ -12,8 +12,8 @@ export class Frotas {
   de(id) { return this.contas.get(id); }
   // frota de um pedido de ligação com bilhete (null se já não vale ou está completa)
   porBilhete(b) { const f = this.bilhetes.get(String(b)); return f && f.sessoes.size < FROTA.N ? f : null; }
-  donoDe(id) { // o separador que entrou numa sala há menos tempo
-    let d = null; for (const s of this.presenca.sessoes(id)) if (s.p && s.sala && !s.sala.soAdmin && (!d || s.entrouEm > d.entrouEm)) d = s; return d;
+  donoDe(id) { // o separador que entrou há menos tempo na sala de um grupo (os bots não vão para as outras)
+    let d = null; for (const s of this.presenca.sessoes(id)) if (s.p && s.sala && s.sala.grupo && (!d || s.entrouEm > d.entrouEm)) d = s; return d;
   }
 
   // Liga (ou ajusta) os bots de uma conta que está numa sala. Devolve '' ou a mensagem de erro.

@@ -1,8 +1,7 @@
 // A janela por cima do menu. Cada módulo regista o que sabe desenhar.
 import { $, isTouch } from '../util.js';
-import { A, G } from '../estado.js';
+import { A } from '../estado.js';
 import { SFX } from '../som.js';
-import { h } from './dom.js';
 
 const janelas = {};
 export const registarJanela = (nome, desenhar) => { janelas[nome] = desenhar; };
@@ -19,13 +18,6 @@ export function fecharNav() { const aberta = !$('navm').classList.contains('hidd
 export function crachaMenu() {
   const n = (A.fr ? A.fr.incoming.length : 0) + ((A.user && A.user.missoes && A.user.missoes.prontas) || 0), b = $('mbadge');
   b.textContent = n || ''; b.classList.toggle('hidden', !n);
-}
-
-// Lista de amigos, grupo e salas são separadores da mesma janela
-export const nomeGrupo = () => (G.membros.length ? 'Grupo (' + G.membros.length + ')' : 'Grupo');
-export function cabecalhoAmigos(ativo) {
-  return h('div', { class: 'shead atabs' }, h('h2', { id: 'mtitle' }, 'Amigos'), h('div', { class: 'tabs' }, [['friends', 'Lista'], ['grupo', nomeGrupo()], ['extra', 'Salas']].map(([k, t]) =>
-    h('button', { class: 'tab' + (k === ativo ? ' on' : ''), type: 'button', 'data-aba': k, onclick: () => (k === 'friends' ? $('bFriends').click() : openModal(k)) }, t))));
 }
 
 export function iniciarJanelas() {

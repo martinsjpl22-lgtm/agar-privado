@@ -9,7 +9,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 
 ## Teste de carga
 - No jogo, com uma conta de administrador: painel (coroa) → **Servidor** → número de bots → **Ligar**.
-- Com jogadores a fingir: `MAX_LIGACOES_IP=500 npm start` e, noutro terminal, `npm run carga -- --clientes 100 --segundos 30` (`--sala GERAL`, `--por-sala 30`, `--url wss://...`). Usa só contra um servidor teu.
+- Com jogadores a fingir: `MAX_LIGACOES_IP=500 npm start` e, noutro terminal, `npm run carga -- --clientes 100 --segundos 30` (`--sala GERAL`, `--por-sala 10`, `--url wss://...`). Usa só contra um servidor teu.
 
 ## Variáveis de ambiente
 - `DATABASE_URL`: ligação PostgreSQL (ex.: Neon). Sem ela, as contas ficam num ficheiro local que o Render gratuito apaga.
@@ -30,8 +30,8 @@ Para instalar no iPhone: Sideloadly (assina com o teu Apple ID; com conta gratui
 Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
 ## Jogar
-- Menu inicial: **Jogar** (Sala Geral) e **Salas** (entrar com código de 4 dígitos, lista de salas públicas, criar sala pública ou privada). Link de convite: `/?sala=CODIGO`. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
-- **Relâmpago**: rondas de 3 minutos com resultados no fim (botão no menu, ou ao criar sala). Não dá moedas.
+- Menu inicial: **Jogar** (Sala Geral), **Relâmpago** e **Grupo** (criar, ou entrar com o código de 6 letras; convite: `/?grupo=CODIGO`). O líder leva o grupo para uma sala só dele ou para a Geral. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
+- **Relâmpago**: rondas de 3 minutos com resultados no fim (botão no menu, ou ao começar com o grupo). Não dá moedas.
 - **Grupo** (botão dos três pontos): código de convite ou `/?grupo=CODIGO`; o líder começa a partida para todos.
 - **Perfil** (botão da taça): missões diárias, Top 10 da Sala Geral e estatísticas. No fim de uma vida, **Rever** passa os últimos 15 s.
 - Rato: mover · Espaço: dividir · W: ejetar massa · Esc: menu.

@@ -75,6 +75,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     if (ligado !== false && !temMod(u)) return { erro: SEM_MOD };
     const soVantagens = ligado === undefined && modo === undefined && nome === undefined; // macros e zoom livre só pedem Mod
     if (ligado !== false && !soVantagens && !licencaAtiva(u.licenca)) return { erro: 'Precisas de uma key válida para usar os bots.' }; // parar pode-se sempre
+    if (ligado === true && hooks.foraDoGrupo(id)) return { erro: 'Os bots só entram na sala de um grupo. Cria um grupo e começa a partida.' };
     const val = { on: ligado === undefined ? !!m.on : !!ligado, mode: FROTA.MODOS.includes(modo) ? modo : m.mode || 'track', name: nome === undefined ? m.name || '' : clean(nome),
       macros: macros === undefined ? !!m.macros : macros === true, zoomLivre: zoomLivre === undefined ? !!m.zoomLivre : zoomLivre === true };
     const erro = soVantagens ? '' : await hooks.bots(u, val); if (erro) val.on = false;

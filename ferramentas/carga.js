@@ -1,6 +1,6 @@
 // Teste de carga com jogadores a fingir: abre N ligações, fala o protocolo do jogo e mede o que volta.
-//   node ferramentas/carga.js [--url ws://localhost:3000/ws] [--clientes 50] [--segundos 30] [--por-sala 30] [--bots 10] [--sala GERAL]
-// Sem --sala cria salas privadas com --por-sala jogadores cada. Usa só contra um servidor teu.
+//   node ferramentas/carga.js [--url ws://localhost:3000/ws] [--clientes 50] [--segundos 30] [--por-sala 10] [--bots 10] [--sala GERAL]
+// Sem --sala cria grupos com --por-sala jogadores cada (no máximo 10). Usa só contra um servidor teu.
 // Muitas ligações da mesma máquina: arranca o servidor com MAX_LIGACOES_IP alto (ex.: 500).
 import { pathToFileURL } from 'node:url';
 import { protocolo, VERSAO } from '../servidor/protocolo.js';
@@ -8,7 +8,7 @@ import { protocolo, VERSAO } from '../servidor/protocolo.js';
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const percentil = (l, p) => l[Math.min(l.length - 1, Math.floor(l.length * p))] || 0;
 
-export async function correrCarga({ url = 'ws://localhost:3000/ws', clientes = 50, segundos = 30, porSala = 30, bots = 10, sala = '', intervaloMs = 20 } = {}) {
+export async function correrCarga({ url = 'ws://localhost:3000/ws', clientes = 50, segundos = 30, porSala = 10, bots = 10, sala = '', intervaloMs = 20 } = {}) {
   const todos = [], atrasos = [], erros = new Map(), salas = [];
   const contar = e => erros.set(e, (erros.get(e) || 0) + 1);
   let aFechar = false;
@@ -35,9 +35,10 @@ export async function correrCarga({ url = 'ws://localhost:3000/ws', clientes = 5
         if (m.msg === 'bemVindo') {
           const nome = 'carga' + i;
           if (sala) enviar({ entrar: { sala, nome } });
-          else if (primeiro) enviar({ entrar: { criar: true, nome, bots, publica: false, nivel: 'normal', modo: 'classico' } });
-          else { for (let t = 0; t < 100 && !salas[grupo]; t++) await espera(50); enviar({ entrar: { sala: salas[grupo] || 'GERAL', nome } }); }
-        } else if (m.msg === 'entrou') { if (!c.entrouEm) { c.entrouEm = performance.now(); if (!sala && primeiro) salas[grupo] = d.sala; jogar(); } }
+          else if (primeiro) enviar({ grupoCriar: { nome } });
+          else { for (let t = 0; t < 100 && !salas[grupo]; t++) await espera(50); enviar(salas[grupo] ? { grupoEntrar: { codigo: salas[grupo].codigo, nome } } : { entrar: { sala: 'GERAL', nome } }); }
+        } else if (m.msg === 'grupo') { if (!c.pediu) { c.pediu = true; if (primeiro) { c.grupo = d.codigo; enviar({ grupoIniciar: { modo: 'classico', privada: true } }); } else enviar({ entrar: { sala: salas[grupo].sala, nome: 'carga' + i } }); } }
+        else if (m.msg === 'entrou') { if (!c.entrouEm) { c.entrouEm = performance.now(); if (!sala && primeiro) { salas[grupo] = { sala: d.sala, codigo: c.grupo }; enviar({ configurarSala: { bots } }); } jogar(); } }
         else if (m.msg === 'instantaneo') { if (c.entrouEm) c.estados++; }
         else if (m.msg === 'morte') c.timers.push(setTimeout(() => enviar({ reaparecer: { nome: 'carga' + i } }), 1000));
         else if (m.msg === 'pong') { const t = pings.get(d.n); if (t !== undefined) { atrasos.push(performance.now() - t); pings.delete(d.n); } }
@@ -67,7 +68,7 @@ export async function correrCarga({ url = 'ws://localhost:3000/ws', clientes = 5
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), valor = (nome, def) => { const i = args.indexOf('--' + nome); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : def; };
-  const o = { url: valor('url', 'ws://localhost:3000/ws'), clientes: +valor('clientes', 50), segundos: +valor('segundos', 30), porSala: +valor('por-sala', 30), bots: +valor('bots', 10), sala: valor('sala', '') };
+  const o = { url: valor('url', 'ws://localhost:3000/ws'), clientes: +valor('clientes', 50), segundos: +valor('segundos', 30), porSala: +Math.min(10, valor('por-sala', 10)), bots: +valor('bots', 10), sala: valor('sala', '') };
   console.log('Carga: ' + o.clientes + ' jogadores durante ' + o.segundos + ' s em ' + o.url);
   const r = await correrCarga(o);
   console.log('Dentro do jogo: ' + r.dentro + ' de ' + r.pedidos + ' (caídos: ' + r.caidos + ')');

@@ -220,7 +220,6 @@ t('Relâmpago parado (sem ninguém) recomeça inteiro quando alguém chega; o cl
 t('sala Rápida é permanente, pública, sem anfitrião nem vantagens, e não dá moedas', () => {
   const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 5 }), r = mm.procurar('rapida'); assert(r && r.modo === 'relampago' && r.permanente && !r.isDefault);
   const msgs = [], a = r.addHuman(m => { msgs.push(m); return true; }, 'A'); assert.strictEqual(r.hostId, null); assert(msgs[0].entrou.geral);
-  assert(!mm.publicas().some(s => s.codigo === 'RAPIDA'));
   a.cells[0].m = 5000; a.peak = 5000; const b = r.addHuman(() => true, 'B'); a.cells.length = 0; tick(r, 1); assert.strictEqual(msgs.find(m => m.morte).morte.moedas, undefined);
   r.emptySince = 0; r.removePlayer(a.id); r.removePlayer(b.id); r.emptySince = 0; mm.limpar(); assert(mm.procurar('RAPIDA'));
 });

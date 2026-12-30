@@ -6,7 +6,7 @@ import { criarServidor } from '../servidor/app.js';
 import { Ritmo, MAX_FALTAS } from '../servidor/gateway/limites.js';
 import { ipDoCliente } from '../servidor/transporte/ip.js';
 import { protocolo, VERSAO } from '../servidor/protocolo.js';
-import { abrir, de } from './cliente-ws.js';
+import { abrir, de, criarSala, juntar } from './cliente-ws.js';
 
 let ok = 0; const feito = (...m) => { ok++; console.log('  ✔', ...m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -20,9 +20,9 @@ console.log('Anti-trapaça:');
   for (; t < 90000; t += 250) for (let i = 0; i < 4; i++) if (!r.permite('dividir')) negadas++;
   assert.strictEqual(negadas, 0); feito('o jogo (entrada e ejeção a 25/s, macro 4× várias vezes por segundo) nunca é limitado');
   const q = new Ritmo(() => t); let aceites = 0;
-  for (let i = 0; i < 100; i++) if (q.permite('listarSalas')) aceites++;
-  assert.strictEqual(aceites, 6); t += 1000; assert(q.permite('listarSalas') && q.permite('listarSalas') && q.permite('listarSalas') && !q.permite('listarSalas'));
-  assert(!q.abusivo); for (let i = 0; i < MAX_FALTAS; i++) q.permite('listarSalas'); assert(q.abusivo); feito('o excesso é ignorado, recupera com o tempo e quem insiste fica marcado');
+  for (let i = 0; i < 100; i++) if (q.permite('ping')) aceites++;
+  assert.strictEqual(aceites, 10); t += 1000; for (let i = 0; i < 5; i++) assert(q.permite('ping')); assert(!q.permite('ping'));
+  assert(!q.abusivo); for (let i = 0; i < MAX_FALTAS; i++) q.permite('ping'); assert(q.abusivo); feito('o excesso é ignorado, recupera com o tempo e quem insiste fica marcado');
   const p = new Ritmo(() => t); for (let i = 0; i < 20; i++) assert(p.permite('inventado' + i)); assert(!p.permite('__proto__')); feito('tipos sem limite próprio partilham o mesmo balde');
 }
 
@@ -54,24 +54,24 @@ console.log('Anti-trapaça:');
 
   // ritmo: o excesso é ignorado; insistir fecha a ligação
   const l = await abrir(port); await wait(100);
-  for (let i = 0; i < 60; i++) l.enviar({ listarSalas: {} }); await wait(300);
-  assert(de(l, 'listaSalas').length <= 7 && l.readyState === 1); feito('60 pedidos de salas de uma vez → só', de(l, 'listaSalas').length, 'respostas');
+  for (let i = 0; i < 60; i++) l.enviar({ ping: { n: i } }); await wait(300);
+  assert(de(l, 'pong').length <= 12 && l.readyState === 1); feito('60 pedidos de uma vez → só', de(l, 'pong').length, 'respostas');
   l.close();
   const insiste = await abrir(port); await wait(100);
-  for (let k = 0; k < 4 && insiste.readyState === 1; k++) { for (let i = 0; i < 120; i++) insiste.enviar({ listarSalas: {} }); await wait(1100); }
+  for (let k = 0; k < 4 && insiste.readyState === 1; k++) { for (let i = 0; i < 120; i++) insiste.enviar({ ping: { n: i } }); await wait(1100); }
   assert(await fechou(insiste)); assert.strictEqual(app.contadores.cortadas, 1); feito('quem insiste (abaixo do limite de inundação) é desligado; ignoradas:', app.contadores.ignoradas);
   const inunda = await abrir(port); await wait(100);
   for (let i = 0; i < 200; i++) inunda.enviar({ entrada: { dx: 1, dy: 1 } });
   assert(await fechou(inunda)); assert.strictEqual(app.contadores.cortadas, 2); feito('mais de 150 mensagens num segundo corta logo');
 
   // nomes herdados de Object não são níveis
-  const h = await abrir(port); h.enviar({ entrar: { criar: true, nivel: 'constructor', nome: 'H' } }); await wait(200);
+  const h = await abrir(port); h.enviar({ grupoCriar: { nome: 'H' } }); h.enviar({ grupoIniciar: { privada: true, nivel: 'constructor' } }); await wait(200);
   const sala = rooms.get(de(h, 'entrou')[0].sala); assert.strictEqual(sala.level, 'normal');
   h.enviar({ configurarSala: { nivel: '__proto__' } }); await wait(150); assert.strictEqual(sala.level, 'normal');
   h.enviar({ usarPoder: { poder: 'constructor' } }); await wait(100); assert.strictEqual(h.readyState, 1); h.close(); feito('nível e poder só aceitam valores da lista');
 
   // salas vazias por endereço
-  for (let i = 0; i < 6; i++) { const c = await abrir(port); c.enviar({ entrar: { criar: true, nome: 'S' + i } }); await wait(120); c.close(); await wait(80); }
+  for (let i = 0; i < 6; i++) { const c = await abrir(port); await criarSala(c, 'S' + i); c.close(); await wait(80); }
   const vazias = [...rooms.values()].filter(s => !s.permanente && !s.humans()).length;
   assert(vazias <= 3, 'vazias ' + vazias); feito('criar salas sem parar deixa no máximo 3 vazias');
 
@@ -85,8 +85,7 @@ console.log('Anti-trapaça:');
   // uma unidade de poder não se usa em dois separadores
   const sessao = async nome => { const w = await abrir(port, { ola: false }); w.enviar({ ola: { versao: VERSAO, token: reg.token } }); await wait(150); return w; };
   const t1 = await sessao(), t2 = await sessao();
-  t1.enviar({ entrar: { criar: true, nome: 'um' } }); await wait(200);
-  t2.enviar({ entrar: { sala: de(t1, 'entrou')[0].sala, nome: 'dois' } }); await wait(200);
+  await juntar(t2, await criarSala(t1, 'um'), 'dois');
   t1.enviar({ usarPoder: { poder: 'jato' } }); t2.enviar({ usarPoder: { poder: 'jato' } }); await wait(400);
   assert.strictEqual(de(t1, 'poder').length + de(t2, 'poder').length, 1);
   u = await app.db.findById(reg.user.id); assert(!u.owned.some(x => x.startsWith('p:jato')), u.owned.join()); feito('um só jato não se gasta duas vezes em dois separadores');

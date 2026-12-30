@@ -1,6 +1,6 @@
 // Menu principal, menu de pausa e de fim de partida.
 import { $, store, fmtN, fmtT, isTouch } from '../util.js';
-import { S, A, convite, G } from '../estado.js';
+import { S, A } from '../estado.js';
 import { enviar } from '../rede.js';
 import { SFX } from '../som.js';
 import { joinRoom, leaveRoom, nick } from '../jogar.js';
@@ -21,11 +21,11 @@ export function showStats(m) {
 }
 function sndLabel() { $('snd').textContent = SFX.silent() ? 'Ligar o som' : 'Desligar o som'; }
 export function showMenu(msg) {
-  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); $('pgrupo').classList.toggle('hidden', !(S.inRoom && S.alive && G.codigo)); if (!S.inRoom) SFX.game(false);
+  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); $('pgrupo').classList.toggle('hidden', !(S.inRoom && S.alive)); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); fecharNav(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
-  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : (convite.sala ? 'Entrar na sala ' + convite.sala : 'Jogar');
-  $('rapida').classList.toggle('hidden', S.inRoom || !!convite.sala); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
+  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Jogar';
+  $('rapida').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom); $('rever').classList.toggle('hidden', !(S.inRoom && !S.alive));
 }
 // a pausa fecha sozinha ao fim de 5 s
@@ -45,24 +45,17 @@ export function iniciarMenu() {
   $('snd').onclick = () => { SFX.toggle(); sndLabel(); };
   $('play').onclick = () => {
     if (S.inRoom) { if (!S.alive) { novaVida(); enviar('reaparecer', { nome: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
-    else joinRoom(false, convite.sala || 'GERAL');
+    else joinRoom();
   };
-  $('rapida').onclick = () => joinRoom(false, 'RAPIDA');
+  $('rapida').onclick = () => joinRoom('RAPIDA');
   $('leave').onclick = leaveRoom;
   $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
   $('hlvl').onchange = e => enviar('configurarSala', { nivel: e.target.value });
   $('hbots').onchange = e => enviar('configurarSala', { bots: +e.target.value });
   $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) enviar('reiniciar'); };
-  $('copy').onclick = () => {
-    const link = location.origin + '/?sala=' + S.code;
-    (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => ($('copy').textContent = 'Copiado!'), () => prompt('Link de convite:', link));
-    setTimeout(() => ($('copy').textContent = 'Copiar convite'), 1500);
-  };
   $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
   for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => openModal('auth');
   $('nick').value = store.get('agar_nick');
-  if (convite.sala) showMsg('Convite para a sala ' + convite.sala, true);
   $('nick').addEventListener('keydown', e => { if (e.key === 'Enter') $('play').click(); });
   if (menuOpen() && !S.inRoom) showMenu($('msg').textContent);
-  if (convite.sala) showMsg('Convite para a sala ' + convite.sala, true);
 }

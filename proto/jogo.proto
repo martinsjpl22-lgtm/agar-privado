@@ -21,13 +21,13 @@ message DoCliente {
     ConfigurarSala configurar_sala = 12;
     Reiniciar reiniciar = 13;
     Servos servos = 14;
-    ListarSalas listar_salas = 15;
     Ping ping = 16;
     GrupoCriar grupo_criar = 17;
     GrupoEntrar grupo_entrar = 18;
     GrupoSair grupo_sair = 19;
     GrupoIniciar grupo_iniciar = 20;
   }
+  reserved 15;                       // lista de salas públicas (já não há)
 }
 
 // primeira mensagem de qualquer ligação
@@ -35,14 +35,9 @@ message Ola { uint32 versao = 1; string token = 2; }
 message Autenticar { string token = 1; }
 message TerminarSessao {}
 message Entrar {
-  bool criar = 1;
+  reserved 1, 4, 5, 6, 7, 8, 9;      // criar salas avulsas: agora só pelo grupo
   string sala = 2;
   string nome = 3;
-  optional uint32 bots = 4;
-  bool publica = 5;
-  string nivel = 6;
-  reserved 7, 8;                     // macros e zoom livre passaram a ser de cada conta
-  string modo = 9;                   // só ao criar: classico | relampago
 }
 message Sair {}
 // ponto para onde o jogador aponta, relativo ao centro das suas células (unidades do mundo)
@@ -56,13 +51,12 @@ message Reaparecer { string nome = 1; }
 message ConfigurarSala { optional uint32 bots = 1; string nivel = 2; reserved 3, 4; }
 message Reiniciar {}
 message Servos { optional bool ligado = 1; string modo = 2; }
-message ListarSalas {}
 message Ping { uint32 n = 1; }
 // grupos: juntam-se com um código e o líder leva todos para a mesma sala
 message GrupoCriar { string nome = 1; }
 message GrupoEntrar { string codigo = 1; string nome = 2; string chave = 3; } // chave: volta ao mesmo lugar depois de a ligação cair
 message GrupoSair {}
-message GrupoIniciar { string modo = 1; bool privada = 2; }
+message GrupoIniciar { string modo = 1; bool privada = 2; string nivel = 3; } // modo: classico | relampago; nivel: dos bots da sala
 
 // ===================== servidor → cliente =====================
 message DoServidor {
@@ -82,7 +76,6 @@ message DoServidor {
     Inventario inventario = 13;
     Moedas moedas = 14;
     EstadoServos estado_servos = 15;
-    ListaSalas lista_salas = 16;
     AmigosMudaram amigos_mudaram = 17;
     Pong pong = 18;
     Grupo grupo = 19;
@@ -90,6 +83,7 @@ message DoServidor {
     Missoes missoes = 21;
     ContaMudou conta_mudou = 22;
   }
+  reserved 16;
 }
 
 message BemVindo { uint32 versao = 1; uint32 tick_hz = 2; uint32 envio_hz = 3; }
@@ -123,8 +117,6 @@ message Inventario { repeated ItemInventario itens = 1; }
 message ItemInventario { string poder = 1; uint32 quantidade = 2; }
 message Moedas { uint32 moedas = 1; uint32 ganhas = 2; }
 message EstadoServos { bool ligado = 1; string modo = 2; uint32 n = 3; }
-message ListaSalas { repeated SalaPublica salas = 1; }
-message SalaPublica { string codigo = 1; uint32 jogadores = 2; uint32 bots = 3; uint32 maximo = 4; string modo = 5; }
 message AmigosMudaram {}
 message ContaMudou {}                    // um administrador mudou o que a conta pode fazer: pedir /api/me
 message Missoes { uint32 prontas = 1; }  // as missões avançaram: quantas há para receber
@@ -132,7 +124,7 @@ message Missoes { uint32 prontas = 1; }  // as missões avançaram: quantas há 
 message Dono { uint32 id = 1; string modo = 2; bool vivo = 3; uint32 x = 4; uint32 y = 5; uint32 massa = 6; }
 message Pong { uint32 n = 1; }
 // codigo vazio: já não estás num grupo
-message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; }
+message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; string sala = 5; } // sala: onde o grupo está a jogar (vazio: nenhuma)
 message Membro { uint32 id = 1; string nome = 2; bool lider = 3; bool ausente = 4; }
 message FimPartida { repeated Lugar lugares = 1; uint32 posicao = 2; uint32 jogadores = 3; uint32 massa = 4; uint32 pico = 5; uint32 comidos = 6; uint32 intervalo = 7; }
 

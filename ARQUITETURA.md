@@ -64,7 +64,7 @@ O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar pod
 
 `WebSocketClient` faz o papel de um `TCPSocketClient`, mas **não é um socket TCP cru**: o servidor só fala WebSocket.
 
-**Região alternativa:** só com a escolha automática. Quem escolheu uma região nas Opções (mesmo a deste servidor), está num grupo ou tem convite para um grupo ou sala com código não muda. Cada região é tentada uma vez; esgotadas, o jogo insiste na inicial. A mudança dura até recarregar a página e não fica guardada. Uma alternativa com outra versão ou outro `SESSION_SECRET` é posta de parte.
+**Região alternativa:** só com a escolha automática. Quem escolheu uma região nas Opções (mesmo a deste servidor), está num grupo ou tem convite para um grupo não muda. Cada região é tentada uma vez; esgotadas, o jogo insiste na inicial. A mudança dura até recarregar a página e não fica guardada. Uma alternativa com outra versão ou outro `SESSION_SECRET` é posta de parte.
 
 **App iOS:** a rede fica no JavaScript do `WKWebView`. Um cliente nativo obrigaria a passar 25 estados por segundo para a página que os desenha, a repetir o protocolo em Objective-C e a coordenar duas ligações, sem ganho. A app não muda: recebe esta camada com a página.
 

@@ -7,7 +7,6 @@ export const RITMOS = { // [fichas por segundo, rajada]
   ecra: [10, 20],
   usarPoder: [5, 8],
   entrar: [2, 4],
-  listarSalas: [3, 6],
   ping: [5, 10],
   outras: [10, 20],      // partilhado por todos os outros tipos
 };

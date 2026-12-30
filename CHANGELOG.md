@@ -2,6 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Só grupos, e bots só na sala do grupo
+- Acabaram as salas avulsas (lista pública, código de 4 dígitos, criar sala, `/?sala=`). Joga-se na Sala Geral, no Relâmpago ou na sala de um grupo, onde só entram os membros.
+- **Grupo** tem botão próprio no menu principal, com o número de membros. Quem chega depois de começar toca em *Entrar na partida do grupo*.
+- Os bots da key só entram na sala de um grupo. Noutra sala, tentar ligá-los dá um aviso; quem sai do grupo para a Geral fica com eles parados.
+- Testar: `npm test`.
+
 ## Mais opções, nível e inglês
 - **Nível** de cada conta, a partir dos pontos de todas as vidas (`contas/nivel.js`): vê-se por cima do nome no jogo, no Perfil e em Gerir users. As contas antigas já têm o seu.
 - **Inglês** (Opções → Idioma): `public/js/traducao.js` troca os textos da página. Um texto novo precisa da sua linha em `EN` ou `PADROES`.

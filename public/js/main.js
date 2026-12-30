@@ -20,7 +20,6 @@ import { iniciarServos } from './ui/servos.js';
 import { iniciarConta, loadMe, renderProfile, voltaDoGoogle } from './ui/conta.js';
 import { iniciarAmigos } from './ui/amigos.js';
 import { iniciarAdmin } from './ui/admin.js';
-import { iniciarSalas } from './ui/salas.js';
 import { iniciarLoja } from './ui/loja.js';
 import { iniciarGrupo } from './ui/grupo.js';
 import { iniciarPerfil } from './ui/perfil.js';
@@ -45,7 +44,7 @@ function imagem(agora) {
 }
 
 iniciarTraducao(); aplicarOpcoes(); iniciarJanelas(); iniciarPoderes(); iniciarServos(); iniciarHud(); iniciarMinimapa();
-iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja(); iniciarGrupo(); iniciarPerfil(); iniciarRever();
+iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarLoja(); iniciarGrupo(); iniciarPerfil(); iniciarRever();
 iniciarCamara(); iniciarEntrada(); iniciarMenu(); iniciarDepuracao();
 requestAnimationFrame(imagem);
 instalarApi();
