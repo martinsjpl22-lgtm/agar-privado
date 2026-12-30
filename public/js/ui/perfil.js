@@ -1,5 +1,5 @@
 // Janela "Perfil": missões do dia, classificação (melhores vidas na Sala Geral) e as tuas estatísticas.
-import { $, fmtN, fmtT, fmtDur } from '../util.js';
+import { $, lingua, fmtN, fmtT, fmtDur } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { SFX } from '../som.js';
@@ -59,10 +59,10 @@ const abas = {
     if (!A.user) return semConta('Com uma conta guardas as tuas estatísticas.');
     const r = await api('/api/perfil'); if (!r.ok) return [h('p', { class: 'err' }, r.d.error || 'Erro.')];
     const p = r.d.perfil, itens = [
-      ['UID', A.user.uid],
+      ['Nível', p.nivel], ['Para o próximo nível', fmtN(p.faltam) + ' pontos'], ['UID', A.user.uid],
       ['Melhor na Sala Geral', fmtN(p.best_geral)], ['Melhor de sempre', fmtN(p.best)], ['Partidas', p.games], ['Mortes', p.deaths],
       ['Tempo a jogar', fmtDur(p.play_secs)], ['Peixes comidos', p.eaten], ['Média de pontos', p.games ? fmtN(p.total_pts / p.games) : 0],
-      ['Skins', p.skins + ' de ' + p.totalSkins], ['Amigos', p.amigos], ['Conta criada', new Date(+p.criado).toLocaleDateString('pt-PT')],
+      ['Skins', p.skins + ' de ' + p.totalSkins], ['Amigos', p.amigos], ['Conta criada', new Date(+p.criado).toLocaleDateString(lingua === 'en' ? 'en-GB' : 'pt-PT')],
     ];
     return [h('div', { class: 'astats' }, itens.map(([k, v]) => h('div', { class: 'ast' }, h('span', { class: 'sl' }, k), h('b', null, String(v)))))];
   },

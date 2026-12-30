@@ -24,7 +24,10 @@ let envioHz = 25;
 const guardar = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
 const lido = k => { try { return sessionStorage.getItem(k); } catch (e) { return '1'; } };
 const esquecerRecargas = () => { for (const k in cdEnd) delete cdEnd[k]; };
-const ficha = p => players.set(p.id, { n: p.nome, h: p.matiz, s: p.skin });
+function ficha(p) {
+  const antes = players.get(p.id); players.set(p.id, { n: p.nome, h: p.matiz, s: p.skin, l: p.nivel });
+  if (p.id === S.me && antes && antes.l && p.nivel > antes.l) { SFX.play('level'); toast('Subiste ao nível ' + p.nivel + '!'); loadMe(); }
+}
 function mudarFlags(f) { Object.assign(S.flags, f); if (!S.flags.zoomLivre) reporZoom(); emit('flags', { ...S.flags }); }
 
 const tratadores = {

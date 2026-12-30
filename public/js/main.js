@@ -1,7 +1,8 @@
 // Arranque do cliente: liga os módulos entre si e corre o ciclo de imagens.
 // Módulos: rede (protocolo) → mensagens → estado/mundo (interpolação) → cena/HUD/menus; entrada separada.
-import { S } from './estado.js';
+import { S, aplicarOpcoes } from './estado.js';
 import { params } from './util.js';
+import { iniciarTraducao } from './traducao.js';
 import { ligarRede } from './rede.js';
 import { instalarApi, imagemDesenhada } from './api-mods.js';
 import { atualizarMundo, animar } from './mundo.js';
@@ -43,7 +44,7 @@ function imagem(agora) {
   imagemDesenhada(agora, dt, ctx);
 }
 
-iniciarJanelas(); iniciarPoderes(); iniciarServos(); iniciarHud(); iniciarMinimapa();
+iniciarTraducao(); aplicarOpcoes(); iniciarJanelas(); iniciarPoderes(); iniciarServos(); iniciarHud(); iniciarMinimapa();
 iniciarConta(); iniciarAmigos(); iniciarAdmin(); iniciarSalas(); iniciarLoja(); iniciarGrupo(); iniciarPerfil(); iniciarRever();
 iniciarCamara(); iniciarEntrada(); iniciarMenu(); iniciarDepuracao();
 requestAnimationFrame(imagem);

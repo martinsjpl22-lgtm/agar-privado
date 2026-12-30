@@ -28,6 +28,7 @@ Jogo .io multiplayer privado, tema marinho original. É a versão reestruturada,
 - **Poderes** (`jogo/poderes.js`): Rede, Jato, Escudo de bolha, Íman, Concha do cardume.
 
 ## Interface (para não estragar)
+- O jogo escreve-se em português; cada texto novo precisa de tradução em `public/js/traducao.js` (o teste apanha os erros do servidor e o `index.html`; os outros veem-se em `faltas`).
 - Menu principal (escolhido pelo dono): botão **Menu** em cima à esquerda (Amigos, Perfil, Opções, Administrador e o UID; os bots não entram aqui, só no botão do robô durante o jogo), moedas com o presente em cima à direita, nome + Jogar e Relâmpago ao meio, Loja em baixo à direita. Salas e Grupo são separadores da janela Amigos.
 - O dono não gostou do redesenho "claro e minimalista" (dezembro 2026, revertido): manter o aspeto atual.
 - `public/style.css`: variáveis no topo, letra Baloo 2 local; alterar a regra certa, não empilhar no fim.

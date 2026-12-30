@@ -1,6 +1,6 @@
 // Entrada do jogador (rato, toque, teclado) convertida em pedidos ao servidor. Não desenha nada.
 import { $ } from './util.js';
-import { S, A, cam, ecra } from './estado.js';
+import { S, A, cam, ecra, opcoes } from './estado.js';
 import { mudarZoom } from './camara.js';
 import { enviar, sendVector } from './rede.js';
 import { SFX } from './som.js';
@@ -55,7 +55,9 @@ function botoes() {
   $('bEject').addEventListener('mousedown', carregar);
 }
 function apontarNoEcra(cv) {
-  addEventListener('mousemove', e => apontar(e.clientX, e.clientY));
+  let toque = -1e4; // depois de um toque o browser simula um movimento do rato no mesmo sítio: não conta
+  for (const t of ['touchstart', 'touchend']) addEventListener(t, () => { toque = performance.now(); }, { capture: true, passive: true });
+  addEventListener('mousemove', e => { if (performance.now() - toque > 1000) apontar(e.clientX, e.clientY); });
   cv.addEventListener('touchstart', e => {
     if (e.targetTouches.length === 2 && S.flags.zoomLivre) { pinca = distancia(e.targetTouches); return; }
     const t = e.targetTouches[0]; apontar(t.clientX, t.clientY);
@@ -65,7 +67,7 @@ function apontarNoEcra(cv) {
     if (pinca && e.targetTouches.length >= 2) { const d = distancia(e.targetTouches); if (d > 0) { mudarZoom(d / pinca); pinca = d; } return; }
     const t = e.targetTouches[0]; apontar(t.clientX, t.clientY);
   }, { passive: false });
-  ['touchend', 'touchcancel'].forEach(n => cv.addEventListener(n, e => { if (e.targetTouches.length < 2) pinca = 0; }));
+  ['touchend', 'touchcancel'].forEach(n => cv.addEventListener(n, e => { if (e.targetTouches.length < 2) pinca = 0; if (opcoes.pararAoSoltar && !e.targetTouches.length) mouse.visto = false; }));
   cv.addEventListener('wheel', e => { if (!S.flags.zoomLivre) return; e.preventDefault(); mudarZoom(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 }
 

@@ -72,7 +72,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `bemVindo` | `versao`, `tickHz`, `envioHz` | Resposta ao `ola`. |
 | `erro` | `mensagem`, `codigo` | Pedido recusado. `codigo = "versao"` obriga a recarregar. |
 | `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre`, `modo`, `restante` | Entrada na sala (também quando o líder do grupo começa). `anfitriao = 0`: ninguém. `geral` = sala permanente, sem anfitrião. `restante` = segundos que faltam (0 no Clássico). |
-| `jogador` | `id`, `nome`, `matiz`, `skin` | Jogador novo, ou mudou o nome/skin. |
+| `jogador` | `id`, `nome`, `matiz`, `skin`, `nivel` | Jogador novo, ou mudou o nome, a skin ou o nível (0 = sem conta). |
 | `jogadorSaiu` | `id` | |
 | `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. `macros` e `zoomLivre` vão só ao próprio jogador. |
 | `reinicio` | — | A partida recomeçou. |
@@ -119,6 +119,8 @@ Fora deste protocolo: `/api/...` com JSON e `Authorization: Bearer <JWT>` (regis
 | `GET /api/classificacao` | não | `lugares[] { nome, melhor, skin }`: 10 melhores vidas na Sala Geral (guardado 15 s). |
 | `GET /api/me` | sim | `user`, com `missoes { lista[] { id, texto, meta, feito, premio, tempo, recebida }, prontas, espera }`. |
 | `GET /api/perfil` | sim | `perfil`: estatísticas, número de skins e de amigos, data de criação, missões. |
+| `POST /api/privacidade { mostrarOnline }` | sim | `user`. Com `false`, os amigos veem a conta sempre offline. |
+| `POST /api/conta/eliminar { username, password? }` | sim | Apaga a conta para sempre. Pede o nome e, se a conta tiver uma, a senha. |
 | `POST /api/missoes/receber { id }` | sim | `user`, `premio`. 409 se não está feita, já foi recebida ou não é de hoje. |
 
 Só para administradores (o papel é confirmado em cada pedido; os outros levam 403):

@@ -11,6 +11,7 @@ import { coinsFor } from '../servidor/jogo/constantes.js';
 import { criarServidor } from '../servidor/app.js';
 import { contratoDb } from './contrato-db.js';
 import * as missoes from '../servidor/contas/missoes.js';
+import { hashPw } from '../servidor/contas/senhas.js';
 import { uidDe } from '../servidor/contas/uid.js';
 import { criarLicencas } from '../servidor/contas/licencas.js';
 import { lerRegioes } from '../servidor/contas/api.js';
@@ -199,6 +200,16 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     keys.set('JPL-nova', { expira: null }); await key('JPL-nova', tcAdm); await servos({ ligado: true }, tcAdm); await wait(200); assert.strictEqual(bots(b.id).length, N); await servos({ ligado: false }, tcAdm); await wait(200); assert(!bots(b.id).length && convidados.every(c => c.readyState === 3 || de(c, 'entrou').length === 0 || c.readyState !== 1)); assert(de(convidados.at(-1), 'erro').some(e => e.codigo === 'bots')); ok('parar desliga os convidados e diz-lhes que acabou');
     await servos({ ligado: true }, tcAdm); await wait(200); b.w.enviar({ sair: {} }); await wait(100); app.frotas.vigiar(Date.now() + 31000); assert(!app.frotas.de(uAdm.id)); b.w.close(); await servos({ ligado: false }, tcAdm); ok('dono fora da sala há 30 s: os convidados vão-se embora');
     await envelhecer('Chefe', 25 * 3600e3); assert((await ver(tcAdm)).key.ativa); ok('quem não joga há dias é confirmado ao entrar'); }
+  { // nível, estado online e eliminar a conta
+    const n = await import('../servidor/contas/nivel.js'); assert.deepStrictEqual([0, 499, 500, 1499, 1500, 5000, 22500].map(n.nivelDePontos), [1, 1, 2, 2, 3, 5, 10]); for (let i = 1; i < 200; i++) assert(n.nivelDePontos(n.pontosPara(i)) === i && n.nivelDePontos(n.pontosPara(i + 1) - 1) === i);
+    const novo = async nome => { const u = await app.db.createUser({ email: nome + '@ex.pt', username: nome, pass: await hashPw('senha-de-teste') }), token = assinar({ sub: u.id }, 'teste-secreto', 600); return { token, user: (await call('/api/me', 'GET', null, token)).d.user }; },  L = await novo('Lia'), T = await novo('Tomas'); assert(L.user.nivel === 1 && L.user.mostrarOnline && L.user.temSenha);
+    const w = await wsOpen(); w.enviar({ autenticar: { token: L.token } }); await wait(150); w.enviar({ entrar: { sala: 'GERAL' } }); await wait(200); const g = rooms.get('GERAL'), id = de(w, 'entrou')[0].id, p = g.players.get(id); assert.strictEqual(p.nivel, 1);
+    assert.strictEqual(de(w, 'entrou')[0].jogadores.find(j => j.id !== id).nivel, 0); p.peak = 1600; g.die(p, g.agora); p.cells = []; await wait(200); assert(p.nivel === 3 && de(w, 'jogador').some(j => j.id === id && j.nivel === 3)); assert.strictEqual((await call('/api/me', 'GET', null, L.token)).d.user.nivel, 3); assert.strictEqual((await call('/api/perfil', 'GET', null, L.token)).d.perfil.faltam, 1400); ok('nível: sai dos pontos, sobe a meio do jogo e todos o veem');
+    await call('/api/friends/add', 'POST', { username: 'Tomas' }, L.token); await call('/api/friends/accept', 'POST', { username: 'Lia' }, T.token); const ve = async () => (await call('/api/friends', 'GET', null, T.token)).d.friends[0]; assert((await ve()).online);
+    assert.strictEqual((await call('/api/privacidade', 'POST', { mostrarOnline: false }, L.token)).d.user.mostrarOnline, false); assert.deepStrictEqual([(await ve()).online, (await ve()).room], [false, '']); assert((await call('/api/admin/stats', 'POST', { username: 'Lia' }, tcAdm)).d.stats.online); ok('estado online escondido dos amigos, não do administrador');
+    const apagar = d => call('/api/conta/eliminar', 'POST', d, L.token); assert.strictEqual((await apagar({ username: 'Outra', password: 'senha-de-teste' })).s, 400); assert.strictEqual((await apagar({ username: 'Lia', password: 'errada' })).s, 400); assert.strictEqual((await call('/api/me', 'GET', null, L.token)).s, 200);
+    assert.strictEqual((await apagar({ username: 'Lia', password: 'senha-de-teste' })).s, 200); await wait(100); assert.strictEqual((await call('/api/me', 'GET', null, L.token)).s, 401); assert.strictEqual((await call('/api/friends', 'GET', null, T.token)).d.friends.length, 0); assert.strictEqual(de(w, 'sessao').at(-1).ok, false); assert.strictEqual(await app.db.findByName('Lia'), null);
+    assert.notStrictEqual((await novo('Lia')).user.uid, L.user.uid); w.close(); await wait(100); ok('eliminar a conta: pede nome e senha, apaga tudo e o UID não volta a ser usado'); }
   { const pu = await wsOpen(), pr = await wsOpen(), q = await wsOpen();
     pu.enviar({ entrar: { criar: true, publica: true, bots: 0, nome: 'P' } }); pr.enviar({ entrar: { criar: true, bots: 0, nome: 'R' } }); await wait(300);
     const cu = de(pu, 'entrou')[0], cr = de(pr, 'entrou')[0]; assert(/^\d{4}$/.test(cu.sala) && /^\d{4}$/.test(cr.sala) && cu.publica === true && cr.publica === false);

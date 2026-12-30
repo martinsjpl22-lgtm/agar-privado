@@ -50,8 +50,10 @@ export class FileDb {
     if ('minions' in f) u.minions = f.minions;
     if ('licenca' in f) u.licenca = f.licenca;
     if ('mod' in f) u.mod = !!f.mod;
+    if ('oculto' in f) u.oculto = !!f.oculto;
     this.save(); return clone(u);
   }
+  async deleteUser(id) { this.d.users = this.d.users.filter(u => u.id !== id); this.d.fr = this.d.fr.filter(r => r.a !== id && r.b !== id); this.flush(); }
   // Recompensa diária: devolve { user, amount } ou null se hoje já foi recebida.
   async claimDaily(id, today) {
     const u = this.d.users.find(x => x.id === id); if (!u || (u.dailyDay || 0) >= today) return null;
@@ -119,6 +121,7 @@ export class PgDb {
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS minions TEXT NOT NULL DEFAULT ''"); // bots: ligam-se sozinhos ao entrar numa sala
     await this.pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS licenca TEXT NOT NULL DEFAULT ''"); // key dos bots e a última resposta sobre ela (licencas.js)
     await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS mod BOOLEAN NOT NULL DEFAULT false'); // um administrador deu a esta conta o menu dos bots
+    await this.pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS oculto BOOLEAN NOT NULL DEFAULT false'); // não mostra aos amigos quando está online
     await this.pool.query('CREATE TABLE IF NOT EXISTS segredos(nome TEXT PRIMARY KEY, valor TEXT NOT NULL)');
   }
   // o primeiro a gravar ganha; todos os servidores ficam com o mesmo valor
@@ -126,7 +129,7 @@ export class PgDb {
     await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
     return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
-  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions), licenca: lerJson(r.licenca), mod: !!r.mod } : null; }
+  row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions), licenca: lerJson(r.licenca), mod: !!r.mod, oculto: !!r.oculto, total_pts: Number(r.total_pts) || 0 } : null; }
   async createUser({ email, username, pass, google = '' }) {
     try {
       const r = await this.pool.query('INSERT INTO users(email,username,lc,pass,created,coins,google) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *', [email, username, username.toLowerCase(), pass, Date.now(), START_COINS, google]);
@@ -161,10 +164,12 @@ export class PgDb {
     if ('role' in f) await this.pool.query('UPDATE users SET role=$1 WHERE id=$2', [f.role, id]);
     if ('google' in f) await this.pool.query('UPDATE users SET google=$1 WHERE id=$2', [f.google, id]);
     if ('minions' in f) await this.pool.query('UPDATE users SET minions=$1 WHERE id=$2', [JSON.stringify(f.minions), id]);
+    if ('oculto' in f) await this.pool.query('UPDATE users SET oculto=$1 WHERE id=$2', [!!f.oculto, id]);
     if ('mod' in f) await this.pool.query('UPDATE users SET mod=$1 WHERE id=$2', [!!f.mod, id]);
     if ('licenca' in f) await this.pool.query('UPDATE users SET licenca=$1 WHERE id=$2', [JSON.stringify(f.licenca), id]);
     return this.findById(id);
   }
+  async deleteUser(id) { await this.pool.query('DELETE FROM friendships WHERE a=$1 OR b=$1', [id]); await this.pool.query('DELETE FROM users WHERE id=$1', [id]); }
   async claimDaily(id, today) {
     const u = await this.findById(id); if (!u || u.dailyDay >= today) return null;
     const n = daily.next(u.dailyDay, u.dailyStreak, today);

@@ -42,7 +42,7 @@ export class Room {
     if (f.n < 1) return false; f.n -= 1; return true;
   }
   modoDaFrota(p) { const o = this.players.get(p.owner); return (o && o.modoBots) || ''; }
-  fichaDe(p) { return { id: p.id, nome: p.name, matiz: p.hue, skin: p.skin }; }
+  fichaDe(p) { return { id: p.id, nome: p.name, matiz: p.hue, skin: p.skin, nivel: p.nivel }; }
   // o jogador aponta para (dx, dy) a partir do centro das suas células
   mirar(p, dx, dy) {
     if (p.cells.length) { let x = 0, y = 0; for (const c of p.cells) { x += c.x; y += c.y; } p.cx = x / p.cells.length; p.cy = y / p.cells.length; }
@@ -73,14 +73,14 @@ export class Room {
   newCell(p, x, y, m) { const c = { id: this.nid++, p, x, y, m, bx: 0, by: 0, merge: 0, dead: false }; p.cells.push(c); return c; }
   // ---------- jogadores ----------
   makePlayer(name, bot, send, skin) {
-    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, owner: 0, flags: { macros: false, zoomLivre: false }, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
+    const p = { id: this.nid++, name, skin: skin || '', hue: (this.rnd() * 360) | 0, bot, send, owner: 0, nivel: 0, flags: { macros: false, zoomLivre: false }, alive: false, cells: [], tx: 0, ty: 0, w: 1920, h: 1080,
       cx: CFG.W / 2, cy: CFG.H / 2, known: new Set(), zoom: 1, fichas: {}, lastSplit: 0, lastEject: 0, respawnAt: 0, peak: 0, nextThink: 0, wander: null, wanderAt: 0, killer: '', cd: {}, fx: { net: 0, turbo: 0, shield: 0, magnet: 0 } };
     this.players.set(p.id, p); return p;
   }
-  // owner: id do jogador dono, se for um convidado da frota dele
-  addHuman(send, name, skin, owner = 0, flags = null) {
+  // dados: { flags, nivel } da conta. owner: id do jogador dono, se for um convidado da frota dele
+  addHuman(send, name, skin, owner = 0, dados = {}) {
     if (!owner && this.regras.duracao && !this.humans()) this.novaRonda(); // sala parada: quem chega começa uma partida inteira
-    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin); p.owner = owner; if (flags) p.flags = flags;
+    const p = this.makePlayer(clean(name) || 'Peixe', false, send, skin); p.owner = owner; Object.assign(p, dados);
     if (!owner && this.hostId === null && !this.permanente) this.hostId = p.id;
     this.ctl(p, { entrou: { id: p.id, sala: this.code, publica: this.pub, nivel: this.level, largura: CFG.W, altura: CFG.H, anfitriao: this.hostId || 0, bots: this.botTarget, geral: this.permanente,
       jogadores: owner ? [] : [...this.players.values()].map(q => this.fichaDe(q)), macros: p.flags.macros, zoomLivre: p.flags.zoomLivre, modo: this.modo, restante: this.restante() ?? 0 } });

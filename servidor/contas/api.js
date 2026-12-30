@@ -6,6 +6,7 @@ import { hashPw, checkPw } from './senhas.js';
 import { papelDe, eAdmin, temMod } from './papeis.js';
 import { criarLicencas, licencaAtiva, RECONFIRMAR, publico as licencaPublica } from './licencas.js';
 import { uidDe } from './uid.js';
+import { nivelDe, pontosDe, pontosPara } from './nivel.js';
 import { emFila } from './fila.js';
 import crypto from 'node:crypto';
 import { criarGoogle, nomeBase } from './google.js';
@@ -38,7 +39,7 @@ export function lerRegioes(texto) {
 }
 const owned = u => [...new Set([...FREE, ...parseOwned(u.owned).items])];
 const invOf = u => parseOwned(u.owned).inv;
-const pub = u => ({ id: u.id, uid: uidDe(u.id), mod: temMod(u), bots: licencaPublica(u.licenca), username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
+const pub = u => ({ id: u.id, uid: uidDe(u.id), nivel: nivelDe(u), mostrarOnline: !u.oculto, temSenha: !!u.pass, mod: temMod(u), bots: licencaPublica(u.licenca), username: u.username, email: u.email, skin: u.skin, owned: owned(u), inv: invOf(u), coins: u.coins ?? 9999, daily: daily.status(u), missoes: missoes.publico(u.missions), ...(eAdmin(u) ? { admin: true } : {}) });
 
 export function createApi(db, hooks, { segredo, admins = new Set(), regioes = '', googleClientId = '', googleChaves, urlPublico = '', licencasUrl = '', confiarProxy = false }) {
   const google = googleClientId ? criarGoogle({ clientId: googleClientId, segredo, chaves: googleChaves }) : null;
@@ -54,7 +55,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     const u = await db.findById(id); if (!u || !u.licenca || Date.now() < calado) return;
     const { key } = u.licenca, r = await licencas.validar(key, uidDe(id)); if (r.estado === 'indisponivel') { calado = Date.now() + 60000; return; }
     await emFila(id, async () => {
-      const agora = await db.findById(id); if (!agora.licenca || agora.licenca.key !== key) return; // entretanto pôs outra
+      const agora = await db.findById(id); if (!agora || !agora.licenca || agora.licenca.key !== key) return; // entretanto pôs outra
       const licenca = { key, ...r, em: Date.now() }; await db.updateUser(id, { licenca }); hooks.userChanged(id, { licenca });
     });
   }
@@ -128,7 +129,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     const out = { friends: [], incoming: [], outgoing: [] };
     for (const r of rows) {
       const u = m.get(r.other); if (!u) continue;
-      if (r.status === 'accepted') { const i = hooks.info(u.id); out.friends.push({ username: u.username, skin: u.skin, online: i.online, room: i.room }); }
+      if (r.status === 'accepted') { const i = u.oculto ? { online: false, room: '' } : hooks.info(u.id); out.friends.push({ username: u.username, skin: u.skin, online: i.online, room: i.room }); }
       else if (r.requester === me.id) out.outgoing.push({ username: u.username });
       else out.incoming.push({ username: u.username, skin: u.skin });
     }
@@ -222,7 +223,8 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
 
       if (route === 'GET /api/perfil') {
         const fr = await db.listFriendships(me.id);
-        return send(200, { perfil: { nome: me.username, skin: me.skin, criado: me.created || 0, ...(await db.getStats(me.id)),
+        const pts = pontosDe(me), nivel = nivelDe(me);
+        return send(200, { perfil: { nome: me.username, nivel, faltam: pontosPara(nivel + 1) - pts, skin: me.skin, criado: me.created || 0, ...(await db.getStats(me.id)),
           skins: owned(me).length, totalSkins: SKINS.length, amigos: fr.filter(r => r.status === 'accepted').length, missoes: missoes.publico(me.missions) } });
       }
       if (route === 'POST /api/missoes/receber') {
@@ -237,6 +239,17 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
           hooks.userChanged(me.id, { coins: u.coins, missions: u.missions });
           return send(200, { user: pub(u), premio });
         });
+      }
+
+      if (route === 'POST /api/privacidade') {
+        const u = await db.updateUser(me.id, { oculto: body.mostrarOnline === false }); hooks.presenca(me.id);
+        return send(200, { user: pub(u) });
+      }
+      if (route === 'POST /api/conta/eliminar') { // não tem volta: pede o nome e, se a conta tiver uma, a senha
+        if (limited('del:' + me.id, 5, 600000)) return fail(429, 'Demasiadas tentativas. Espera uns minutos.');
+        if (String(body.username || '').trim() !== me.username) return fail(400, 'O nome não é igual ao da conta.');
+        if (me.pass && !(await checkPw(String(body.password || ''), me.pass))) return fail(400, 'Senha errada.');
+        return await emFila(me.id, async () => { await db.deleteUser(me.id); hooks.apagada(me.id); console.log('conta eliminada', me.id); return send(200, { ok: true }); });
       }
 
       if (route === 'POST /api/username') {
@@ -295,7 +308,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
         if (route === 'POST /api/admin/lookup') return send(200, { player: info(t) });
         if (route === 'POST /api/admin/stats') {
           const s = await db.getStats(t.id), on = hooks.info(t.id), fr = await db.listFriendships(t.id);
-          return send(200, { player: info(t), stats: { ...s, uid: uidDe(t.id), mod: temMod(t), admin: eAdmin(t), bots: licencaPublica(t.licenca), created: t.created || 0, online: on.online, room: on.room,
+          return send(200, { player: info(t), stats: { ...s, uid: uidDe(t.id), nivel: nivelDe(t), mod: temMod(t), admin: eAdmin(t), bots: licencaPublica(t.licenca), created: t.created || 0, online: on.online, room: on.room,
             skins: owned(t).length, powers: invOf(t), friends: fr.filter(r => r.status === 'accepted').length } });
         }
         if (route === 'POST /api/admin/coins') {

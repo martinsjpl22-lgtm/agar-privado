@@ -60,12 +60,12 @@ function fichaDe({ player, stats: s }, pedir) {
   const itens = [
     ['Estado', s.online ? (s.room ? 'Online · sala ' + nomeDaSala(s.room) : 'Online · no menu') : 'Offline'],
     ['Key dos bots', s.bots.ativa ? (s.bots.restante === null ? 'Sem limite' : fmtDur(s.bots.restante)) : 'Sem key válida'],
-    ['Partidas', s.games], ['Mortes', s.deaths], ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
+    ['Nível', s.nivel], ['Partidas', s.games], ['Mortes', s.deaths], ['Tempo a jogar', fmtDur(s.play_secs)], ['Pessoas comidas', s.eaten],
     ['Melhor pontuação', s.best], ['Média de pontos', s.games ? Math.round(s.total_pts / s.games) : 0], ['Skins', s.skins], ['Amigos', s.friends],
     ['Poderes', pw.length ? pw.map(([k, n]) => pe(k) + ' ' + n).join('  ') : 'Nenhum'], ['Última vez', fmtDate(s.last_seen)], ['Conta criada', fmtDate(s.created)],
   ];
   return [
-    h('p', { class: 'who' }, player.username, h('small', null, ' UID ' + s.uid)),
+    h('p', { class: 'who' }, h('span', { translate: 'no' }, player.username), h('small', null, ' UID ' + s.uid)),
     h('div', { class: 'xgrid' },
       h('div', { class: 'xcol' }, h('div', { class: 'row' }, 'Moedas', saldo),
         h('div', { class: 'addrow' }, amt, ...[100, 1000].map(n => h('button', { class: 'btn gray q', type: 'button', onclick: () => { amt.value = n; } }, String(n)))),

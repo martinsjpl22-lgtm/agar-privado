@@ -6,6 +6,7 @@ import { clean, ZOOM_MIN } from '../jogo/constantes.js';
 import { parseOwned, packOwned } from '../contas/catalogo.js';
 import { eAdmin } from '../contas/papeis.js';
 import { licencaAtiva } from '../contas/licencas.js';
+import { nivelDePontos, pontosDe } from '../contas/nivel.js';
 import { protocolo, VERSAO } from '../protocolo.js';
 import { Ritmo } from './limites.js';
 import { emFila } from '../contas/fila.js';
@@ -66,7 +67,7 @@ export class Sessao {
     if (!id) return this.responder({ sessao: { ok: false } });
     this.aAutenticar = contas().utilizador(id).then(u => {
       if (!u || this.fechada) return;
-      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod }); this.admin = eAdmin(u);
+      this.setUser({ id: u.id, username: u.username, skin: u.skin, inv: parseOwned(u.owned).inv, minions: u.minions || null, licenca: u.licenca || null, mod: !!u.mod, pontos: pontosDe(u) }); this.admin = eAdmin(u);
       if (this.p) this.sala.setFlags(this.p, this.vantagens);
       this.responder({ sessao: { ok: true } }); this.avisarPresenca();
       db().touch(u.id).catch(e => console.error('touch', e.message));
@@ -158,13 +159,18 @@ export class Sessao {
   // fim de uma vida numa conta: estatísticas e moedas; na Sala Geral conta também para as missões do dia
   async gravarVida(db, id, st) {
     const coins = await db.addGame(id, st);
+    if (coins == null) return; // a conta foi eliminada entretanto
+    if (this.user && this.user.id === id) { // só avisa quando sobe de nível
+      const pontos = this.user.pontos + st.peak, subiu = nivelDePontos(pontos) > nivelDePontos(this.user.pontos); this.user.pontos = pontos;
+      if (subiu) this.ctx.contaMudou(id, { pontos });
+    }
     if (st.coins && coins != null) this.ctx.contaMudou(id, { coins, won: st.coins });
     if (!st.geral) return;
     const u = await emFila(id, () => db.missoes(id, e => ({ estado: missoes.juntar(e, dayOf(), st) })));
     if (u) this.ctx.contaMudou(id, { missions: u.missions });
   }
   entrar(sala, nome, dono = 0) {
-    this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono, this.vantagens);
+    this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono, { flags: this.vantagens, nivel: this.user ? nivelDePontos(this.user.pontos) : 0 });
     if (this.frota) return;
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
     if (this.podeBots && this.user.minions && this.user.minions.on && !sala.soAdmin && !this.ctx.frotas.de(this.user.id)) this.mudarBots({ ligado: true }).catch(e => console.error('bots', e.message)); // vão contigo para onde entrares

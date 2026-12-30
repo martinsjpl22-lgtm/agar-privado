@@ -17,6 +17,7 @@ import { servirFicheiro } from './estatico.js';
 import { ipDoCliente } from './transporte/ip.js';
 import { protocolo } from './protocolo.js';
 import { publico as missoesDe } from './contas/missoes.js';
+import { nivelDePontos } from './contas/nivel.js';
 import { RECONFIRMAR } from './contas/licencas.js';
 
 export function criarServidor(cfg = lerConfig()) {
@@ -47,10 +48,15 @@ export function criarServidor(cfg = lerConfig()) {
       if ('missions' in f) s.responder({ missoes: { prontas: missoesDe(f.missions).prontas } });
       if (s.user) Object.assign(s.user, f);
       if (s.p && s.sala && ('mod' in f || 'minions' in f)) s.sala.setFlags(s.p, s.vantagens);
-      if (s.p && s.sala) { s.p.skin = s.user.skin; s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
+      if (s.p && s.sala) { s.p.skin = s.user.skin; s.p.nivel = nivelDePontos(s.user.pontos); s.sala.bc({ jogador: s.sala.fichaDe(s.p) }); }
     }
     if ('licenca' in f || 'mod' in f) vigiarBots();
     if ('mod' in f) for (const s of presenca.sessoes(id)) s.responder({ contaMudou: {} });
+  }
+  // conta eliminada: quem estiver a jogar com ela continua como convidado
+  function contaApagada(id) {
+    frotas.desligar(id);
+    for (const s of [...presenca.sessoes(id)]) { s.setUser(null); s.admin = false; if (s.p) s.sala.setFlags(s.p, s.vantagens); s.responder({ sessao: { ok: false } }); }
   }
   // key revogada ou expirada, ou Mod tirado: os bots dessa conta param na hora
   function vigiarBots() {
@@ -80,7 +86,7 @@ export function criarServidor(cfg = lerConfig()) {
       try {
         const aberta = await openDb(cfg);
         const segredo = cfg.segredo || await aberta.segredo('sessao', () => crypto.randomBytes(32).toString('hex'));
-        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, bots: aplicarBots, servidor: carga }, { ...cfg, segredo });
+        db = aberta; contas = createApi(db, { info: id => presenca.info(id), notify: avisarAmigos, userChanged: contaMudou, presenca: presencaMudou, apagada: contaApagada, bots: aplicarBots, servidor: carga }, { ...cfg, segredo });
         console.log('Contas: ' + db.kind); return;
       } catch (e) { console.error('Base de dados indisponível (nova tentativa em 10 s):', e.message); await new Promise(r => setTimeout(r, 10000)); }
     }

@@ -43,6 +43,7 @@ O cliente envia **só entradas e pedidos** (direção, dividir, ejetar, usar pod
 | `entrada.js` | Rato, toque e teclado → pedidos (não desenha) |
 | `camara.js`, `desenho/` | Zoom dinâmico, cena, minimapa, criaturas |
 | `hud.js`, `ui/` | HUD, menus e janelas |
+| `traducao.js` | Inglês: um observador troca os textos portugueses que entram na página |
 | `bus.js`, `api-mods.js` | Eventos entre módulos e API pública dos mods (`MODS.md`) |
 | `gravacao.js`, `ui/rever.js` | Guarda os últimos 15 s de estados e volta a desenhá-los (replay, só na memória do aparelho) |
 

@@ -20,7 +20,7 @@ export function renderBadge() {
 }
 function friendRow(skin, name, sub, dotOn, actions) {
   const c = h('canvas', { width: 84, height: 84 }); paintSkin(c, skin);
-  return h('li', { class: 'frow' }, dotOn === undefined ? null : h('span', { class: 'dot' + (dotOn ? ' on' : ''), title: dotOn ? 'Online' : 'Offline' }), c, h('div', { class: 'nm' }, name, sub ? h('small', null, sub) : null), actions);
+  return h('li', { class: 'frow' }, dotOn === undefined ? null : h('span', { class: 'dot' + (dotOn ? ' on' : ''), title: dotOn ? 'Online' : 'Offline' }), c, h('div', { class: 'nm' }, h('span', { translate: 'no' }, name), sub ? h('small', null, sub) : null), actions);
 }
 function renderFriends() {
   const body = $('mbody'), old = body.querySelector('form.addrow input'), keep = old ? { v: old.value, f: document.activeElement === old } : null; body.textContent = '';
@@ -36,7 +36,7 @@ function renderFriends() {
   body.append(h('h3', null, 'Amigos (' + fr.friends.length + ')'));
   if (!fr.friends.length) body.append(h('p', null, 'Ainda não tens amigos. Escreve acima o nome de utilizador de alguém.'));
   else body.append(h('ul', { class: 'flist' }, fr.friends.map(f => friendRow(f.skin, f.username, f.online ? (f.room ? 'Na sala ' + nomeDaSala(f.room) : 'Online no menu') : 'Offline', f.online,
-    h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', onclick: () => { closeModal(); joinRoom(false, f.room); } }, 'Entrar') : null,
+    h('div', { class: 'addrow' }, f.online && f.room ? h('button', { class: 'btn sm blue', 'data-en': 'Join', onclick: () => { closeModal(); joinRoom(false, f.room); } }, 'Entrar') : null,
       h('button', { class: 'btn sm gray', 'aria-label': 'Remover ' + f.username, onclick: () => { if (confirm('Remover ' + f.username + ' dos amigos?')) act('/api/friends/remove', f.username, () => 'Amigo removido.'); } }, '✕'))))));
   if (fr.outgoing.length) body.append(h('h3', null, 'Pedidos enviados'), h('ul', { class: 'flist' }, fr.outgoing.map(f => friendRow('', f.username, 'a aguardar resposta', undefined, h('button', { class: 'btn sm gray', onclick: () => act('/api/friends/remove', f.username, () => 'Pedido cancelado.') }, 'Cancelar')))));
 }

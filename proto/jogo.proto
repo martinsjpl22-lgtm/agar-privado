@@ -110,7 +110,7 @@ message Entrou {
   string modo = 13;
   uint32 restante = 14;              // segundos que faltam (0 nos modos sem fim)
 }
-message Jogador { uint32 id = 1; string nome = 2; uint32 matiz = 3; string skin = 4; }
+message Jogador { uint32 id = 1; string nome = 2; uint32 matiz = 3; string skin = 4; uint32 nivel = 5; } // nivel 0: sem conta
 message JogadorSaiu { uint32 id = 1; }
 // só vêm os campos que mudaram
 message EstadoSala { optional uint32 anfitriao = 1; optional uint32 bots = 2; string nivel = 3; optional bool macros = 4; optional bool zoom_livre = 5; }

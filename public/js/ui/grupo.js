@@ -52,7 +52,7 @@ function semGrupo() {
     h('p', { class: 'phint' }, 'Junta os teus amigos: partilha o código e o líder leva todos para a mesma partida.'),
     h('button', { class: 'btn green full', type: 'button', onclick: () => quandoLigado(() => enviar('grupoCriar', { nome: nick() })) }, 'Criar grupo'),
     h('h3', { class: 'shsec' }, 'Entrar num grupo'),
-    h('div', { class: 'addrow' }, codigo, h('button', { class: 'btn', type: 'button', onclick: ir }, 'Entrar')),
+    h('div', { class: 'addrow' }, codigo, h('button', { class: 'btn', type: 'button', 'data-en': 'Join', onclick: ir }, 'Entrar')),
   ];
 }
 function comGrupo() {

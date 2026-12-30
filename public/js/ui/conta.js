@@ -1,6 +1,7 @@
 // Conta: perfil no menu, recompensa diária, opções, entrar e criar conta.
 import { $, store, fmtN, isTouch } from '../util.js';
-import { S, A, opcoes } from '../estado.js';
+import { S, A, opcoes, mudarOpcao } from '../estado.js';
+import { lingua, mudarLingua } from '../traducao.js';
 import { api } from '../api.js';
 import { enviar, regiao, loadEndpoints, setEndPoint, esquecerRegiaoSeSaiu } from '../rede.js';
 import { SFX } from '../som.js';
@@ -76,8 +77,9 @@ export async function voltaDoGoogle() {
 
 // ---------- opções e sessão ----------
 function renderSettings() {
-  const body = $('mbody'), c = h('input', { type: 'checkbox', id: 'showmass' }), u = A.user;
-  c.checked = opcoes.mostrarPontos; c.onchange = () => { opcoes.mostrarPontos = c.checked; store.set('agar_mass', c.checked ? '1' : ''); };
+  const body = $('mbody'), u = A.user;
+  const caixa = (k, t) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: opcoes[k], onchange: e => mudarOpcao(k, e.target.checked) }), t);
+  const escolha = (t, opcoesDela, atual, aoMudar) => { const s = h('select', { class: 'sel' }, opcoesDela.map(([v, n]) => h('option', { value: v, selected: v === atual }, n))); s.onchange = () => aoMudar(s.value); return h('label', { class: 'row' }, t, s); };
   // dois volumes; se o som foi desligado no jogo aparecem a 0, e mexer num volta a ligar
   const sl = (k, t) => h('input', { type: 'range', min: 0, max: 100, step: 5, value: SFX.st.mute ? 0 : SFX.st[k], 'aria-label': t }), vr = sl('vol', 'Sons de ação'), br = sl('bg', 'Som de fundo');
   const move = (k, r, k2) => () => { if (SFX.st.mute && +r.value > 0) SFX.set(k2, 0); SFX.set(k, r.value); };
@@ -107,10 +109,31 @@ function renderSettings() {
   });
   regSel.onchange = () => { if (setEndPoint(regSel.value)) location.reload(); };
   const lvlBox = h('div', null, h('label', { class: 'row' }, 'Região', regSel), h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para as salas que criares.' : 'Vale para as salas que criares. A Sala Geral é sempre Normal.'));
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, h('label', { class: 'chk' }, c, 'Mostrar os pontos dos outros jogadores'),
+  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, escolha('Idioma', [['pt', 'Português'], ['en', 'English']], lingua, v => { mudarLingua(v); location.reload(); }),
+    isTouch ? h('div', null, escolha('Posição dos botões', [['esquerda', 'Esquerda'], ['cantos', 'Cantos'], ['direita', 'Direita']], opcoes.botoes, v => mudarOpcao('botoes', v)), caixa('pararAoSoltar', 'Parar ao soltar o dedo')) : '',
+    h('h3', { class: 'shsec' }, 'Ecrã'), h('div', { class: 'opgrid' }, caixa('mostrarNomes', 'Mostrar nomes'), caixa('mostrarSkins', 'Mostrar skins'), caixa('mostrarNivel', 'Mostrar nível'), caixa('mostrarPontos', 'Mostrar os pontos dos outros'), caixa('fundoEscuro', 'Fundo escuro')),
     h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
     isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
+  if (u) body.append(privacidade(u));
 }
+// estado online e eliminar a conta
+function privacidade(u) {
+  const online = h('input', { type: 'checkbox', checked: u.mostrarOnline, onchange: async () => {
+    const r = await api('/api/privacidade', 'POST', { mostrarOnline: online.checked }); if (r.ok) { u.mostrarOnline = online.checked; return; }
+    if (r.status === 401) return logout(true); online.checked = !online.checked; toast(r.d.error || 'Erro.');
+  } });
+  const nome = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', required: true }), senha = h('input', { type: 'password', autocomplete: 'current-password', maxlength: 128 }), msg = h('p', { class: 'err', role: 'alert' });
+  const form = h('form', { class: 'hidden', novalidate: true, onsubmit: async e => {
+    e.preventDefault(); msg.textContent = ''; const r = await api('/api/conta/eliminar', 'POST', { username: nome.value.trim(), password: senha.value });
+    if (r.ok) { logout(); closeModal(); return showMsg('A tua conta foi eliminada.'); }
+    if (r.status === 401) return logout(true); msg.textContent = r.d.error || 'Erro.';
+  } }, h('p', null, 'Apaga para sempre a conta, as moedas, as skins, os poderes e os amigos. Não há volta.'),
+    h('label', { class: 'field' }, h('span', null, 'Escreve o teu nome de utilizador para confirmar'), nome), u.temSenha ? h('label', { class: 'field' }, h('span', null, 'Senha'), senha) : null, msg,
+    h('button', { class: 'btn red full', type: 'submit' }, 'Eliminar para sempre'));
+  return h('div', null, h('h3', { class: 'shsec' }, 'Privacidade'), h('label', { class: 'chk' }, online, 'Mostrar aos amigos quando estou online'),
+    h('button', { class: 'btn sm red', id: 'opeliminar', type: 'button', onclick: e => { e.target.classList.add('hidden'); form.classList.remove('hidden'); form.scrollIntoView({ block: 'nearest' }); } }, 'Eliminar conta'), form);
+}
+
 function renderAuth(mode = 'login') {
   const body = $('mbody'), reg = mode === 'register', err = h('p', { class: 'err', role: 'alert' });
   const inp = (label, type, name, extra) => h('label', { class: 'field' }, h('span', null, label), h('input', { type, name, required: true, autocomplete: type === 'password' ? (reg ? 'new-password' : 'current-password') : (name === 'email' ? 'email' : 'username'), ...extra }));

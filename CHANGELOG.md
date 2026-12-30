@@ -2,6 +2,13 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Mais opções, nível e inglês
+- **Nível** de cada conta, a partir dos pontos de todas as vidas (`contas/nivel.js`): vê-se por cima do nome no jogo, no Perfil e em Gerir users. As contas antigas já têm o seu.
+- **Inglês** (Opções → Idioma): `public/js/traducao.js` troca os textos da página. Um texto novo precisa da sua linha em `EN` ou `PADROES`.
+- Opções: posição dos botões (esquerda, cantos, direita), parar ao soltar o dedo, mostrar nomes, skins e nível, fundo escuro. Ficam guardadas no aparelho.
+- Privacidade: esconder aos amigos o estado online, e eliminar a conta.
+- Testar: `npm test` (inclui `testes/traducao.test.js`).
+
 ## Macros e zoom livre na janela Bots
 - Saíram de Criar sala e das opções do anfitrião. Cada conta com Mod liga-os para si na janela Bots, em qualquer sala (também na Geral), e ficam guardados. Não precisam de key.
 - Testar: `npm test`.

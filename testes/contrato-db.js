@@ -1,5 +1,6 @@
 // O que qualquer base de dados tem de cumprir (ficheiro JSON e PostgreSQL correm exatamente o mesmo).
 import assert from 'node:assert';
+import { pontosDe } from '../servidor/contas/nivel.js';
 
 export async function contratoDb(name, db, ok) {
   console.log('Base de dados (' + name + '):');
@@ -38,5 +39,5 @@ export async function contratoDb(name, db, ok) {
   await db.addGame(a.id, { died: true, secs: 10, eaten: 1, peak: 300, coins: 0, geral: true });
   await db.addGame(b.id, { died: false, secs: 10, eaten: 0, peak: 500, coins: 0, geral: true });
   assert.deepStrictEqual((await db.top(10)).map(x => [x.nome, x.melhor]), [['Rui', 500], ['Ana', 300]]);
-  assert.strictEqual((await db.getStats(a.id)).best, 900); ok('classificação: só o melhor feito na Sala Geral');
+  assert.strictEqual((await db.getStats(a.id)).best, 900); assert.strictEqual(pontosDe(await db.findById(a.id)), 1200); await db.updateUser(b.id, { oculto: true }); assert((await db.findById(b.id)).oculto); await db.createFriendship(a.id, b.id, a.id); await db.deleteUser(b.id); assert(!(await db.findById(b.id)) && !(await db.listFriendships(a.id)).length && (await db.findById(a.id))); ok('classificação: só o melhor feito na Sala Geral');
 }
