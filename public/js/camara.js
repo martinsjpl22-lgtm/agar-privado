@@ -31,8 +31,9 @@ export function confirmarTamanho() {
   if (cv.clientWidth !== ecra.w || cv.clientHeight !== ecra.h || cv.width !== Math.round(ecra.w * ecra.dpr)) resize(); // rodou e o tamanho mudou
 }
 export function seguirCamara(dt) {
-  const c = meuCorpo(), vw = ecra.w, vh = ecra.h;
+  const c = meuCorpo(S.vendo ? S.seguir : S.me), vw = ecra.w, vh = ecra.h;
   if (c.n) {
+    if (S.vendo && Math.hypot(c.x - cam.x, c.y - cam.y) > 1500) { cam.x = c.x; cam.y = c.y; } // outro peixe, longe: salta para lá
     cam.x += (c.x - cam.x) * (1 - Math.exp(-dt * 12)); cam.y += (c.y - cam.y) * (1 - Math.exp(-dt * 12));
     const ts = Math.pow(Math.min(64 / c.raios, 1), 0.4) * Math.max(vw / 1920, vh / 1080) * zoomAtual();
     cam.s += (ts - cam.s) * (1 - Math.exp(-dt * 3));

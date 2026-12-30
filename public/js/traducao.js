@@ -7,13 +7,13 @@ export const mudarLingua = v => store.set('fish_lingua', v === 'en' ? 'en' : '')
 
 const EN = {
   // menu
-  'Jogar': 'Play', 'Continuar': 'Continue', 'Jogar de novo': 'Play again', 'Relâmpago': 'Blitz', 'Sair da sala': 'Leave room', 'Loja': 'Shop', 'Amigos': 'Friends', 'Perfil': 'Profile', 'Opções': 'Options', 'Administrador': 'Administrator',
-  'Entrar': 'Log in', 'Moedas': 'Coins', 'O teu nome': 'Your name', 'Limpar nickname': 'Clear nickname', 'Escolher skin': 'Choose skin', 'Entrar na conta': 'Log in', '⟲ Rever': '⟲ Replay', 'Fechar': 'Close', 'Ligar o som': 'Turn sound on', 'Desligar o som': 'Turn sound off',
+  'Jogar': 'Play', 'Ver': 'Watch', 'A ver': 'Watching', 'Continuar': 'Continue', 'Jogar de novo': 'Play again', 'Relâmpago': 'Blitz', 'Sair da sala': 'Leave room', 'Loja': 'Shop', 'Amigos': 'Friends', 'Perfil': 'Profile', 'Opções': 'Options', 'Administrador': 'Administrator',
+  'Entrar': 'Log in', 'Moedas': 'Coins', 'O teu nome': 'Your name', 'Limpar nickname': 'Clear nickname', 'Escolher skin': 'Choose skin', 'Entrar na conta': 'Log in', '⟲ Rever': '⟲ Replay', 'Fechar': 'Close', 
   'Rato: mover · Espaço: dividir · W: soltar bolha · Esc: menu': 'Mouse: move · Space: split · W: drop a bubble · Esc: menu', 'Relâmpago: partidas de 3 minutos': 'Blitz: 3-minute matches', 'Roda o telemóvel': 'Turn your phone', 'O fish.io joga-se na horizontal': 'fish.io is played in landscape', 'Resultados da partida': 'Match results',
   'A ligar ao servidor...': 'Connecting to the server...', 'Ligação perdida. Tenta novamente.': 'Connection lost. Try again.', 'Tempo': 'Time', 'Comidos': 'Eaten', 'Pontos': 'Points', 'Melhor lugar': 'Best rank', 'Moedas (com conta)': 'Coins (with an account)', 'Copiar': 'Copy', 'Copiado!': 'Copied!', 'UID copiado.': 'UID copied.', 'O teu UID:': 'Your UID:',
   // jogo
-  'Pausa': 'Pause', 'Classificação': 'Leaderboard', 'Tempo que falta': 'Time left', 'Poderes': 'Powers', 'Dividir': 'Split', 'Soltar bolha': 'Drop a bubble', 'Dividir duas vezes': 'Split twice', 'Dividir quatro vezes': 'Split four times', 'Copiar convite': 'Copy invite', 'Reiniciar partida': 'Restart match', 'Nível dos bots:': 'Bot level:',
-  'Reiniciar a partida para todos?': 'Restart the match for everyone?', 'Link de convite:': 'Invite link:', '🐚 Concha dourada no mapa': '🐚 Golden shell on the map', '🕸️ Preso 5 s': '🕸️ Trapped for 5 s', '🐟 +100 peixes': '🐟 +100 fish', '🕸️ Sem alvo ao alcance': '🕸️ No target in range', 'Sem nome': 'No name', 'Tu': 'You', 'Sem poderes. Compra na Loja.': 'No powers. Buy some in the Shop.', 'Ganhaste! 🏆': 'You won! 🏆',
+  'Pausa': 'Pause', 'Classificação': 'Leaderboard', 'Tempo que falta': 'Time left', 'Poderes': 'Powers', 'Dividir': 'Split', 'Soltar bolha': 'Drop a bubble', 'Dividir duas vezes': 'Split twice', 'Dividir quatro vezes': 'Split four times', 'Copiar convite': 'Copy invite', 
+  'Link de convite:': 'Invite link:', '🐚 Concha dourada no mapa': '🐚 Golden shell on the map', '🕸️ Preso 5 s': '🕸️ Trapped for 5 s', '🐟 +100 peixes': '🐟 +100 fish', '🕸️ Sem alvo ao alcance': '🕸️ No target in range', 'Sem nome': 'No name', 'Tu': 'You', 'Sem poderes. Compra na Loja.': 'No powers. Buy some in the Shop.', 'Ganhaste! 🏆': 'You won! 🏆',
   'Girino': 'Tadpole', 'Peixinho': 'Small fry', 'Caranguejo': 'Crab', 'Peixe': 'Fish', 'Lula': 'Squid', 'Tartaruga': 'Turtle', 'Raia': 'Ray', 'Tubarão': 'Shark', 'Orca': 'Orca', 'Baleia': 'Whale',
   // amigos e grupo
   'Grupo': 'Group', 'Salas': 'Rooms', 'Clássico': 'Classic',

@@ -2,6 +2,12 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Ver depois de morrer, e ecrã mais limpo
+- **Ver**, ao lado de Rever: a câmara segue o maior da sala enquanto se decide voltar (`public/js/ui/ver.js`, `aSeguir` em `servidor/jogo/vista.js`).
+- Saiu o painel da sala do grupo (código, bots, nível, reiniciar). O nível dos bots escolhe-se nas Opções; o convite, na janela Grupo do menu principal.
+- A pausa ficou só com Continuar e Sair da sala. O som muda-se nas Opções.
+- Testar: `npm test`.
+
 ## Só grupos, e bots só na sala do grupo
 - Acabaram as salas avulsas (lista pública, código de 4 dígitos, criar sala, `/?sala=`). Joga-se na Sala Geral, no Relâmpago ou na sala de um grupo, onde só entram os membros.
 - **Grupo** tem botão próprio no menu principal, com o número de membros. Quem chega depois de começar toca em *Entrar na partida do grupo*.

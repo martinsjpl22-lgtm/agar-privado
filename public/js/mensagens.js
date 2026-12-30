@@ -57,7 +57,7 @@ const tratadores = {
   estadoSala(d) {
     if (d.anfitriao !== undefined) S.host = d.anfitriao;
     if (d.bots !== undefined) S.bots = d.bots;
-    if (d.nivel) { S.level = d.nivel; $('hlvl').value = d.nivel; }
+    if (d.nivel) S.level = d.nivel;
     const f = {}; if (d.macros !== undefined) f.macros = d.macros; if (d.zoomLivre !== undefined) f.zoomLivre = d.zoomLivre;
     if (Object.keys(f).length) mudarFlags(f);
     updateHud();

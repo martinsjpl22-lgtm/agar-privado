@@ -3,7 +3,6 @@ import { $, store, params } from '../util.js';
 import { S, G } from '../estado.js';
 import { enviar, quandoLigado } from '../rede.js';
 import { nick, joinRoom } from '../jogar.js';
-import { updateHud } from '../hud.js';
 import { h, toast } from './dom.js';
 import { openModal, registarJanela } from './janelas.js';
 
@@ -15,8 +14,7 @@ let modo = store.get('agar_modo_grupo') === 'relampago' ? 'relampago' : 'classic
 const entrar = (codigo, chave) => quandoLigado(() => enviar('grupoEntrar', { codigo, chave: chave || '', nome: nick() }));
 
 function crachá() {
-  const n = G.membros.length, b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n); $('pgrupo').textContent = n ? 'Grupo (' + n + ')' : 'Grupo';
-  if (S.inRoom) updateHud();
+  const n = G.membros.length, b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n);
 }
 
 // chamada por mensagens.js
@@ -83,6 +81,5 @@ function desenhar() {
 }
 export function iniciarGrupo() {
   registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('div', { class: 'shead janela' }, h('h2', { id: 'mtitle' }, 'Grupo')), h('div', { id: 'gbody' })); desenhar(); });
-  $('pgrupo').onclick = $('bGrupo').onclick = () => openModal('grupo');
-  $('copy').onclick = () => copiar($('copy'));
+  $('bGrupo').onclick = () => openModal('grupo');
 }

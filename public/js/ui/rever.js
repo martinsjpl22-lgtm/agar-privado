@@ -1,6 +1,7 @@
 // "Rever": depois de seres comido, volta a passar os últimos segundos tal como chegaram do servidor.
 import { $ } from '../util.js';
 import { S, cam } from '../estado.js';
+import { pararVer } from './ver.js';
 import { comecarReplay, acabarReplay, copiarGravacao, progressoReplay, aRever } from '../mundo.js';
 
 let copia = null, espera = 0, relogio = 0, camAntes = null;
@@ -10,7 +11,7 @@ export function guardarMorte() {
   esquecerReplay(); espera = setTimeout(() => { copia = copiarGravacao(); $('rever').disabled = false; }, 600);
 }
 // vida nova, sala nova ou saída: o que estava gravado já não serve
-export function novaVida() { S.melhorRk = 0; esquecerReplay(); }
+export function novaVida() { S.melhorRk = 0; pararVer(); esquecerReplay(); }
 function esquecerReplay() { clearTimeout(espera); copia = null; camAntes = null; parar(); $('rever').disabled = true; }
 
 // onde começa a câmara: o centro das tuas células no primeiro estado em que aparecem

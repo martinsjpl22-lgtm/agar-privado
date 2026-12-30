@@ -121,6 +121,7 @@ export class Sessao {
         break;
       }
       case 'reaparecer': if (p && !p.alive) { const n = clean(d.nome); if (n && n !== p.name) { p.name = n; sala.bc({ jogador: sala.fichaDe(p) }); } sala.spawn(p); } break;
+      case 'ver': if (p && !p.alive) { p.aVer = true; p.seguir = 0; } break;
       case 'configurarSala': if (p && sala.hostId === p.id && !sala.permanente) { if (d.bots !== undefined) sala.setBots(d.bots); if (d.nivel) sala.setLevel(d.nivel); } break;
       case 'reiniciar': if (p && sala.hostId === p.id) sala.restart(); break;
       case 'servos': if (p && this.user && (this.podeBots || d.ligado === false)) this.mudarBots({ ligado: d.ligado, modo: d.modo }).catch(e => console.error('bots', e.message)); break;

@@ -10,6 +10,7 @@ import { openModal, closeModal, fecharNav } from './janelas.js';
 import { pbarShow } from './poderes.js';
 import { mnShow } from './servos.js';
 import { novaVida } from './rever.js';
+import { pararVer } from './ver.js';
 
 export function lockLandscape() { try { if (isTouch && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
 export function showStats(m) {
@@ -19,14 +20,13 @@ export function showStats(m) {
     // com conta, o ganho só aparece depois de gravado no servidor
     m.coins === undefined ? '' : h('div', { class: 'st won' }, h('b', A.user ? { id: 'wonN' } : null, A.user && m.coins ? '…' : fmtN(m.coins || 0)), h('span', { class: 'sl' }, A.user ? 'Moedas' : 'Moedas (com conta)')));
 }
-function sndLabel() { $('snd').textContent = SFX.silent() ? 'Ligar o som' : 'Desligar o som'; }
 export function showMenu(msg) {
-  sndLabel(); $('snd').classList.toggle('hidden', !(S.inRoom && S.alive)); $('pgrupo').classList.toggle('hidden', !(S.inRoom && S.alive)); if (!S.inRoom) SFX.game(false);
+  pararVer(); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); fecharNav(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
   $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Jogar';
   $('rapida').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
-  $('leave').classList.toggle('hidden', !S.inRoom); $('rever').classList.toggle('hidden', !(S.inRoom && !S.alive));
+  $('leave').classList.toggle('hidden', !S.inRoom); for (const b of ['ver', 'rever']) $(b).classList.toggle('hidden', !(S.inRoom && !S.alive));
 }
 // a pausa fecha sozinha ao fim de 5 s
 let pauseT = 0;
@@ -42,17 +42,12 @@ export function iniciarMenu() {
     if (mn.classList.contains('pausemode') && !mn.classList.contains('hidden') && !t.closest('.center') && !t.closest('#pauseBtn') && !t.closest('#modal')) $('play').click();
   }, true);
   $('pauseBtn').onclick = () => { if (!S.inRoom) return; if (!$('menu').classList.contains('hidden') && $('menu').classList.contains('pausemode')) $('play').click(); else showMenu(''); };
-  $('snd').onclick = () => { SFX.toggle(); sndLabel(); };
   $('play').onclick = () => {
     if (S.inRoom) { if (!S.alive) { novaVida(); enviar('reaparecer', { nome: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
     else joinRoom();
   };
   $('rapida').onclick = () => joinRoom('RAPIDA');
   $('leave').onclick = leaveRoom;
-  $('hbots').oninput = e => ($('hbv').textContent = e.target.value);
-  $('hlvl').onchange = e => enviar('configurarSala', { nivel: e.target.value });
-  $('hbots').onchange = e => enviar('configurarSala', { bots: +e.target.value });
-  $('restart').onclick = () => { if (confirm('Reiniciar a partida para todos?')) enviar('reiniciar'); };
   $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
   for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => openModal('auth');
   $('nick').value = store.get('agar_nick');

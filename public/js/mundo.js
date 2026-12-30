@@ -104,6 +104,7 @@ function aplicar(s, silencioso, gravado) {
     const t = eater(p.x, p.y, 30, 0); if (!gravado && t && t.o === S.me) SFX.play('pellet'); if (t) mundo.fx.push({ cor: p.cor, t, x: p.x, y: p.y, a: 0, d: 0.12 });
   }
   if (gravado) return;
+  if (!gravado) S.seguir = s.seguir || 0;
   if (s.classificacao) {
     mundo.lb = s.classificacao.lugares; S.rk = s.classificacao.posicao; emit('classificacao', s.classificacao);
     if (S.alive && S.rk > 0 && (!S.melhorRk || S.rk < S.melhorRk)) S.melhorRk = S.rk; // melhor lugar desta vida
@@ -148,9 +149,9 @@ export function animar(dt) {
   for (const f of shoal.values()) aim(f, 60);
 }
 
-// as tuas células: centro (para a câmara e para a direção), massa e raio somados
-export function meuCorpo() {
+// células de um jogador (as tuas, se não disseres): centro para a câmara e para a direção, massa e raio somados
+export function meuCorpo(id = S.me) {
   let x = 0, y = 0, n = 0, raios = 0, massa = 0, maior = 0;
-  for (const c of cells.values()) if (c.o === S.me) { x += c.x; y += c.y; n++; raios += c.r; massa += c.m; if (c.m > maior) maior = c.m; }
+  for (const c of cells.values()) if (c.o === id) { x += c.x; y += c.y; n++; raios += c.r; massa += c.m; if (c.m > maior) maior = c.m; }
   return { n, x: n ? x / n : 0, y: n ? y / n : 0, raios, massa, maior };
 }

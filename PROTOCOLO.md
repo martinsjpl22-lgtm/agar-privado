@@ -56,6 +56,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `ecra` | `largura`, `altura`, `zoom` | Tamanho do ecrã, para escolher o que enviar (limitado a 320–4096 × 240–4096). `zoom` em % (0 = 100) só conta em salas com zoom livre, e nunca mostra mais do que 2,5× a largura e a altura normais. |
 | `usarPoder` | `poder` | Só com o poder no inventário da conta e fora de recarga. |
 | `reaparecer` | `nome` | Volta a nascer depois de morrer. |
+| `ver` | — | Só depois de morrer: os estados passam a seguir o maior da sala (`seguir` = id dele) até `reaparecer`. |
 | `configurarSala` | `bots?`, `nivel` | Só o anfitrião, nunca na Sala Geral. |
 | `reiniciar` | — | Só o anfitrião. |
 | `servos` | `ligado?`, `modo` | Bots da conta (`feed`, `track`, `shooter`, `farm`). Só com Mod e key válida (a key também é precisa aos administradores). |

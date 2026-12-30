@@ -133,7 +133,7 @@ export class Room {
       if (md > bd) { bd = md; best = [x, y]; }
     }
     p.cd = {}; p.cells = []; p.fx.net = p.fx.turbo = p.fx.shield = p.fx.magnet = 0; const c = this.newCell(p, best[0], best[1], m0);
-    p.alive = true; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = m0; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
+    p.alive = true; p.aVer = false; p.seguir = 0; p.tx = c.x; p.ty = c.y; p.cx = c.x; p.cy = c.y; p.peak = m0; p.killer = ''; p.eaten = 0; p.born = now; p.lastSplit = now; p.fichas = { dividir: { n: 0, t: now } }; this.all.push(c);
   }
   die(p, now) {
     p.alive = false;

@@ -24,14 +24,6 @@
   <div id="pts"><b id="mass" aria-label="Pontos">0</b><span id="tier"></span></div>
   <canvas id="map" width="144" height="144" aria-hidden="true"></canvas>
   <div id="timer" class="hidden" aria-label="Tempo que falta"></div>
-  <div id="info">
-    <div id="rbox"><b id="rcode"></b> <button id="copy">Copiar convite</button></div>
-    <div id="host" class="hidden">
-      <label>Bots: <span id="hbv"></span><input type="range" id="hbots" min="0" max="115" value="18"></label>
-      <label>Nível dos bots: <select id="hlvl"><option value="facil">Fácil</option><option value="normal">Normal</option><option value="dificil">Difícil</option></select></label>
-      <button id="restart">Reiniciar partida</button>
-    </div>
-  </div>
   <div id="topr">
     <span id="fhud"></span>
     <span id="count"></span>
@@ -67,8 +59,7 @@
       <button id="play" class="big orange">Jogar</button>
       <button id="rapida" class="big" aria-label="Relâmpago: partidas de 3 minutos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>Relâmpago</button>
     </div>
-    <button id="snd" class="big"></button>
-    <button id="pgrupo" class="big hidden">Grupo</button>
+    <button id="ver" class="big hidden">Ver</button>
     <button id="rever" class="big hidden" disabled>⟲ Rever</button>
     <button id="leave" class="big gray hidden">Sair da sala</button>
     <small>Rato: mover &middot; Espaço: dividir &middot; W: soltar bolha &middot; Esc: menu</small>
@@ -94,6 +85,8 @@
 </div>
 
 <div id="rbar" class="hidden"><b>⟲ Replay</b><span class="rtrilho"><i id="rprog"></i></span><button id="rstop" class="btn sm" type="button">Fechar</button></div>
+
+<div id="vbar" class="hidden"><span>A ver</span><b id="vnome" translate="no"></b><span id="vpts"></span><button id="vjogar" class="btn sm green" type="button">Jogar de novo</button><button id="vsair" class="btn sm gray" type="button">Sair da sala</button></div>
 
 <div id="fim" class="hidden" role="dialog" aria-label="Resultados da partida"></div>
 

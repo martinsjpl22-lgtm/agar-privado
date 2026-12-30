@@ -1,7 +1,7 @@
 // Estado do cliente partilhado pelos módulos (o que não vem nos instantâneos; esse está em mundo.js).
 import { store } from './util.js';
 
-export const S = { me: 0, inRoom: false, alive: false, W: 10600, H: 10600, host: 0, bots: 0, def: false, pub: false, level: 'normal', code: '', rk: 0, flags: { macros: false, zoomLivre: false }, modo: 'classico', restante: null, melhorRk: 0 };
+export const S = { me: 0, inRoom: false, alive: false, vendo: false, seguir: 0, W: 10600, H: 10600, host: 0, bots: 0, def: false, pub: false, level: 'normal', code: '', rk: 0, flags: { macros: false, zoomLivre: false }, modo: 'classico', restante: null, melhorRk: 0 };
 export const G = { codigo: '', eu: 0, membros: [], sala: '' }; // o teu grupo (party)
 export const A = { token: store.get('agar_token'), user: null, skins: null, powers: null, fr: null, modal: '' };
 export const players = new Map(); // id → { n: nome, h: matiz, s: skin, l: nível (0 = sem conta) }

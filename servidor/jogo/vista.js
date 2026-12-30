@@ -25,14 +25,21 @@ export const vista = {
     }
     p.send(this.codificar({ instantaneo: s }));
   },
+  // Quem foi comido e pediu para ver: segue o maior da sala. Só troca quando esse morre ou outro o passa bem.
+  aSeguir(p) {
+    const massa = q => q.cells.reduce((s, c) => s + c.m, 0), vivo = q => !!q && q.alive && q.cells.length > 0;
+    let m = null, mm = 0; for (const q of this.players.values()) if (vivo(q)) { const t = massa(q); if (t > mm) { m = q; mm = t; } }
+    const antes = this.players.get(p.seguir); if (vivo(antes) && mm < massa(antes) * 1.15) m = antes;
+    p.seguir = m ? m.id : 0; return m;
+  },
   // ---------- rede: estado por cliente ----------
   snapshot() {
     const all = this.all, now = this.agora, lbm = this.tickN % 25 === 0 ? this.lbMsg : null;
     for (const p of this.players.values()) {
       if (p.bot) continue;
       if (p.owner) { if ((p.volta = (p.volta || 0) + 1) % FROTA.ENVIO === 0) this.estadoDoConvidado(p); continue; }
-      let sumR = 0;
-      if (p.alive && p.cells.length) { let sx = 0, sy = 0; for (const c of p.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } p.cx = sx / p.cells.length; p.cy = sy / p.cells.length; }
+      let sumR = 0; const de = !p.alive && p.aVer ? this.aSeguir(p) : p;
+      if (de && de.alive && de.cells.length) { let sx = 0, sy = 0; for (const c of de.cells) { sx += c.x; sy += c.y; sumR += rad(c.m); } p.cx = sx / de.cells.length; p.cy = sy / de.cells.length; }
       const zoom = p.flags.zoomLivre ? Math.max(ZOOM_MIN, Math.min(1, p.zoom)) : 1; // afastar a câmara só com zoom livre (contas com Mod)
       const scale = Math.pow(Math.min(64 / Math.max(sumR, 1), 1), 0.4) * Math.max(p.w / 1920, p.h / 1080) * zoom;
       const hw = p.w / 2 / scale * 1.25 + 250, hh = p.h / 2 / scale * 1.25 + 250;
@@ -46,6 +53,7 @@ export const vista = {
       for (const n of this.nets) s.redes.push({ x: Math.round(n.x), y: Math.round(n.y) });
       if (this.shell) s.concha = { x: Math.round(this.shell.x), y: Math.round(this.shell.y) };
       for (const f of this.shoal) if (f.o === p.id) s.cardume.push({ id: f.id, x: Math.round(f.x), y: Math.round(f.y) });
+      if (de && de !== p) s.seguir = de.id;
       if (this.fimEm) s.restante = this.restante(now);
       if (lbm) s.classificacao = { lugares: lbm.lugares, jogadores: lbm.jogadores, posicao: (this.ranks && this.ranks.get(p.id)) || 0 };
       // o plâncton só conta como conhecido se a mensagem seguiu mesmo (um cliente lento salta estados)

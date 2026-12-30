@@ -28,6 +28,12 @@ console.log('Rede (WebSocket real):');
   b.enviar({ entrada: { dx: 600, dy: 600 } }); b.enviar({ dividir: {} }); b.enviar({ ejetar: {} }); await wait(500);
   const last = de(b, 'instantaneo').at(-1); assert(last.celulas.filter(x => x.jogador === ib.id).length >= 2);
   assert(pb.cells.every(c => c.merge < sr.agora + 120000), 'os temporizadores usam o relógio do jogo'); feito('direção/dividir/ejetar processados no servidor, no relógio do jogo');
+  { // depois de morrer: 'ver' segue o maior da sala até reaparecer
+    const [x, y, z] = [...sr.players.values()].filter(p => p.bot && p.alive), por = (p, m) => { p.cells.length = 1; p.cells[0].m = m; }, seg = () => de(b, 'instantaneo').at(-1).seguir;
+    b.enviar({ ver: {} }); await wait(100); assert.strictEqual(seg(), 0, 'vivo não segue ninguém'); por(x, 3000); por(y, 1000); sr.die(pb, sr.agora); pb.cells = []; await wait(100); assert.strictEqual(seg(), 0);
+    b.enviar({ ver: {} }); await wait(150); assert.strictEqual(seg(), x.id); assert(de(b, 'instantaneo').at(-1).celulas.some(c => c.jogador === x.id));
+    por(y, 3200); await wait(120); assert.strictEqual(seg(), x.id, 'não salta por pouco'); por(y, 5000); await wait(120); assert.strictEqual(seg(), y.id);
+    b.enviar({ reaparecer: {} }); await wait(150); assert(seg() === 0 && pb.alive && z); feito('depois de morrer dá para seguir o maior da sala; ao voltar acaba'); }
   a.enviar({ reiniciar: {} }); await wait(200); assert(de(b, 'reinicio').length); feito('anfitrião reinicia a partida');
   a.close(); await wait(200); const rr = rooms.get(init.sala); assert.strictEqual(rr.hostId, ib.id); feito('anfitrião sai → Rui passa a anfitrião');
   // protocolo: versão errada, mensagens antes do olá e texto são recusados
