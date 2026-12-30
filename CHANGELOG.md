@@ -2,6 +2,16 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Grupos simples, tema escuro e menus arrumados
+- **Grupo** serve só para jogar junto: criar um não começa a partida. Cada um escolhe Jogar ou Relâmpago e fica na sala onde já estiver alguém do grupo. Acabaram o líder e as salas privadas.
+- Sala cheia (60 pessoas): abre-se outra do mesmo tipo (Geral 2…), apagada ao fim de 30 min vazia.
+- Os bots da key entram em qualquer sala, desde que o dono esteja num grupo; ao sair do grupo param.
+- **Nível dos bots** saiu das Opções: só o administrador o muda (Administrador → Servidor), para todas as salas abertas, e fica guardado.
+- **Tema** nas Opções: igual ao sistema, claro ou escuro. Vale para os menus, as janelas e o jogo.
+- Saiu o Perfil: **Missões** é um ícone no ecrã inicial, **Top 10** um separador em Amigos e **Estatísticas** um botão em Opções → Conta.
+- Protocolo: `grupoIniciar` saiu; `entrar` ganhou `exata` e cada membro do grupo ganhou `sala`.
+- Testar: `npm test`.
+
 ## Administrador mais compacto
 - Gerir users cabe num ecrã de telemóvel deitado; o Mod é um botão ON/OFF. Os administradores têm o Mod de origem, mas já o podem desligar.
 - Corrigido: *Ver a sala* do teste de carga não abria a sala certa.

@@ -16,7 +16,7 @@ export function openModal(kind, arg) {
 function abrirNav(abrir) { $('navm').classList.toggle('hidden', !abrir); $('bMenu').setAttribute('aria-expanded', String(abrir)); }
 export function fecharNav() { const aberta = !$('navm').classList.contains('hidden'); abrirNav(false); return aberta; }
 export function crachaMenu() {
-  const n = (A.fr ? A.fr.incoming.length : 0) + ((A.user && A.user.missoes && A.user.missoes.prontas) || 0), b = $('mbadge');
+  const n = (A.fr ? A.fr.incoming.length : 0), b = $('mbadge');
   b.textContent = n || ''; b.classList.toggle('hidden', !n);
 }
 

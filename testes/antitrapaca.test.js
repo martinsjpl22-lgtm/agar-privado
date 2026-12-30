@@ -65,15 +65,10 @@ console.log('Anti-trapaça:');
   assert(await fechou(inunda)); assert.strictEqual(app.contadores.cortadas, 2); feito('mais de 150 mensagens num segundo corta logo');
 
   // nomes herdados de Object não são níveis
-  const h = await abrir(port); h.enviar({ grupoCriar: { nome: 'H' } }); h.enviar({ grupoIniciar: { nivel: 'constructor' } }); await wait(200);
-  const sala = rooms.get(de(h, 'entrou')[0].sala); assert.strictEqual(sala.level, 'normal');
+  const h = await abrir(port); const sala = rooms.get((await criarSala(app.no, h, 'H')).sala);
+  h.enviar({ configurarSala: { nivel: 'constructor' } }); await wait(150); assert.strictEqual(sala.level, 'normal');
   h.enviar({ configurarSala: { nivel: '__proto__' } }); await wait(150); assert.strictEqual(sala.level, 'normal');
   h.enviar({ usarPoder: { poder: 'constructor' } }); await wait(100); assert.strictEqual(h.readyState, 1); h.close(); feito('nível e poder só aceitam valores da lista');
-
-  // salas vazias por endereço
-  for (let i = 0; i < 6; i++) { const c = await abrir(port); await criarSala(c, 'S' + i); c.close(); await wait(80); }
-  const vazias = [...rooms.values()].filter(s => !s.permanente && !s.humans()).length;
-  assert(vazias <= 3, 'vazias ' + vazias); feito('criar salas sem parar deixa no máximo 3 vazias');
 
   // conta: duas compras ao mesmo tempo não se atropelam
   const reg = await pedir('/api/register', { email: 't@exemplo.pt', username: 'trapaca', password: 'segredo123' });
@@ -85,7 +80,7 @@ console.log('Anti-trapaça:');
   // uma unidade de poder não se usa em dois separadores
   const sessao = async nome => { const w = await abrir(port, { ola: false }); w.enviar({ ola: { versao: VERSAO, token: reg.token } }); await wait(150); return w; };
   const t1 = await sessao(), t2 = await sessao();
-  await juntar(t2, await criarSala(t1, 'um'), 'dois');
+  await juntar(t2, await criarSala(app.no, t1, 'um'), 'dois');
   t1.enviar({ usarPoder: { poder: 'jato' } }); t2.enviar({ usarPoder: { poder: 'jato' } }); await wait(400);
   assert.strictEqual(de(t1, 'poder').length + de(t2, 'poder').length, 1);
   u = await app.db.findById(reg.user.id); assert(!u.owned.some(x => x.startsWith('p:jato')), u.owned.join()); feito('um só jato não se gasta duas vezes em dois separadores');

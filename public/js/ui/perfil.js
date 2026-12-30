@@ -1,25 +1,23 @@
-// Janela "Perfil": missões do dia, classificação (melhores vidas na Sala Geral) e as tuas estatísticas.
+// Janelas "Missões" (ícone no ecrã inicial) e "Estatísticas" (Opções → Conta), e o Top 10 que aparece em Amigos.
 import { $, lingua, fmtN, fmtT, fmtDur } from '../util.js';
 import { A } from '../estado.js';
 import { api } from '../api.js';
 import { SFX } from '../som.js';
 import { paintSkin } from '../desenho/criaturas.js';
 import { h, icon, toast } from './dom.js';
-import { registarJanela, openModal, crachaMenu } from './janelas.js';
+import { registarJanela, openModal } from './janelas.js';
 import { setUser, logout } from './conta.js';
-
-let aba = 'missoes';
 
 export function crachaMissoes() {
   const n = (A.user && A.user.missoes && A.user.missoes.prontas) || 0, b = $('pbadge');
-  b.textContent = n || ''; b.classList.toggle('hidden', !n); crachaMenu();
+  b.textContent = n || ''; b.classList.toggle('hidden', !n);
 }
 // aviso do servidor: uma vida na Sala Geral avançou as missões
 export function missoesMudaram(d) {
   if (!A.user || !A.user.missoes) return;
-  if (d.prontas > A.user.missoes.prontas) toast('\u{1F3C6} Missão concluída! Recebe o prémio no Perfil.');
+  if (d.prontas > A.user.missoes.prontas) toast('\u{1F3C6} Missão concluída! Recebe o prémio em Missões.');
   A.user.missoes.prontas = d.prontas; crachaMissoes();
-  if (A.modal === 'perfil') desenhar();
+  if (A.modal === 'missoes') desenhar('missoes');
 }
 
 const semConta = texto => [h('p', null, texto), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'register') }, 'Criar conta'), h('button', { class: 'btn', onclick: () => openModal('auth', 'login') }, 'Entrar'))];
@@ -32,7 +30,7 @@ function linhaMissao(m) {
       e.currentTarget.disabled = true; const r = await api('/api/missoes/receber', 'POST', { id: m.id });
       if (r.status === 401) return logout(true);
       if (r.ok) { SFX.play('coin'); toast('+' + r.d.premio + ' moedas'); setUser(r.d.user); } else toast(r.d.error || 'Erro.');
-      if (A.modal === 'perfil') desenhar();
+      if (A.modal === 'missoes') desenhar('missoes');
     } }, 'Receber +' + m.premio)
       : h('span', { class: 'mpremio' }, icon('coin'), String(m.premio));
   return h('li', { class: 'mis' + (feita && !m.recebida ? ' pronta' : '') },
@@ -68,19 +66,15 @@ const abas = {
   },
 };
 
+// preenche o corpo da janela aberta com 'missoes', 'top' ou 'eu'
 let pedido = 0;
-async function desenhar() {
-  const corpo = $('pbody'); if (!corpo) return; const n = ++pedido;
-  for (const t of document.querySelectorAll('#mbody .shead .tab')) t.classList.toggle('on', t.dataset.aba === aba);
-  const conteudo = await abas[aba](); if (n !== pedido || !corpo.isConnected) return; // entretanto mudou de separador ou fechou
+export async function desenhar(qual) {
+  const corpo = $('pbody'); if (!corpo) return; const n = ++pedido, conteudo = await abas[qual]();
+  if (n !== pedido || !corpo.isConnected) return; // entretanto mudou de separador ou fechou
   corpo.textContent = ''; corpo.append(...conteudo);
 }
-function renderPerfil() {
-  const tab = (id, t) => h('button', { class: 'tab', type: 'button', 'data-aba': id, onclick: () => { aba = id; $('pbody').textContent = ''; desenhar(); } }, t);
-  $('mbody').append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Perfil'), h('div', { class: 'tabs' }, tab('missoes', 'Missões'), tab('top', 'Top 10'), tab('eu', 'Estatísticas'))), h('div', { id: 'pbody' }));
-  desenhar();
-}
+const janela = (titulo, qual) => () => { $('mbody').append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, titulo)), h('div', { id: 'pbody' })); desenhar(qual); };
 export function iniciarPerfil() {
-  registarJanela('perfil', renderPerfil);
-  $('bPerfil').onclick = () => openModal('perfil');
+  registarJanela('missoes', janela('Missões', 'missoes')); registarJanela('estatisticas', janela('Estatísticas', 'eu'));
+  $('bMissoes').onclick = () => openModal('missoes');
 }

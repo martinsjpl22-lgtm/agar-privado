@@ -24,6 +24,9 @@ export class FileDb {
     if (!s[nome]) { s[nome] = criar(); this.flush(); }
     return s[nome];
   }
+  // valores do servidor que não são de nenhuma conta ('' se nunca foi guardado)
+  async ler(nome) { return (this.d.segredos || {})[nome] || ''; }
+  async guardar(nome, valor) { (this.d.segredos || (this.d.segredos = {}))[nome] = valor; this.flush(); }
   save() {
     if (this.timer) return;
     this.timer = setTimeout(() => { this.timer = null; this.flush(); }, 200); this.timer.unref();
@@ -131,6 +134,8 @@ export class PgDb {
     await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO NOTHING', [nome, criar()]);
     return (await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome])).rows[0].valor;
   }
+  async ler(nome) { const r = await this.pool.query('SELECT valor FROM segredos WHERE nome=$1', [nome]); return r.rows.length ? r.rows[0].valor : ''; }
+  async guardar(nome, valor) { await this.pool.query('INSERT INTO segredos(nome,valor) VALUES($1,$2) ON CONFLICT (nome) DO UPDATE SET valor=$2', [nome, valor]); }
   row(r) { return r ? { id: r.id, email: r.email, username: r.username, pass: r.pass, skin: r.skin, owned: r.owned ? r.owned.split(',').filter(Boolean) : [], coins: r.coins ?? OLD_COINS, role: r.role || 'jogador', created: Number(r.created) || 0, dailyDay: r.daily_day || 0, dailyStreak: r.daily_streak || 0, missions: lerJson(r.missions), google: r.google || '', minions: lerJson(r.minions), licenca: lerJson(r.licenca), mod: !!r.mod, semMod: !!r.sem_mod, oculto: !!r.oculto, total_pts: Number(r.total_pts) || 0 } : null; }
   async createUser({ email, username, pass, google = '' }) {
     try {

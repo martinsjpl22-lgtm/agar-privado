@@ -1,4 +1,5 @@
-// Grupos (parties): juntar amigos com um código, ver a lista em direto e o líder levar todos para a mesma sala.
+// Grupos (parties): juntar amigos com um código, ver a lista em direto e jogar sempre na mesma sala
+// (quem a escolhe é o matchmaking, que põe cada um onde já estão os outros).
 // Quem perde a ligação guarda o lugar durante um minuto (no telemóvel basta mudar de aplicação).
 import crypto from 'node:crypto';
 import { clean } from '../jogo/constantes.js';
@@ -14,8 +15,8 @@ export class Grupos {
   criar(sessao, nome) {
     this.sair(sessao);
     if (this.mapa.size >= MAX_GRUPOS) return 'Há demasiados grupos. Tenta mais tarde.';
-    const grupo = { codigo: this.codigoNovo(), membros: [], lider: 0, sala: '' }, m = this.membro(sessao, nome);
-    grupo.membros.push(m); grupo.lider = m.id; this.mapa.set(grupo.codigo, grupo); this.ligar(grupo, m, sessao);
+    const grupo = { codigo: this.codigoNovo(), membros: [] }, m = this.membro(sessao, nome);
+    grupo.membros.push(m); this.mapa.set(grupo.codigo, grupo); this.ligar(grupo, m, sessao);
   }
   // devolve uma mensagem de erro, ou nada se correu bem
   entrar(sessao, codigo, nome, chave) {
@@ -36,7 +37,6 @@ export class Grupos {
   tirar(grupo, m) {
     grupo.membros = grupo.membros.filter(x => x !== m);
     if (!grupo.membros.length) return void this.mapa.delete(grupo.codigo);
-    if (grupo.lider === m.id) grupo.lider = (grupo.membros.find(x => x.sessao) || grupo.membros[0]).id;
     this.avisar(grupo);
   }
   // a ligação caiu: o lugar fica reservado durante um minuto
@@ -49,10 +49,15 @@ export class Grupos {
     for (const grupo of [...this.mapa.values()]) for (const m of [...grupo.membros]) if (!m.sessao && t - m.ausenteDesde > GRACA_MS) this.tirar(grupo, m);
   }
   avisar(grupo) {
-    const membros = grupo.membros.map(m => ({ id: m.id, nome: m.nome, lider: m.id === grupo.lider, ausente: !m.sessao }));
-    for (const m of grupo.membros) if (m.sessao) m.sessao.responder({ grupo: { codigo: grupo.codigo, eu: m.id, chave: m.chave, membros, sala: grupo.sala } });
+    const membros = grupo.membros.map(m => ({ id: m.id, nome: m.nome, ausente: !m.sessao, sala: (m.sessao && m.sessao.sala && m.sessao.sala.tipo) || '' }));
+    for (const m of grupo.membros) if (m.sessao) m.sessao.responder({ grupo: { codigo: grupo.codigo, eu: m.id, chave: m.chave, membros } });
   }
-  // sala onde o grupo está a jogar ('' = nenhuma): quem chegar depois pode ir lá ter
-  naSala(grupo, sala) { if (grupo.sala === sala) return; grupo.sala = sala; this.avisar(grupo); }
-  eLider(sessao) { return !!sessao.grupo && sessao.grupo.grupo.lider === sessao.grupo.m.id; }
+  // um membro entrou ou saiu de uma sala
+  mudouSala(sessao) { if (sessao.grupo) this.avisar(sessao.grupo.grupo); }
+  // para o matchmaking: as salas dos outros membros e quantos (contando com este) ainda não estão a jogar
+  paraEscolher(sessao) {
+    if (!sessao.grupo) return {};
+    const outros = sessao.grupo.grupo.membros.map(m => m.sessao).filter(s => s && s !== sessao);
+    return { grupo: outros.map(s => s.sala), lugares: 1 + outros.filter(s => !s.sala).length };
+  }
 }

@@ -1,4 +1,4 @@
-// Grupos (parties): código, lista em direto, líder, voltar após cair a ligação e partida em conjunto.
+// Grupos (parties): código, lista em direto, voltar após cair a ligação e ficar todos na mesma sala.
 import assert from 'node:assert';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,10 +18,10 @@ console.log('Grupos:');
   assert.strictEqual(g.entrar(sessao(), 'ZZZZZZ', 'x'), 'Esse grupo não existe.');
   for (let i = 2; i < MAX_MEMBROS; i++) g.entrar(sessao(), codigo, 'm' + i);
   assert.strictEqual(g.entrar(sessao(), codigo, 'a mais'), 'O grupo está cheio.'); feito('código de 6 letras, sem maiúsculas obrigatórias; no máximo', MAX_MEMBROS);
-  g.desligou(a); assert(a.grupo === null && b.msgs.at(-1).membros[0].ausente && b.msgs.at(-1).membros[0].lider);
+  g.desligou(a); assert(a.grupo === null && b.msgs.at(-1).membros[0].ausente);
   t += GRACA_MS - 1; g.limpar(); assert.strictEqual(b.msgs.at(-1).membros.length, MAX_MEMBROS);
-  t += 2; g.limpar(); const ult = b.msgs.at(-1); assert.strictEqual(ult.membros.length, MAX_MEMBROS - 1); assert(ult.membros.find(m => m.id === ult.eu).lider);
-  feito('quem cai guarda o lugar 60 s; depois sai e a liderança passa ao seguinte');
+  t += 2; g.limpar(); const ult = b.msgs.at(-1); assert.strictEqual(ult.membros.length, MAX_MEMBROS - 1);
+  feito('quem cai guarda o lugar 60 s; depois sai');
   const s = new Grupos({ agora: () => t }), c = sessao(); s.criar(c, 'C'); s.desligou(c); t += GRACA_MS + 1; s.limpar(); assert.strictEqual(s.mapa.size, 0); feito('grupo sem ninguém desaparece');
 }
 
@@ -31,26 +31,23 @@ console.log('Grupos:');
   const port = app.server.address().port, ult = ws => de(ws, 'grupo').at(-1);
   const a = await abrir(port), b = await abrir(port);
   a.enviar({ grupoCriar: { nome: 'Ana' } }); await wait(150);
-  const codigo = ult(a).codigo; assert(codigo && ult(a).membros.length === 1 && ult(a).membros[0].lider);
+  const codigo = ult(a).codigo; assert(codigo && ult(a).membros.length === 1);
   b.enviar({ grupoEntrar: { codigo, nome: 'Rui' } }); await wait(150);
   assert.deepStrictEqual(ult(a).membros.map(m => m.nome), ['Ana', 'Rui']); assert.strictEqual(ult(b).codigo, codigo); feito('convite por código; a lista chega a todos');
 
-  b.enviar({ grupoIniciar: { modo: 'classico' } }); await wait(150);
-  assert.strictEqual(de(b, 'erro').at(-1).codigo, 'grupo'); assert.strictEqual(de(b, 'entrou').length, 0); feito('só o líder começa');
-
-  a.enviar({ grupoIniciar: { modo: 'relampago' } }); await wait(300);
-  const ea = de(a, 'entrou').at(-1), eb = de(b, 'entrou').at(-1);
-  assert(ea && eb && ea.sala === eb.sala && ea.modo === 'relampago' && /^\d{4}$/.test(ea.sala) && !ea.publica); assert.strictEqual(eb.anfitriao, ea.id); feito('o líder leva o grupo para a mesma sala nova (', ea.sala, ') e fica anfitrião');
-
-  a.enviar({ grupoIniciar: { modo: 'classico' } }); await wait(300); const nova = de(a, 'entrou').at(-1).sala;
-  assert(nova !== ea.sala && de(b, 'entrou').at(-1).sala === nova && ult(b).sala === nova); assert.strictEqual(app.no.salas.get(ea.sala).humans(), 0); feito('começar outra leva todos para uma sala nova; saem da anterior');
+  const geral = app.no.salas.get('GERAL'), encher = n => { while (geral.humans() < n) geral.addHuman(() => true, 'x', ''); }, onde = ws => de(ws, 'entrou').at(-1).sala, joga = async (ws, sala) => { ws.enviar({ sair: {} }); ws.enviar({ entrar: { sala, nome: 'x' } }); await wait(200); return onde(ws); };
+  assert.strictEqual(de(a, 'entrou').length, 0); feito('criar ou entrar num grupo não entra em jogo');
+  encher(59); const so = await abrir(port); assert.strictEqual(await joga(a, 'GERAL'), 'GERAL2'); assert.deepStrictEqual(ult(b).membros.map(m => m.sala), ['GERAL', '']);
+  assert.strictEqual(await joga(so, 'GERAL'), 'GERAL'); assert.strictEqual(await joga(b, 'GERAL'), 'GERAL2'); assert(de(b, 'entrou').at(-1).geral && app.no.salas.get('GERAL2').isDefault); feito('só há lugar para um: o grupo vai junto para outra sala; quem está sozinho fica com a vaga');
+  assert.strictEqual(await joga(a, 'RAPIDA'), 'RAPIDA'); assert.strictEqual(await joga(b, 'RAPIDA'), 'RAPIDA'); const amigo = await abrir(port); amigo.enviar({ entrar: { sala: 'GERAL', nome: 'y', exata: true } }); await wait(150); assert(/cheia/.test(de(amigo, 'erro')[0].mensagem)); feito('no Relâmpago também; ir ter com um amigo a uma sala cheia dá erro');
+  so.close(); amigo.close();
 
   const { chave, eu } = ult(b); b.close(); await wait(200);
   assert(ult(a).membros[1].ausente); const b2 = await abrir(port); b2.enviar({ grupoEntrar: { codigo, nome: 'Rui', chave } }); await wait(200);
   assert(ult(a).membros.length === 2 && !ult(a).membros[1].ausente && ult(b2).eu === eu); feito('depois de cair a ligação volta ao mesmo lugar com a chave');
 
   a.enviar({ grupoSair: {} }); await wait(200);
-  assert.strictEqual(ult(a).codigo, ''); assert(ult(b2).membros.length === 1 && ult(b2).membros[0].lider); feito('o líder sai e o outro passa a líder');
+  assert.strictEqual(ult(a).codigo, ''); assert.strictEqual(ult(b2).membros.length, 1); feito('quem sai desaparece da lista dos outros');
 
   a.close(); b2.close(); await wait(100); app.fechar();
   console.log('Todos os testes de grupos passaram (' + ok + ').'); process.exit(0);

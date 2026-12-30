@@ -75,7 +75,7 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
     if (ligado !== false && !temMod(u)) return { erro: SEM_MOD };
     const soVantagens = ligado === undefined && modo === undefined && nome === undefined; // macros e zoom livre só pedem Mod
     if (ligado !== false && !soVantagens && !licencaAtiva(u.licenca)) return { erro: 'Precisas de uma key válida para usar os bots.' }; // parar pode-se sempre
-    if (ligado === true && hooks.foraDoGrupo(id)) return { erro: 'Os bots só entram na sala de um grupo. Cria um grupo e começa a partida.' };
+    if (ligado === true && hooks.foraDoGrupo(id)) return { erro: 'Os bots só funcionam em grupo. Sai da sala, cria um grupo e volta a entrar.' };
     const val = { on: ligado === undefined ? !!m.on : !!ligado, mode: FROTA.MODOS.includes(modo) ? modo : m.mode || 'track', name: nome === undefined ? m.name || '' : clean(nome),
       macros: macros === undefined ? !!m.macros : macros === true, zoomLivre: zoomLivre === undefined ? !!m.zoomLivre : zoomLivre === true };
     const erro = soVantagens ? '' : await hooks.bots(u, val); if (erro) val.on = false;
@@ -289,9 +289,14 @@ export function createApi(db, hooks, { segredo, admins = new Set(), regioes = ''
       }
 
       // medidas do servidor e testes de carga
-      if (url === '/api/admin/servidor' || url === '/api/admin/carga') {
+      if (url === '/api/admin/servidor' || url === '/api/admin/carga' || url === '/api/admin/nivel') {
         if (!eAdmin(me)) return fail(403, 'Só para administradores.');
         if (route === 'GET /api/admin/servidor') return send(200, hooks.servidor.estado());
+        if (route === 'POST /api/admin/nivel') { // dos bots das salas abertas; fica guardado para os próximos arranques
+          if (!hooks.nivelBots(body.nivel)) return fail(400, 'Esse nível não existe.');
+          await db.guardar('nivelBots', body.nivel); console.log('admin', me.id, 'nivel', body.nivel);
+          return send(200, hooks.servidor.estado());
+        }
         if (route !== 'POST /api/admin/carga') return fail(404, 'Não encontrado.');
         if (!hooks.servidor.ligar(body.bots, body.nivel)) return fail(400, 'Número de bots inválido (0 a 500).');
         console.log('admin', me.id, 'carga', Number(body.bots));

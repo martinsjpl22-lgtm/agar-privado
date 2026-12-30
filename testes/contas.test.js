@@ -114,7 +114,7 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
   wr.msgs.length = 0; r = await call('/api/friends/accept', 'POST', { username: 'Ana' }, tr); assert.strictEqual(r.d.status, 'accepted'); await wait(200);
   assert(de(wa, 'amigosMudaram').length && de(wr, 'amigosMudaram').length); ok('aceitar → ambos recebem aviso em tempo real');
   r = await call('/api/friends', 'GET', null, ta); assert(r.d.friends[0].username === 'Rui' && r.d.friends[0].online === true && r.d.friends[0].room === ''); ok('amigo aparece online');
-  wa.msgs.length = 0; const initR = await criarSala(wr, '', { bots: 0 }); await wait(300);
+  wa.msgs.length = 0; const initR = await criarSala(app.no, wr, '', { bots: 0 }); await wait(300);
   assert(/^\d{4}$/.test(initR.sala)); assert(de(wa, 'amigosMudaram').length); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].room, initR.sala); ok('amigo entra numa sala → Ana vê o código da sala');
   assert(rooms.get(initR.sala).players.get(initR.id).name === 'Rui'); ok('sem nickname usa o nome da conta');
   await juntar(wa, initR, 'Ana'); await wait(300);
@@ -181,11 +181,12 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     a.w.enviar({ sair: {} }); await wait(150); assert.strictEqual([...rm.players.values()].filter(p => p.owner).length, 0); a.w.enviar({ entrar: { sala: initR.sala } }); await wait(200);
     assert.strictEqual(bots(de(a.w, 'entrou').at(-1).id).length, N); assert.strictEqual(iniciados, 1, 'os mesmos convidados, sem os chamar outra vez'); ok('seguem o dono quando sai e volta');
     a.w.close(); await wait(200); const b = await entrar(tcAdm); assert(bots(b.id).length === N && iniciados === 1); ok('a ligação do dono cai e volta: os bots esperam por ele');
-    { // fora da sala de um grupo não há bots
-      const so = /só entram na sala de um grupo/, erros = () => de(b.w, 'erro').filter(e => e.codigo === 'bots' && so.test(e.mensagem)).length; b.w.enviar({ sair: {} }); b.w.enviar({ entrar: { sala: 'GERAL' } }); await wait(300);
-      const g = rooms.get('GERAL'), nenhum = () => ![...g.players.values()].some(p => p.owner) && !app.frotas.de(uAdm.id); assert(nenhum() && erros() === 1 && !(await ver(tcAdm)).ligado); assert.strictEqual(de(b.w, 'estadoServos').pop().ligado, false);
+    { // sem grupo não há bots; com grupo entram em qualquer sala
+      const so = /só funcionam em grupo/, erros = () => de(b.w, 'erro').filter(e => e.codigo === 'bots' && so.test(e.mensagem)).length, nenhum = () => !app.frotas.de(uAdm.id) && ![...rooms.values()].some(s => [...s.players.values()].some(p => p.owner));
+      b.w.enviar({ sair: {} }); b.w.enviar({ entrar: { sala: 'GERAL' } }); await wait(300); const g = rooms.get('GERAL'), idG = de(b.w, 'entrou').at(-1).id; assert.strictEqual([...g.players.values()].filter(p => p.owner === idG).length, N); assert.strictEqual(erros(), 0); ok('em grupo, os bots vão com o dono para a Sala Geral');
+      b.w.enviar({ grupoSair: {} }); await wait(200); assert(nenhum() && erros() === 1 && !(await ver(tcAdm)).ligado); assert.strictEqual(de(b.w, 'estadoServos').pop().ligado, false);
       x = await servos({ ligado: true }, tcAdm); assert(x.s === 403 && so.test(x.d.error)); b.w.enviar({ servos: { ligado: true } }); await wait(150); assert(nenhum() && erros() === 2);
-      b.w.enviar({ sair: {} }); b.w.enviar({ entrar: { sala: initR.sala } }); await wait(200); b.id = de(b.w, 'entrou').at(-1).id; assert(!bots(b.id).length); x = await servos({ ligado: true }, tcAdm); assert.strictEqual(x.s, 200); await wait(1300); assert.strictEqual(bots(b.id).length, N); ok('na Sala Geral os bots param e não se conseguem ligar, com aviso; de volta ao grupo já dá'); }
+      b.w.enviar({ sair: {} }); b.id = (await juntar(b.w, initR)).id; assert(!bots(b.id).length); x = await servos({ ligado: true }, tcAdm); assert.strictEqual(x.s, 200); await wait(1300); assert.strictEqual(bots(b.id).length, N); ok('sair do grupo pára os bots e sem grupo não se ligam, com aviso; de volta a um grupo já dá'); }
 
     keys.set('JPL-rui', { uso: 7200 }); x = await key('JPL-rui', tr); assert(x.d.user.bots.especial && x.d.user.bots.restante === 7200); const idRui = de(wr, 'entrou').pop().id; await servos({ ligado: true, modo: 'track' }, tr); await wait(200);
     assert(bots(idRui).length === N && bots(b.id).length === N); ok('uma conta normal com key especial tem os seus próprios bots');
@@ -215,8 +216,8 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     const apagar = d => call('/api/conta/eliminar', 'POST', d, L.token); assert.strictEqual((await apagar({ username: 'Outra', password: 'senha-de-teste' })).s, 400); assert.strictEqual((await apagar({ username: 'Lia', password: 'errada' })).s, 400); assert.strictEqual((await call('/api/me', 'GET', null, L.token)).s, 200);
     assert.strictEqual((await apagar({ username: 'Lia', password: 'senha-de-teste' })).s, 200); await wait(100); assert.strictEqual((await call('/api/me', 'GET', null, L.token)).s, 401); assert.strictEqual((await call('/api/friends', 'GET', null, T.token)).d.friends.length, 0); assert.strictEqual(de(w, 'sessao').at(-1).ok, false); assert.strictEqual(await app.db.findByName('Lia'), null);
     assert.notStrictEqual((await novo('Lia')).user.uid, L.user.uid); w.close(); await wait(100); ok('eliminar a conta: pede nome e senha, apaga tudo e o UID não volta a ser usado'); }
-  { const dono = await wsOpen(), q = await wsOpen(), c = await criarSala(dono, 'P', { bots: 0 }); q.enviar({ entrar: { sala: c.sala, nome: 'Q' } }); await wait(200); assert(!de(q, 'entrou').length && /só para o grupo/.test(de(q, 'erro')[0].mensagem));
-    q.enviar({ grupoEntrar: { codigo: c.grupo, nome: 'Q' } }); await wait(150); assert.strictEqual(de(q, 'grupo').at(-1).sala, c.sala); q.enviar({ entrar: { sala: c.sala, nome: 'Q' } }); await wait(200); assert.strictEqual(de(q, 'entrou')[0].sala, c.sala); ok('na sala de um grupo só entram os membros; quem chega depois sabe onde é'); q.close(); dono.close(); }
+  { const nivel = (n, tok) => call('/api/admin/nivel', 'POST', { nivel: n }, tok); assert.strictEqual((await nivel('dificil', tr)).s, 403); assert.strictEqual((await nivel('constructor', tcAdm)).s, 400); assert.strictEqual((await nivel('dificil', tcAdm)).d.nivelBots, 'dificil');
+    assert(['GERAL', 'RAPIDA'].every(c => rooms.get(c).level === 'dificil')); assert.strictEqual(app.matchmaking.abrir('GERAL', 'GERAL9').level, 'dificil'); rooms.delete('GERAL9'); assert.strictEqual(await app.db.ler('nivelBots'), 'dificil'); ok('nível dos bots das salas abertas: só o administrador, vale para as novas e fica guardado'); }
   const guest = await wsOpen(); await juntar(guest, initR, 'Visitante'); await wait(200); assert.strictEqual(de(wr, 'jogador').find(j => j.nome === 'Visitante').skin, ''); ok('visitante sem conta joga sem skin');
   wa.msgs.length = 0; wr.close(); await wait(300); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends[0].online, false); assert(de(wa, 'amigosMudaram').length); ok('amigo sai → fica offline e Ana é avisada');
   r = await call('/api/friends/remove', 'POST', { username: 'Rui' }, ta); r = await call('/api/friends', 'GET', null, ta); assert.strictEqual(r.d.friends.length, 0); ok('remover amigo');

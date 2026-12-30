@@ -48,7 +48,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `ola` | `versao`, `token` | Primeira mensagem. `token` = JWT (vazio = convidado). |
 | `autenticar` | `token` | Sessão iniciada depois de ligado. |
 | `terminarSessao` | — | Passa a convidado; desliga os bots da conta. |
-| `entrar` | `sala`, `nome` | Entra em `GERAL` (também se vier vazio), em `RAPIDA` (Relâmpago aberto a todos) ou na sala do grupo a que pertences (`grupo.sala`). Resposta: `entrou` ou `erro`. |
+| `entrar` | `sala`, `nome`, `exata?` | `GERAL` (também se vier vazio) ou `RAPIDA` (Relâmpago): o servidor escolhe a sala desse tipo, a do teu grupo se lá houver algum membro, senão a mais cheia com lugar, senão uma nova (`GERAL2`…). Com `exata`, ou com outro código, entra nessa sala (amigos). Resposta: `entrou` ou `erro`. |
 | `sair` | — | Sai da sala. |
 | `entrada` | `dx`, `dy` (sint32, limitados a ±100 000) | Para onde o jogador aponta, **relativo ao centro das suas células**. ~25 por segundo. |
 | `dividir` | — | O servidor confirma massa mínima, máximo de células e rede. |
@@ -63,7 +63,6 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `grupoCriar` | `nome` | Cria um grupo (e sai do anterior). Resposta: `grupo`. |
 | `grupoEntrar` | `codigo`, `nome`, `chave` | Entra pelo código. Com a `chave` recebida antes, volta ao mesmo lugar depois de a ligação cair. |
 | `grupoSair` | — | Sai do grupo. |
-| `grupoIniciar` | `modo` (`classico`, `relampago`), `nivel` (dos bots da sala) | Só o líder: leva todos os membros ligados para uma sala nova, só do grupo. |
 | `ping` | `n` | Resposta `pong { n }`. |
 
 ## Servidor → cliente
@@ -71,7 +70,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 |---|---|---|
 | `bemVindo` | `versao`, `tickHz`, `envioHz` | Resposta ao `ola`. |
 | `erro` | `mensagem`, `codigo` | Pedido recusado. `codigo = "versao"` obriga a recarregar. |
-| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre`, `modo`, `restante` | Entrada na sala (também quando o líder do grupo começa). `anfitriao = 0`: ninguém. `geral` = sala permanente, sem anfitrião. `restante` = segundos que faltam (0 no Clássico). |
+| `entrou` | `id`, `sala`, `publica`, `nivel`, `largura`, `altura`, `anfitriao`, `bots`, `geral`, `jogadores[]`, `macros`, `zoomLivre`, `modo`, `restante` | Entrada na sala (também quando mudas de sala). `anfitriao = 0`: ninguém. `geral` = sala permanente, sem anfitrião. `restante` = segundos que faltam (0 no Clássico). |
 | `jogador` | `id`, `nome`, `matiz`, `skin`, `nivel` | Jogador novo, ou mudou o nome, a skin ou o nível (0 = sem conta). |
 | `jogadorSaiu` | `id` | |
 | `estadoSala` | `anfitriao?`, `bots?`, `nivel`, `macros?`, `zoomLivre?` | Só vêm os campos que mudaram. `macros` e `zoomLivre` vão só ao próprio jogador. |
@@ -84,7 +83,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
 | `missoes` | `prontas` | Uma vida na Sala Geral mexeu nas missões: quantas têm o prémio por receber. |
 | `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`; também quando a key acaba e os bots param. |
-| `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, lider, ausente }`, `sala` | A cada mudança no grupo. `sala` = onde está a jogar (vazio: nenhuma). `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
+| `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, ausente, sala }` | A cada mudança no grupo. `sala` do membro = `GERAL`, `RAPIDA` ou vazio (no menu). `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
 | `fimPartida` | `lugares[]`, `posicao`, `jogadores`, `massa`, `pico`, `comidos`, `intervalo` | Acabou o tempo (Relâmpago). Ao fim de `intervalo` s vem `reinicio`. |
 | `contaMudou` | — | Um administrador ligou ou desligou o Mod: pedir `/api/me`. |
 | `amigosMudaram` | — | Algum amigo mudou de estado: pedir `/api/friends`. |
@@ -131,7 +130,8 @@ Só para administradores (o papel é confirmado em cada pedido; os outros levam 
 | `POST /api/admin/lookup { username }` | `player { username, coins }`. |
 | `POST /api/admin/stats { username }` | `player`, `stats`. |
 | `POST /api/admin/coins { username, amount }` | Dá ou tira moedas. `player`. |
-| `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `antiBatota`, `carga`. |
+| `GET /api/admin/servidor` | Medidas: `passoP50`, `passoP99`, `passoMax`, `envioP50`, `envioP99` (ms, último minuto), `orcamentoMs`, `cpu`, `memoriaMB`, `ligacoes`, `salas[]`, `nivelBots`, `antiBatota`, `carga`. |
+| `POST /api/admin/nivel { nivel }` | Nível dos bots (`facil`, `normal`, `dificil`) de todas as salas abertas, guardado para os próximos arranques. Devolve as medidas. |
 | `POST /api/admin/carga { bots, nivel? }` | Teste de carga: 1 a 500 bots na sala `CARGA` durante 5 min; 0 desliga. |
 
 Bots da conta (administradores e contas com Mod; os outros levam 403; ver `servidor/contas/licencas.js`):
@@ -139,7 +139,7 @@ Bots da conta (administradores e contas com Mod; os outros levam 403; ver `servi
 | Pedido | Resposta |
 |---|---|
 | `GET /api/servos` | `ligado`, `modo`, `nome`, `macros`, `zoomLivre`, `uid`, `key { ativa, estado, especial, fim, restante }`. `especial`: só gasta tempo com os bots ligados. `restante` em segundos, `null` sem limite. `estado`: `nenhuma`, `active`, `expired`, `revoked`, `invalid` ou `indisponivel`. |
-| `POST /api/servos { ligado?, modo?, nome?, macros?, zoomLivre? }` | Para `macros` e `zoomLivre` basta o Mod. Liga, desliga ou muda os bots. Aplica-se já, se estiver na sala de um grupo; no menu fica guardado para a próxima. 403 sem key válida ou a jogar fora da sala de um grupo (parar pode-se sempre); 503 se o `jpl-server` não responde. Ver `ferramentas/servos.js`. |
+| `POST /api/servos { ligado?, modo?, nome?, macros?, zoomLivre? }` | Para `macros` e `zoomLivre` basta o Mod. Liga, desliga ou muda os bots. Aplica-se já, se estiver num grupo e numa sala; no menu fica guardado para a próxima. 403 sem key válida ou a jogar sem grupo (parar pode-se sempre); 503 se o `jpl-server` não responde. Ver `ferramentas/servos.js`. |
 | `POST /api/servos/key { key }` | Confirma a key no servidor de licenças e guarda-a na conta. 400 com o motivo se não serve, 503 se o servidor não responde. |
 
 ## Ver as mensagens

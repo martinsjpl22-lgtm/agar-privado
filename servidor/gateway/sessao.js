@@ -47,7 +47,8 @@ export class Sessao {
     const u = this.user; this.setUser(null); if (u) this.ctx.presencaMudou(u.id);
   }
   sairDaSala() {
-    if (this.sala && this.p) this.sala.removePlayer(this.p.id); this.p = null; this.sala = null;
+    const estava = !!this.sala; if (this.sala && this.p) this.sala.removePlayer(this.p.id); this.p = null; this.sala = null;
+    if (estava && !this.fechada) this.ctx.grupos.mudouSala(this);
     if (this.user) this.ctx.frotas.mudouSala(this.user.id);
   }
   receber(dados, binario) {
@@ -94,11 +95,11 @@ export class Sessao {
         // espera pela sessão, para entrar já com o nome e a skin da conta
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
         if (p) return;
-        const r = matchmaking.procurar(d.sala), g = this.grupo && this.grupo.grupo;
-        if (!r && g && g.sala === d.sala) this.ctx.grupos.naSala(g, ''); // já foi apagada
+        const tipo = String(d.sala || 'GERAL').toUpperCase(), aberta = !d.exata && Object.hasOwn(matchmaking.tipos, tipo);
+        const r = aberta ? matchmaking.escolher(tipo, this.ctx.grupos.paraEscolher(this)) : matchmaking.procurar(d.sala);
+        if (aberta && !r) return this.erro('Servidor cheio. Tenta mais tarde.');
         if (!r || (r.soAdmin && !this.admin)) return this.erro('Essa sala não existe.');
-        if (r.grupo && !(g && g.codigo === r.grupo)) return this.erro('Essa sala é só para o grupo.');
-        if (matchmaking.cheia(r)) return this.erro('Sala cheia.');
+        if (!aberta && matchmaking.cheia(r)) return this.erro('Sala cheia.');
         this.entrar(r, d.nome); break;
       }
       case 'sair': if (p) { this.sairDaSala(); this.avisarPresenca(); } break;
@@ -130,35 +131,22 @@ export class Sessao {
         // espera pela sessão, para aparecer no grupo com o nome da conta
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
         this.avisoGrupo(this.ctx.grupos.entrar(this, d.codigo, d.nome || (this.user && this.user.username), d.chave)); break;
-      case 'grupoSair': this.ctx.grupos.sair(this); break;
-      case 'grupoIniciar': this.iniciarGrupo(d); break;
+      case 'grupoSair': this.ctx.grupos.sair(this); this.acertarBots(); break;
     }
   }
-  // bots ligados: vão contigo para a sala do grupo; nas outras param
+  // bots ligados: vão contigo para onde fores, se estiveres num grupo; sem grupo param
   async botsNaSala(sala) {
     const { frotas } = this.ctx, { id } = this.user;
-    if (sala.grupo) { if (!frotas.de(id)) await this.mudarBots({ ligado: true }); return; }
-    if (frotas.donoDe(id)) return; // noutro separador está na sala do grupo
-    await this.mudarBots({ ligado: false }); this.erro('Bots parados: só entram na sala de um grupo.', 'bots');
+    if (this.grupo && !sala.soAdmin) { if (!frotas.de(id)) await this.mudarBots({ ligado: true }); return; }
+    if (frotas.donoDe(id)) return; // noutro separador está num grupo
+    await this.mudarBots({ ligado: false }); this.erro('Bots parados: só funcionam em grupo.', 'bots');
   }
-  criador() { return this.ligacao.ipFiavel ? this.ligacao.ip : ''; }
-  avisoGrupo(erro) { if (erro) this.erro(erro, 'grupo'); }
-  // o líder leva o grupo para uma sala nova, só dele: cada membro presente sai de onde está e entra na mesma sala
-  iniciarGrupo({ modo, nivel }) {
-    const { grupos, matchmaking } = this.ctx;
-    if (!grupos.eLider(this)) return this.avisoGrupo('Só o líder pode começar.');
-    const { grupo } = this.grupo;
-    const sala = matchmaking.criar({ grupo: grupo.codigo, level: nivel, modo: modo === 'relampago' ? 'relampago' : 'classico', criador: this.criador() });
-    if (!sala) return this.avisoGrupo('Servidor cheio de salas. Tenta mais tarde.');
-    // o líder entra primeiro, para ser o anfitrião da sala nova
-    const membros = [this.grupo.m, ...grupo.membros.filter(m => m !== this.grupo.m)];
-    for (const m of membros) {
-      const s = m.sessao; if (!s || s.sala === sala) continue;
-      if (matchmaking.cheia(sala)) { s.erro('Sala cheia.', 'grupo'); continue; }
-      s.sairDaSala(); s.entrar(sala, m.nome);
-    }
-    grupos.naSala(grupo, sala.code);
+  acertarBots() {
+    if (!this.user) return;
+    if (this.p && this.podeBots && this.user.minions && this.user.minions.on) this.botsNaSala(this.sala).catch(e => console.error('bots', e.message));
+    this.ctx.frotas.mudouSala(this.user.id);
   }
+  avisoGrupo(erro) { if (erro) this.erro(erro, 'grupo'); else this.acertarBots(); }
   // fim de uma vida numa conta: estatísticas e moedas; na Sala Geral conta também para as missões do dia
   async gravarVida(db, id, st) {
     const coins = await db.addGame(id, st);
@@ -176,8 +164,7 @@ export class Sessao {
     this.sala = sala; this.entrouEm = Date.now(); this.p = sala.addHuman((s, f) => this.send(s, f), nome || (this.user && this.user.username), this.user ? this.user.skin : '', dono, { flags: this.vantagens, nivel: this.user ? nivelDePontos(this.user.pontos) : 0 });
     if (this.frota) return;
     this.p.onEnd = st => { const u = this.user, db = this.ctx.db(); if (u && db) this.gravarVida(db, u.id, st).catch(e => console.error('stats', e.message)); };
-    if (this.podeBots && this.user.minions && this.user.minions.on) this.botsNaSala(sala).catch(e => console.error('bots', e.message));
-    if (this.user) this.ctx.frotas.mudouSala(this.user.id);
+    this.acertarBots(); this.ctx.grupos.mudouSala(this);
     this.avisarPresenca();
   }
 }

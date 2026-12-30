@@ -6,6 +6,7 @@ export async function contratoDb(name, db, ok) {
   console.log('Base de dados (' + name + '):');
   await db.init();
   assert.strictEqual(await db.segredo('t', () => 'um'), 'um'); assert.strictEqual(await db.segredo('t', () => 'dois'), 'um'); ok('segredo do servidor: criado uma vez e sempre o mesmo');
+  assert.strictEqual(await db.ler('nivelBots'), ''); await db.guardar('nivelBots', 'facil'); await db.guardar('nivelBots', 'dificil'); assert.strictEqual(await db.ler('nivelBots'), 'dificil'); ok('valores do servidor: guardar e voltar a ler');
   const a = await db.createUser({ email: 'a@x.pt', username: 'Ana', pass: 'h' });
   const b = await db.createUser({ email: 'b@x.pt', username: 'Rui', pass: 'h' });
   assert(a.id !== b.id && Array.isArray(a.owned)); ok('criar utilizadores');

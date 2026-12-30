@@ -11,17 +11,16 @@ export function abrir(porta, { ola = true, bilhete = '' } = {}) {
 }
 export const de = (ws, tipo) => ws.msgs.filter(m => m.msg === tipo).map(m => m[tipo]);
 
-// Salas de grupo, como no jogo: criarSala cria o grupo e começa; juntar entra no grupo e depois na sala dele.
+// Sala à parte para um teste (com os bots pedidos): criarSala põe lá quem a pede e cria-lhe um grupo; juntar traz outro.
 async function proxima(ws, tipo, pedir) {
   const n = de(ws, tipo).length; pedir();
   for (let i = 0; i < 100; i++) { if (de(ws, tipo).length > n) return de(ws, tipo).at(-1); await new Promise(r => setTimeout(r, 20)); }
   throw new Error('sem resposta: ' + tipo);
 }
-export async function criarSala(ws, nome = '', { bots, modo = 'classico' } = {}) {
-  const { codigo } = await proxima(ws, 'grupo', () => ws.enviar({ grupoCriar: { nome } }));
-  const entrou = await proxima(ws, 'entrou', () => ws.enviar({ grupoIniciar: { modo } }));
-  if (bots !== undefined) ws.enviar({ configurarSala: { bots } });
-  return { ...entrou, grupo: codigo };
+let seq = 1000;
+export async function criarSala(no, ws, nome = '', { bots } = {}) {
+  const { codigo } = await proxima(ws, 'grupo', () => ws.enviar({ grupoCriar: { nome } })), sala = no.criarSala(String(seq++), { bots });
+  return { ...await proxima(ws, 'entrou', () => ws.enviar({ entrar: { sala: sala.code, nome } })), grupo: codigo };
 }
 export async function juntar(ws, { grupo, sala }, nome = '') {
   await proxima(ws, 'grupo', () => ws.enviar({ grupoEntrar: { codigo: grupo, nome } }));

@@ -16,9 +16,11 @@ const tick = (r, n = 1) => { for (let i = 0; i < n; i++) r.step(0.04); };
 
 console.log('Motor:');
 t('sala vazia há mais de 30 min desaparece (e uma recente não)', () => {
-  const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 0 }); const a = mm.criar({ bots: 0 }), b = mm.criar({ bots: 0 });
-  a.emptySince = Date.now() - 31 * 60 * 1000; b.emptySince = Date.now() - 60 * 1000; mm.limpar();
-  assert(!mm.procurar(a.code) && mm.procurar(b.code) && mm.procurar('GERAL'));
+  const mm = new Matchmaking(new NoDeJogo(), { botsGeral: 0 }), gente = (r, n) => { for (let i = 0; i < n; i++) r.addHuman(() => true, 'x', ''); }, geral = mm.procurar('GERAL');
+  assert.strictEqual(mm.escolher('GERAL'), geral); gente(geral, 58); assert.strictEqual(mm.escolher('GERAL', { lugares: 2 }), geral);
+  const outra = mm.escolher('GERAL', { lugares: 3 }); assert(outra.code === 'GERAL2' && outra.isDefault && outra.extra, 'grupo que não cabe: sala nova igual à Geral'); assert.strictEqual(mm.escolher('GERAL'), geral, 'primeiro a mais cheia com lugar');
+  gente(geral, 2); assert.strictEqual(mm.escolher('GERAL'), outra, 'cheia: vai para a seguinte'); assert.strictEqual(mm.escolher('GERAL', { grupo: [null, geral, geral, outra] }), geral, 'com grupo, mesmo cheia'); assert.strictEqual(mm.escolher('RAPIDA', { grupo: [geral] }).code, 'RAPIDA');
+  outra.emptySince = Date.now() - 60 * 1000; mm.limpar(); assert(mm.procurar('GERAL2')); outra.emptySince = Date.now() - 31 * 60 * 1000; geral.players.clear(); geral.emptySince = 0; mm.limpar(); assert(!mm.procurar('GERAL2') && mm.procurar('GERAL'));
 });
 t('rede: lançada na direção do rato prende o adversário 5 s (não anda nem divide) e depois solta', () => {
   const r = mk(); const a = human(r, 'A'), b = human(r, 'B'); place(a, 1000, 1000, 80); place(b, 1500, 1000, 80);

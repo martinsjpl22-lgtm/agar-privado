@@ -39,7 +39,7 @@ const pele = pl => (opcoes.mostrarSkins && pl ? pl.s : ''); // skins desligadas:
 const list = [], pelB = PEL.map(() => []);
 
 export function desenhar(now, dt) {
-  const { w: vw, h: vh, dpr } = ecra, T = now / 1000, escuro = opcoes.fundoEscuro;
+  const { w: vw, h: vh, dpr } = ecra, T = now / 1000, escuro = opcoes.escuro;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = ctx.createLinearGradient(0, 0, 0, vh); bg.addColorStop(0, escuro ? '#0d3145' : '#e3f7fc'); bg.addColorStop(1, escuro ? '#051722' : '#aee3ef'); ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
   ctx.fillStyle = escuro ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.12)'; // raios de luz vindos da superfície

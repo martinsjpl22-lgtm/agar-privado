@@ -42,8 +42,8 @@ try {
   assert.strictEqual(app.no.obter('CARGA'), undefined); assert.strictEqual(de(ws, 'entrou').at(-1).sala, 'GERAL'); ok('desligar apaga a sala e leva quem lá estava para a Geral');
   ws.close();
 
-  const res = await correrCarga({ url: 'ws://127.0.0.1:' + porta + '/ws', clientes: 6, segundos: 2, porSala: 3, bots: 2 });
+  const res = await correrCarga({ url: 'ws://127.0.0.1:' + porta + '/ws', clientes: 6, segundos: 2 });
   assert.strictEqual(res.dentro, 6); assert.strictEqual(res.caidos, 0); assert.deepStrictEqual(res.erros, {});
-  assert.ok(res.estadosPorSegundo > 15, 'estados ' + res.estadosPorSegundo); assert.ok(res.kbPorSegundo > 0); ok('a ferramenta mete 6 jogadores em 2 salas e mede estados, tráfego e ping');
+  assert.ok(res.estadosPorSegundo > 15, 'estados ' + res.estadosPorSegundo); assert.ok(res.kbPorSegundo > 0); ok('a ferramenta mete 6 jogadores na Geral e mede estados, tráfego e ping');
   console.log('Todos os testes de carga passaram (' + n + ').');
 } finally { app.fechar(); setTimeout(() => fs.rmSync(ficheiro, { force: true }), 100); }

@@ -87,7 +87,7 @@ function renderSettings() {
   br.oninput = () => { move('bg', br, 'vol')(); SFX.demo(true); };
   const av = h('canvas', { width: 88, height: 88 }); paintSkin(av, u && u.skin);
   const acc = u
-    ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
+    ? h('div', { class: 'accbox' }, av, h('div', { class: 'accinfo' }, h('b', null, u.username), h('small', null, u.email)), h('button', { class: 'btn sm', id: 'bEstat', onclick: () => openModal('estatisticas') }, 'Estatísticas'), h('button', { class: 'btn red sm', onclick: () => logout() }, 'Terminar sessão'))
     : h('div', { class: 'accbox guest' }, h('p', null, 'Entra para guardares skins, poderes e amigos.'), h('div', { class: 'addrow' }, h('button', { class: 'btn green', onclick: () => openModal('auth', 'login') }, 'Entrar'), h('button', { class: 'btn blue', onclick: () => openModal('auth', 'register') }, 'Criar conta')));
   let nameBox = null;
   if (u) {
@@ -99,19 +99,15 @@ function renderSettings() {
       else if (r.status === 401) logout(true); else msg.textContent = r.d.error || 'Erro.';
     } }, h('label', { class: 'field' }, h('span', null, 'Mudar de nome'), h('div', { class: 'addrow' }, inp, h('button', { class: 'btn green', type: 'submit' }, 'Guardar'))), msg);
   }
-  const inRoomHost = S.inRoom && !S.def && S.host === S.me;
-  const lvlSel = h('select', { class: 'sel' }, [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']].map(([v, t]) => h('option', { value: v, selected: v === (inRoomHost ? S.level : (store.get('agar_lvl') || 'normal')) }, t)));
-  lvlSel.onchange = () => { store.set('agar_lvl', lvlSel.value); if (inRoomHost) enviar('configurarSala', { nivel: lvlSel.value }); toast('Nível dos bots: ' + lvlSel.options[lvlSel.selectedIndex].text); };
   // região: só se escolhe quando o servidor anuncia mais do que uma
   const regSel = h('select', { class: 'sel', disabled: true, 'aria-label': 'Região' }, h('option', null, 'Europa'));
   loadEndpoints().then(l => {
     regSel.textContent = ''; regSel.append(...l.map(r => h('option', { value: r.url, selected: r.url === regiao() }, r.nome))); regSel.disabled = l.length < 2;
   });
   regSel.onchange = () => { if (setEndPoint(regSel.value)) location.reload(); };
-  const lvlBox = h('div', null, h('label', { class: 'row' }, 'Região', regSel), h('label', { class: 'row' }, 'Nível dos bots', lvlSel), h('p', { class: 'phint' }, inRoomHost ? 'Muda já nesta sala.' : S.inRoom && !S.def ? 'Só o anfitrião da sala pode mudar. Fica guardado para quando fores tu a começar.' : 'Vale para a sala do grupo, quando és tu a começar. A Sala Geral é sempre Normal.'));
-  body.append(h('h2', { id: 'mtitle' }, 'Opções'), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), lvlBox, escolha('Idioma', [['pt', 'Português'], ['en', 'English']], lingua, v => { mudarLingua(v); location.reload(); }),
+  body.append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Opções')), h('h3', { class: 'shsec' }, 'Conta'), acc, ...(nameBox ? [nameBox] : []), h('h3', { class: 'shsec' }, 'Jogo'), h('label', { class: 'row' }, 'Região', regSel), escolha('Idioma', [['pt', 'Português'], ['en', 'English']], lingua, v => { mudarLingua(v); location.reload(); }),
     isTouch ? h('div', null, escolha('Posição dos botões', [['esquerda', 'Esquerda'], ['cantos', 'Cantos'], ['direita', 'Direita']], opcoes.botoes, v => mudarOpcao('botoes', v)), caixa('pararAoSoltar', 'Parar ao soltar o dedo')) : '',
-    h('h3', { class: 'shsec' }, 'Ecrã'), h('div', { class: 'opgrid' }, caixa('mostrarNomes', 'Mostrar nomes'), caixa('mostrarSkins', 'Mostrar skins'), caixa('mostrarNivel', 'Mostrar nível'), caixa('mostrarPontos', 'Mostrar os pontos dos outros'), caixa('fundoEscuro', 'Fundo escuro')),
+    h('h3', { class: 'shsec' }, 'Ecrã'), escolha('Tema', [['sistema', 'Igual ao sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']], opcoes.tema, v => mudarOpcao('tema', v)), h('div', { class: 'opgrid' }, caixa('mostrarNomes', 'Mostrar nomes'), caixa('mostrarSkins', 'Mostrar skins'), caixa('mostrarNivel', 'Mostrar nível'), caixa('mostrarPontos', 'Mostrar os pontos dos outros')),
     h('h3', { class: 'shsec' }, 'Som'), h('label', { class: 'row vol' }, h('span', null, 'Sons de ação'), vr), h('label', { class: 'row vol' }, h('span', null, 'Som de fundo'), br),
     isTouch ? '' : h('p', null, 'Controlos: rato para mover · Espaço para dividir · W para soltar bolha · 1-5 para usar poderes · Esc para o menu.'));
   if (u) body.append(privacidade(u));
