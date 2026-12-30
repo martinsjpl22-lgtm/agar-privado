@@ -65,7 +65,7 @@ console.log('Anti-trapaça:');
   assert(await fechou(inunda)); assert.strictEqual(app.contadores.cortadas, 2); feito('mais de 150 mensagens num segundo corta logo');
 
   // nomes herdados de Object não são níveis
-  const h = await abrir(port); h.enviar({ grupoCriar: { nome: 'H' } }); h.enviar({ grupoIniciar: { privada: true, nivel: 'constructor' } }); await wait(200);
+  const h = await abrir(port); h.enviar({ grupoCriar: { nome: 'H' } }); h.enviar({ grupoIniciar: { nivel: 'constructor' } }); await wait(200);
   const sala = rooms.get(de(h, 'entrou')[0].sala); assert.strictEqual(sala.level, 'normal');
   h.enviar({ configurarSala: { nivel: '__proto__' } }); await wait(150); assert.strictEqual(sala.level, 'normal');
   h.enviar({ usarPoder: { poder: 'constructor' } }); await wait(100); assert.strictEqual(h.readyState, 1); h.close(); feito('nível e poder só aceitam valores da lista');

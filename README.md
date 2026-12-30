@@ -30,7 +30,7 @@ Para instalar no iPhone: Sideloadly (assina com o teu Apple ID; com conta gratui
 Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
 ## Jogar
-- Menu inicial: **Jogar** (Sala Geral), **Relâmpago** e **Grupo** (criar, ou entrar com o código de 6 letras; convite: `/?grupo=CODIGO`). O líder leva o grupo para uma sala só dele ou para a Geral. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
+- Menu inicial: **Jogar** (Sala Geral), **Relâmpago** e **Grupo** (criar, ou entrar com o código de 6 letras; convite: `/?grupo=CODIGO`). Ao criar o grupo entra-se logo na sala dele. Salas sem jogadores há 30 min são apagadas (`SALA_INATIVA_MS` em `servidor/salas/matchmaking.js`).
 - **Relâmpago**: rondas de 3 minutos com resultados no fim (botão no menu, ou ao começar com o grupo). Não dá moedas.
 - **Grupo** (botão dos três pontos): código de convite ou `/?grupo=CODIGO`; o líder começa a partida para todos.
 - **Perfil** (botão da taça): missões diárias, Top 10 da Sala Geral e estatísticas. No fim de uma vida, **Rever** passa os últimos 15 s.

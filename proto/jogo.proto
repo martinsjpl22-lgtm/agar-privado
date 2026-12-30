@@ -58,7 +58,7 @@ message Ping { uint32 n = 1; }
 message GrupoCriar { string nome = 1; }
 message GrupoEntrar { string codigo = 1; string nome = 2; string chave = 3; } // chave: volta ao mesmo lugar depois de a ligação cair
 message GrupoSair {}
-message GrupoIniciar { string modo = 1; bool privada = 2; string nivel = 3; } // modo: classico | relampago; nivel: dos bots da sala
+message GrupoIniciar { string modo = 1; reserved 2; string nivel = 3; } // modo: classico | relampago; nivel: dos bots da sala
 
 // ===================== servidor → cliente =====================
 message DoServidor {

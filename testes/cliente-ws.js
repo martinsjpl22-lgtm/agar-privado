@@ -19,7 +19,7 @@ async function proxima(ws, tipo, pedir) {
 }
 export async function criarSala(ws, nome = '', { bots, modo = 'classico' } = {}) {
   const { codigo } = await proxima(ws, 'grupo', () => ws.enviar({ grupoCriar: { nome } }));
-  const entrou = await proxima(ws, 'entrou', () => ws.enviar({ grupoIniciar: { modo, privada: true } }));
+  const entrou = await proxima(ws, 'entrou', () => ws.enviar({ grupoIniciar: { modo } }));
   if (bots !== undefined) ws.enviar({ configurarSala: { bots } });
   return { ...entrou, grupo: codigo };
 }

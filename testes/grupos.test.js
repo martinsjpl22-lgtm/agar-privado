@@ -35,15 +35,15 @@ console.log('Grupos:');
   b.enviar({ grupoEntrar: { codigo, nome: 'Rui' } }); await wait(150);
   assert.deepStrictEqual(ult(a).membros.map(m => m.nome), ['Ana', 'Rui']); assert.strictEqual(ult(b).codigo, codigo); feito('convite por código; a lista chega a todos');
 
-  b.enviar({ grupoIniciar: { modo: 'classico', privada: true } }); await wait(150);
+  b.enviar({ grupoIniciar: { modo: 'classico' } }); await wait(150);
   assert.strictEqual(de(b, 'erro').at(-1).codigo, 'grupo'); assert.strictEqual(de(b, 'entrou').length, 0); feito('só o líder começa');
 
-  a.enviar({ grupoIniciar: { modo: 'relampago', privada: true } }); await wait(300);
+  a.enviar({ grupoIniciar: { modo: 'relampago' } }); await wait(300);
   const ea = de(a, 'entrou').at(-1), eb = de(b, 'entrou').at(-1);
   assert(ea && eb && ea.sala === eb.sala && ea.modo === 'relampago' && /^\d{4}$/.test(ea.sala) && !ea.publica); assert.strictEqual(eb.anfitriao, ea.id); feito('o líder leva o grupo para a mesma sala nova (', ea.sala, ') e fica anfitrião');
 
-  a.enviar({ grupoIniciar: { modo: 'classico', privada: false } }); await wait(300);
-  assert(de(a, 'entrou').at(-1).sala === 'GERAL' && de(b, 'entrou').at(-1).sala === 'GERAL'); assert.strictEqual(app.no.salas.get(ea.sala).humans(), 0); feito('ou para a Sala Geral; saem da sala anterior');
+  a.enviar({ grupoIniciar: { modo: 'classico' } }); await wait(300); const nova = de(a, 'entrou').at(-1).sala;
+  assert(nova !== ea.sala && de(b, 'entrou').at(-1).sala === nova && ult(b).sala === nova); assert.strictEqual(app.no.salas.get(ea.sala).humans(), 0); feito('começar outra leva todos para uma sala nova; saem da anterior');
 
   const { chave, eu } = ult(b); b.close(); await wait(200);
   assert(ult(a).membros[1].ausente); const b2 = await abrir(port); b2.enviar({ grupoEntrar: { codigo, nome: 'Rui', chave } }); await wait(200);

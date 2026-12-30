@@ -63,7 +63,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `grupoCriar` | `nome` | Cria um grupo (e sai do anterior). Resposta: `grupo`. |
 | `grupoEntrar` | `codigo`, `nome`, `chave` | Entra pelo código. Com a `chave` recebida antes, volta ao mesmo lugar depois de a ligação cair. |
 | `grupoSair` | — | Sai do grupo. |
-| `grupoIniciar` | `modo` (`classico`, `relampago`), `privada`, `nivel` (dos bots da sala) | Só o líder: leva todos os membros ligados para a mesma sala (nova, ou `GERAL`/`RAPIDA` se `privada` for falso). |
+| `grupoIniciar` | `modo` (`classico`, `relampago`), `nivel` (dos bots da sala) | Só o líder: leva todos os membros ligados para uma sala nova, só do grupo. |
 | `ping` | `n` | Resposta `pong { n }`. |
 
 ## Servidor → cliente

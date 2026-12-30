@@ -37,7 +37,7 @@ export async function correrCarga({ url = 'ws://localhost:3000/ws', clientes = 5
           if (sala) enviar({ entrar: { sala, nome } });
           else if (primeiro) enviar({ grupoCriar: { nome } });
           else { for (let t = 0; t < 100 && !salas[grupo]; t++) await espera(50); enviar(salas[grupo] ? { grupoEntrar: { codigo: salas[grupo].codigo, nome } } : { entrar: { sala: 'GERAL', nome } }); }
-        } else if (m.msg === 'grupo') { if (!c.pediu) { c.pediu = true; if (primeiro) { c.grupo = d.codigo; enviar({ grupoIniciar: { modo: 'classico', privada: true } }); } else enviar({ entrar: { sala: salas[grupo].sala, nome: 'carga' + i } }); } }
+        } else if (m.msg === 'grupo') { if (!c.pediu) { c.pediu = true; if (primeiro) { c.grupo = d.codigo; enviar({ grupoIniciar: { modo: 'classico' } }); } else enviar({ entrar: { sala: salas[grupo].sala, nome: 'carga' + i } }); } }
         else if (m.msg === 'entrou') { if (!c.entrouEm) { c.entrouEm = performance.now(); if (!sala && primeiro) { salas[grupo] = { sala: d.sala, codigo: c.grupo }; enviar({ configurarSala: { bots } }); } jogar(); } }
         else if (m.msg === 'instantaneo') { if (c.entrouEm) c.estados++; }
         else if (m.msg === 'morte') c.timers.push(setTimeout(() => enviar({ reaparecer: { nome: 'carga' + i } }), 1000));

@@ -10,7 +10,6 @@ import { nivelDePontos, pontosDe } from '../contas/nivel.js';
 import { protocolo, VERSAO } from '../protocolo.js';
 import { Ritmo } from './limites.js';
 import { emFila } from '../contas/fila.js';
-import { RAPIDA } from '../salas/matchmaking.js';
 
 const MAX_MSGS_SEG = 150;
 const DE_CONVIDADO = new Set(['entrada', 'dividir', 'ejetar', 'reaparecer', 'sair', 'ping']); // o que um bot com bilhete pode pedir
@@ -144,12 +143,12 @@ export class Sessao {
   }
   criador() { return this.ligacao.ipFiavel ? this.ligacao.ip : ''; }
   avisoGrupo(erro) { if (erro) this.erro(erro, 'grupo'); }
-  // o líder leva o grupo: cada membro presente sai de onde está e entra na mesma sala
-  iniciarGrupo({ modo, privada, nivel }) {
+  // o líder leva o grupo para uma sala nova, só dele: cada membro presente sai de onde está e entra na mesma sala
+  iniciarGrupo({ modo, nivel }) {
     const { grupos, matchmaking } = this.ctx;
     if (!grupos.eLider(this)) return this.avisoGrupo('Só o líder pode começar.');
-    const rapida = modo === 'relampago', { grupo } = this.grupo;
-    const sala = privada ? matchmaking.criar({ grupo: grupo.codigo, level: nivel, modo: rapida ? 'relampago' : 'classico', criador: this.criador() }) : matchmaking.procurar(rapida ? RAPIDA : 'GERAL');
+    const { grupo } = this.grupo;
+    const sala = matchmaking.criar({ grupo: grupo.codigo, level: nivel, modo: modo === 'relampago' ? 'relampago' : 'classico', criador: this.criador() });
     if (!sala) return this.avisoGrupo('Servidor cheio de salas. Tenta mais tarde.');
     // o líder entra primeiro, para ser o anfitrião da sala nova
     const membros = [this.grupo.m, ...grupo.membros.filter(m => m !== this.grupo.m)];
@@ -158,7 +157,7 @@ export class Sessao {
       if (matchmaking.cheia(sala)) { s.erro('Sala cheia.', 'grupo'); continue; }
       s.sairDaSala(); s.entrar(sala, m.nome);
     }
-    grupos.naSala(grupo, privada ? sala.code : '');
+    grupos.naSala(grupo, sala.code);
   }
   // fim de uma vida numa conta: estatísticas e moedas; na Sala Geral conta também para as missões do dia
   async gravarVida(db, id, st) {
