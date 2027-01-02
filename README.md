@@ -16,7 +16,7 @@ Jogo multiplayer privado do fundo do mar. Node.js >= 22; única dependência: `p
 - `SESSION_SECRET` (opcional): texto aleatório longo que assina os JWT. Sem ele, o servidor cria um no primeiro arranque e guarda-o na base de dados.
 - `ADMIN_EMAILS`: emails (separados por vírgulas) que passam a administrador, além do dono (reconhecido pelo hash em `contas/papeis.js`). Regista primeiro a conta e só depois define a variável, para ninguém a registar antes de ti.
 - `GOOGLE_CLIENT_ID` (ou a constante em `servidor/config.js`): ID de cliente "Aplicação Web" da Google, que é público. Com ele aparece o botão **Entrar com Google**; sem ele não. Na Google, o URI de redirecionamento autorizado é `https://<endereço do jogo>/api/google/retorno`. Não usa *client secret*.
-- `PORT`, `DEFAULT_BOTS` (bots da Sala Geral, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
+- `PORT`, `DEFAULT_BOTS` (bots da sala Clássico, defeito 23), `ENVIO_HZ` (envios de estado por segundo, de 5 a 25).
 - `LICENCAS_URL`: endereço https do servidor das keys dos bots (`jpl-server`), sem o caminho. Sem ele ninguém pode usar bots.
 - `REGIOES`: lista de regiões para as Opções, `Nome|wss://endereço;...` (endereço vazio = este servidor). Todas têm de partilhar `SESSION_SECRET` e base de dados. Sem ela, só Europa.
 - `MAX_LIGACOES_IP` (defeito 16). Atrás de outro proxy que escreva `CF-Connecting-IP`, `TRUST_PROXY=1`; no Render é automático.
@@ -30,7 +30,7 @@ Para instalar no iPhone: Sideloadly (assina com o teu Apple ID; com conta gratui
 Build Command: `npm install` · Start Command: `node server.js` · Health Check: `/health`
 
 ## Jogar
-- Menu inicial: **Jogar** (Sala Geral), **Relâmpago**, **Missões** (taça) e **Grupo**. Com a sala cheia (60 pessoas) abre-se outra (Geral 2…), apagada ao fim de 30 min vazia.
+- Menu inicial: **Clássico**, **Não clássico** (Relâmpago e os modos que vierem), **Missões** (taça) e **Grupo**. Com a sala cheia (60 lugares, a contar com os bots das contas) abre-se outra (Clássico 2…), apagada ao fim de 30 min vazia.
 - **Relâmpago**: rondas de 3 minutos com resultados no fim. Não dá moedas.
 - **Grupo**: código de 6 letras ou convite `/?grupo=CODIGO`. Não muda o modo nem a sala: só garante que os membros que escolham o mesmo modo ficam na mesma sala. Os bots da key só funcionam a quem está num grupo.
 - **Top 10** em Amigos e **Estatísticas** em Opções → Conta. No fim de uma vida, **Rever** passa os últimos 15 s.

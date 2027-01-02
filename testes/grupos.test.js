@@ -35,7 +35,7 @@ console.log('Grupos:');
   b.enviar({ grupoEntrar: { codigo, nome: 'Rui' } }); await wait(150);
   assert.deepStrictEqual(ult(a).membros.map(m => m.nome), ['Ana', 'Rui']); assert.strictEqual(ult(b).codigo, codigo); feito('convite por código; a lista chega a todos');
 
-  const geral = app.no.salas.get('GERAL'), encher = n => { while (geral.humans() < n) geral.addHuman(() => true, 'x', ''); }, onde = ws => de(ws, 'entrou').at(-1).sala, joga = async (ws, sala) => { ws.enviar({ sair: {} }); ws.enviar({ entrar: { sala, nome: 'x' } }); await wait(200); return onde(ws); };
+  const geral = app.no.salas.get('GERAL'), encher = n => { while (geral.ocupados() < n) geral.addHuman(() => true, 'x', ''); }, onde = ws => de(ws, 'entrou').at(-1).sala, joga = async (ws, sala) => { ws.enviar({ sair: {} }); ws.enviar({ entrar: { sala, nome: 'x' } }); await wait(200); return onde(ws); };
   assert.strictEqual(de(a, 'entrou').length, 0); feito('criar ou entrar num grupo não entra em jogo');
   encher(59); const so = await abrir(port); assert.strictEqual(await joga(a, 'GERAL'), 'GERAL2'); assert.deepStrictEqual(ult(b).membros.map(m => m.sala), ['GERAL', '']);
   assert.strictEqual(await joga(so, 'GERAL'), 'GERAL'); assert.strictEqual(await joga(b, 'GERAL'), 'GERAL2'); assert(de(b, 'entrou').at(-1).geral && app.no.salas.get('GERAL2').isDefault); feito('só há lugar para um: o grupo vai junto para outra sala; quem está sozinho fica com a vaga');

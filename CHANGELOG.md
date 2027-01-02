@@ -2,6 +2,10 @@
 
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
+## Bots contam nos limites, e nomes dos modos
+- Os bots das contas ocupam lugar como as pessoas: 60 por sala e 100 por grupo (eram 10 pessoas). Sem lugar esperam; se a sala enche, um bot do grupo dá o lugar a quem é do grupo. A janela Grupo mostra-os.
+- A Sala Geral chama-se **Clássico**. **Não clássico** abre a lista dos outros modos: Relâmpago e, no futuro, mais.
+
 ## Janela Grupo mais pequena
 - Criar ou entrar: desenho de um lado, botões do outro.
 - Os membros aparecem como um cardume (um peixe cada um, com o nome e onde está). O **+** copia o convite.

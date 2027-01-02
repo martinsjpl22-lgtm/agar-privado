@@ -38,7 +38,7 @@ export function criarCarga({ no, sessoes, contadores, skins = [], duracaoMs = DU
       ...no.metricas(), cpu: cpuPct, memoriaMB: Math.round(process.memoryUsage.rss() / 1048576), ligadoHa: Math.round(process.uptime()),
       ligacoes: sessoes.size, antiBatota: { ...contadores },
       salas: [...no.salas.values()].filter(s => s.sempreAtiva || s.humans() || s.code === 'GERAL' || s.code === RAPIDA)
-        .map(s => ({ codigo: s.code, jogadores: s.humans(), bots: s.botTarget, celulas: s.all.length, ativa: !!(s.sempreAtiva || s.humans()) })),
+        .map(s => ({ codigo: s.code, jogadores: s.ocupados(), bots: s.botTarget, celulas: s.all.length, ativa: !!(s.sempreAtiva || s.humans()) })),
       totalSalas: no.salas.size, nivelBots: no.obter('GERAL').level,
       carga: { bots: sala ? sala.botTarget : 0, restam: sala ? Math.max(0, Math.ceil((fim - Date.now()) / 1000)) : 0, max: MAX_CARGA },
     };

@@ -4,11 +4,14 @@
 import crypto from 'node:crypto';
 import { clean } from '../jogo/constantes.js';
 
-export const MAX_MEMBROS = 10, MAX_GRUPOS = 200, GRACA_MS = 60000;
+export const MAX_MEMBROS = 100, MAX_GRUPOS = 200, GRACA_MS = 60000;
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O nem 1/I
 
 export class Grupos {
-  constructor({ agora = Date.now } = {}) { this.mapa = new Map(); this.agora = agora; this.seq = 1; }
+  // bots(sessao) → quantos bots essa pessoa tem a jogar (também ocupam lugar no grupo)
+  constructor({ agora = Date.now, bots = () => 0 } = {}) { this.mapa = new Map(); this.agora = agora; this.bots = bots; this.seq = 1; }
+  botsDe(m) { return m.sessao ? this.bots(m.sessao) : 0; }
+  cheio(grupo) { return grupo.membros.reduce((n, m) => n + 1 + this.botsDe(m), 0) >= MAX_MEMBROS; }
   codigoNovo() { let c; do { c = Array.from({ length: 6 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); } while (this.mapa.has(c)); return c; }
   membro(sessao, nome) { return { id: this.seq++, nome: clean(nome) || 'Peixe', chave: crypto.randomBytes(12).toString('hex'), sessao, ausenteDesde: 0 }; }
   ligar(grupo, m, sessao) { m.sessao = sessao; m.ausenteDesde = 0; sessao.grupo = { grupo, m }; this.avisar(grupo); }
@@ -24,7 +27,7 @@ export class Grupos {
     if (!grupo) return 'Esse grupo não existe.';
     let m = chave ? grupo.membros.find(x => x.chave === chave) : null;
     if (sessao.grupo && sessao.grupo.grupo === grupo) return void this.avisar(grupo);
-    if (!m && grupo.membros.length >= MAX_MEMBROS) return 'O grupo está cheio.';
+    if (!m && this.cheio(grupo)) return 'O grupo está cheio.';
     this.sair(sessao);
     if (m) { if (m.sessao) m.sessao.grupo = null; } else { m = this.membro(sessao, nome); grupo.membros.push(m); }
     this.ligar(grupo, m, sessao);
@@ -49,7 +52,7 @@ export class Grupos {
     for (const grupo of [...this.mapa.values()]) for (const m of [...grupo.membros]) if (!m.sessao && t - m.ausenteDesde > GRACA_MS) this.tirar(grupo, m);
   }
   avisar(grupo) {
-    const membros = grupo.membros.map(m => ({ id: m.id, nome: m.nome, ausente: !m.sessao, sala: (m.sessao && m.sessao.sala && m.sessao.sala.tipo) || '' }));
+    const membros = grupo.membros.map(m => ({ id: m.id, nome: m.nome, ausente: !m.sessao, sala: (m.sessao && m.sessao.sala && m.sessao.sala.tipo) || '', bots: this.botsDe(m) }));
     for (const m of grupo.membros) if (m.sessao) m.sessao.responder({ grupo: { codigo: grupo.codigo, eu: m.id, chave: m.chave, membros } });
   }
   // um membro entrou ou saiu de uma sala

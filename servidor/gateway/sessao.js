@@ -96,7 +96,7 @@ export class Sessao {
         if (this.aAutenticar) { this.aAutenticar.then(() => { if (!this.fechada) this.tratar(m); }); return; }
         if (p) return;
         const tipo = String(d.sala || 'GERAL').toUpperCase(), aberta = !d.exata && Object.hasOwn(matchmaking.tipos, tipo);
-        const r = aberta ? matchmaking.escolher(tipo, this.ctx.grupos.paraEscolher(this)) : matchmaking.procurar(d.sala);
+        const r = aberta ? matchmaking.escolher(tipo, { ...this.ctx.grupos.paraEscolher(this), ceder: s => !!this.grupo && this.ctx.frotas.ceder(s, this.grupo.grupo) }) : matchmaking.procurar(d.sala);
         if (aberta && !r) return this.erro('Servidor cheio. Tenta mais tarde.');
         if (!r || (r.soAdmin && !this.admin)) return this.erro('Essa sala não existe.');
         if (!aberta && matchmaking.cheia(r)) return this.erro('Sala cheia.');

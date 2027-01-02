@@ -48,7 +48,7 @@ export async function renderShop() {
     const l = A.skins.filter(s => (s.rar || 'comum') === k); if (!l.length) continue;
     body.append(h('h3', { class: 'rar ' + k }, t, h('small', null, u ? l.filter(s => u.owned.includes(s.id)).length + ' de ' + l.length : String(l.length))), h('div', { class: 'sgrid ' + k }, k === 'comum' ? none : '', l.map(card)));
   }
-  else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas na Sala Geral. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
+  else body.append(h('p', { class: 'phint' }, isTouch ? 'Ganhas moedas no Clássico. Cada compra dá 1 uso. No jogo, toca no raio para os usar.' : 'Ganhas moedas no Clássico. Cada compra dá 1 uso. No jogo, clica no raio ou usa as teclas 1-5.'), h('div', { class: 'sgrid pgrid' }, (A.powers || []).map(pcard)));
   body.scrollTop = top;
   if (!u) body.append(h('p', null, 'Podes ver tudo, mas precisas de uma conta para usar skins e poderes.'));
 }

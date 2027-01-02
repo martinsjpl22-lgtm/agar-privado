@@ -28,7 +28,7 @@ Protocolo próprio, binário, definido em [`proto/jogo.proto`](proto/jogo.proto)
 | Fila a partir da qual se saltam estados | 256 KB |
 | Ligações ao mesmo tempo | 16 por endereço (`MAX_LIGACOES_IP`), 500 no total |
 | Salas vazias por endereço | 3 (a criação seguinte apaga a mais antiga) |
-| Grupos | 200 ao mesmo tempo, 10 membros cada |
+| Grupos | 200 ao mesmo tempo, 100 lugares cada (pessoas e bots delas) |
 
 Ritmo por tipo (`servidor/gateway/limites.js`), em fichas por segundo e rajada: `entrada` 40/60, `dividir` 25/12, `ejetar` 30/25, `ecra` 10/20, `usarPoder` 5/8, `entrar` 2/4, `ping` 5/10, os restantes juntos 10/20. O excesso é **ignorado**; quem acumula mais de 200 mensagens ignoradas (perdoam-se 20 por segundo) é desligado.
 
@@ -83,7 +83,7 @@ O que o servidor nunca aceita do cliente: posição, velocidade, massa ou tempos
 | `moedas` | `moedas`, `ganhas` | Saldo da conta mudou. |
 | `missoes` | `prontas` | Uma vida na Sala Geral mexeu nas missões: quantas têm o prémio por receber. |
 | `estadoServos` | `ligado`, `modo`, `n` | Resposta a `servos`; também quando a key acaba e os bots param. |
-| `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, ausente, sala }` | A cada mudança no grupo. `sala` do membro = `GERAL`, `RAPIDA` ou vazio (no menu). `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
+| `grupo` | `codigo`, `eu`, `chave`, `membros[] { id, nome, ausente, sala, bots }` | A cada mudança no grupo. `sala` do membro = `GERAL`, `RAPIDA` ou vazio (no menu); `bots` = quantos tem a jogar. `codigo` vazio = já não estás em nenhum. A `chave` é só tua. |
 | `fimPartida` | `lugares[]`, `posicao`, `jogadores`, `massa`, `pico`, `comidos`, `intervalo` | Acabou o tempo (Relâmpago). Ao fim de `intervalo` s vem `reinicio`. |
 | `contaMudou` | — | Um administrador ligou ou desligou o Mod: pedir `/api/me`. |
 | `amigosMudaram` | — | Algum amigo mudou de estado: pedir `/api/friends`. |

@@ -25,11 +25,11 @@ export function criarServidor(cfg = lerConfig()) {
   const no = new NoDeJogo({ ...cfg, codificar: protocolo.doServidor });
   const matchmaking = new Matchmaking(no, cfg);
   const presenca = new Presenca();
-  const grupos = new Grupos();
+  const grupos = new Grupos({ bots: s => frotas.botsDe(s) });
   const sessoes = new Set();
   // os bots pararam: pergunta quanto falta da key (2 s depois, para o jpl-server já ter feito as contas)
   const saberKey = id => { setTimeout(() => contas.reconfirmarKey(id).catch(e => console.error('key', e.message)), 2000).unref(); };
-  const frotas = new Frotas({ presenca, chamar: (u, bilhete, ip) => contas.chamarBots(u, bilhete, ip), acabou: saberKey });
+  const frotas = new Frotas({ presenca, chamar: (u, bilhete, ip) => contas.chamarBots(u, bilhete, ip), acabou: saberKey, cabe: d => !matchmaking.cheia(d.sala) && !!d.grupo && !grupos.cheio(d.grupo.grupo), mudaram: d => grupos.mudouSala(d) });
   // a jogar sem estar num grupo: aí os bots não entram
   const foraDoGrupo = id => !frotas.donoDe(id) && [...presenca.sessoes(id)].some(s => s.p);
   // aplica à frota o que a conta escolheu: '' ou a mensagem de erro

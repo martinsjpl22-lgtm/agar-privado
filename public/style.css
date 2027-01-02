@@ -124,7 +124,7 @@ small{color:var(--ink2);font-size:13px}
 ::placeholder{color:var(--ph);opacity:1}
 #clearNick{position:absolute;right:6px;top:50%;margin-top:-20px;width:40px;height:40px;border:0;background:none;color:var(--ink2);font-size:24px;line-height:1}
 #nick:placeholder-shown + #clearNick{display:none}
-.bigrow{display:flex;gap:12px;width:100%}#rapida{flex:1.3;font-size:19px;background:#ffc93c;color:#0b4a63}#rapida svg{width:18px;height:18px;vertical-align:-2px;margin-right:5px}
+.bigrow{display:flex;gap:12px;width:100%}#outros{flex:1.3;font-size:19px;background:#ffc93c;color:#0b4a63}
 .big{flex:1;height:58px;border:0;border-radius:18px;font-weight:800;font-size:22px;white-space:nowrap;padding:0 16px;background:var(--fill)}
 .big.orange{flex:1.8;background:var(--pri);color:#fff;box-shadow:0 6px 16px rgba(10,147,196,.32)}
 #leave{width:100%;flex:none}
@@ -250,6 +250,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .tabrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabrow .tab{font-size:14px;padding:0 4px;white-space:nowrap}
 #gcodigo{font-size:22px;letter-spacing:3px;color:var(--hi);user-select:text;-webkit-user-select:text}
 #gcode{text-transform:uppercase;text-align:center;letter-spacing:4px}
+/* janela Não clássico */
+.mpanel:has(.modos){width:min(460px,100%)}.modos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border:0;border-radius:18px;background:var(--agua);text-align:center;line-height:1.3}.modo i{font:800 34px/42px var(--f)}.modo b{font-size:18px}.modo:disabled{background:none;box-shadow:inset 0 0 0 2px var(--line);cursor:default;opacity:.7;transform:none}
 /* janela Grupo: pequena, com o cardume (os membros) a nadar */
 .mpanel:has(#gbody){width:min(460px,100%)}#gbody .addrow{margin-top:8px}#gbody .addrow .btn{flex:1}#gbody .addrow input{flex:1.6}
 .cardume{list-style:none;margin:0;padding:10px 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 4px;border-radius:18px;background:var(--agua)}
@@ -260,6 +263,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .mpanel:has(#gbody .gnovo){width:min(560px,100%)}.gnovo{display:grid;grid-template-columns:200px 1fr;gap:18px}.gnovo .mar{position:relative;min-height:216px;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 18% 18%,var(--bolha) 5px,transparent 6px),radial-gradient(circle at 86% 30%,var(--bolha) 7px,transparent 8px),radial-gradient(circle at 74% 84%,var(--bolha) 4px,transparent 5px),radial-gradient(circle at 14% 72%,var(--bolha) 3px,transparent 4px),var(--agua)}
 .mar canvas{position:absolute;width:72px;height:48px;animation:nadar 2.6s ease-in-out infinite}.mar canvas:nth-child(even){animation-delay:-1.3s}
 .gnovo .lado{min-width:0;display:flex;flex-direction:column;justify-content:center}.gnovo h2{margin:0 48px 4px 0}.gnovo p{margin:0 0 8px}.gnovo .err{margin:8px 0 0}
+.cardume{max-height:min(190px,48vh);overflow:auto}.trio{position:relative;width:66px;height:44px}.trio canvas{position:absolute;width:42px;height:28px;left:0;top:8px}.trio canvas:nth-child(2){left:22px;top:-1px}.trio canvas:nth-child(3){left:24px;top:18px}
+#gtotal{font-weight:600;font-variant-numeric:tabular-nums}
 .gmais{width:100%;border:0;padding:0;background:none;display:flex;flex-direction:column;align-items:center;line-height:1.2}.gmais i{width:38px;height:38px;margin:3px;border:2px dashed var(--hi);border-radius:50%;font:700 24px/32px var(--f);color:var(--hi)}
 .gfim{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.gfim small{font-size:12px;line-height:1.3}
 

@@ -8,7 +8,7 @@ export const params = new URLSearchParams(location.search);
 export const isTouch = matchMedia('(pointer:coarse)').matches;
 export const rad = m => 10 * Math.sqrt(m);
 export const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
-export const nomeDaSala = c => String(c).replace(/^GERAL/, 'Geral ').replace(/^RAPIDA/, 'Relâmpago ').trim();
+export const nomeDaSala = c => String(c).replace(/^GERAL/, 'Clássico ').replace(/^RAPIDA/, 'Relâmpago ').trim();
 export const fmtN = n => Math.floor(n).toLocaleString(LOCAL);
 export const fmtT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 export const fmtDur = s => { s = +s || 0; const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60); return hh ? hh + ' h ' + mm + ' min' : mm ? mm + ' min ' + (s % 60) + ' s' : (s % 60) + ' s'; };

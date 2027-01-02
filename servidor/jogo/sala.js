@@ -27,6 +27,7 @@ export class Room {
   restante(now = this.agora) { if (this.pausaAte) return 0; return this.fimEm ? Math.max(0, Math.ceil((this.fimEm - now) / 1000)) : null; }
   setLevel(l) { if (Object.hasOwn(LEVELS, l)) { this.level = l; this.bc({ estadoSala: { nivel: l } }); } }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot && !p.owner) n++; return n; } // pessoas (os convidados de uma frota não contam)
+  ocupados() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; } // lugares ocupados: pessoas e bots de contas (os NPC não contam)
   bc(obj, except) { const s = this.codificar(obj); for (const p of this.players.values()) if (!p.bot && !p.owner && p !== except) p.send(s, true); } // os convidados de uma frota dispensam avisos
   ctl(p, obj) { if (!p.bot) p.send(this.codificar(obj), true); }
   // macros e zoom livre são de cada jogador (contas com Mod); só ele fica a saber

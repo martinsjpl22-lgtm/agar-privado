@@ -12,7 +12,7 @@ export function crachaMissoes() {
   const n = (A.user && A.user.missoes && A.user.missoes.prontas) || 0, b = $('pbadge');
   b.textContent = n || ''; b.classList.toggle('hidden', !n);
 }
-// aviso do servidor: uma vida na Sala Geral avançou as missões
+// aviso do servidor: uma vida no Clássico avançou as missões
 export function missoesMudaram(d) {
   if (!A.user || !A.user.missoes) return;
   if (d.prontas > A.user.missoes.prontas) toast('\u{1F3C6} Missão concluída! Recebe o prémio em Missões.');
@@ -43,22 +43,22 @@ const abas = {
     if (!A.user) return semConta('Com uma conta tens três missões novas por dia, com prémios em moedas.');
     const r = await api('/api/me'); if (!r.ok) return [h('p', { class: 'err' }, r.d.error || 'Erro.')];
     setUser(r.d.user); const m = r.d.user.missoes;
-    return [h('ul', { class: 'mlist' }, m.lista.map(linhaMissao)), h('p', { class: 'phint' }, 'Só contam as vidas na Sala Geral. Novas missões em ' + horas(m.espera) + '.')];
+    return [h('ul', { class: 'mlist' }, m.lista.map(linhaMissao)), h('p', { class: 'phint' }, 'Só contam as vidas no Clássico. Novas missões em ' + horas(m.espera) + '.')];
   },
   async top() {
     const r = await api('/api/classificacao'); if (!r.ok) return [h('p', { class: 'err' }, r.d.error || 'Erro.')];
-    if (!r.d.lugares.length) return [h('p', null, 'Ainda ninguém está na classificação. Joga na Sala Geral com uma conta para seres o primeiro.')];
+    if (!r.d.lugares.length) return [h('p', null, 'Ainda ninguém está na classificação. Joga no Clássico com uma conta para seres o primeiro.')];
     return [h('ol', { class: 'toplist' }, r.d.lugares.map((l, i) => {
       const av = h('canvas', { width: 56, height: 56 }); paintSkin(av, l.skin);
       return h('li', { class: A.user && A.user.username === l.nome ? 'me' : '' }, h('i', null, String(i + 1)), av, h('span', null, l.nome), h('b', null, fmtN(l.melhor)));
-    })), h('p', { class: 'phint' }, 'Melhor pontuação numa só vida na Sala Geral. Atualiza de 15 em 15 segundos.')];
+    })), h('p', { class: 'phint' }, 'Melhor pontuação numa só vida no Clássico. Atualiza de 15 em 15 segundos.')];
   },
   async eu() {
     if (!A.user) return semConta('Com uma conta guardas as tuas estatísticas.');
     const r = await api('/api/perfil'); if (!r.ok) return [h('p', { class: 'err' }, r.d.error || 'Erro.')];
     const p = r.d.perfil, itens = [
       ['Nível', p.nivel], ['Para o próximo nível', fmtN(p.faltam) + ' pontos'], ['UID', A.user.uid],
-      ['Melhor na Sala Geral', fmtN(p.best_geral)], ['Melhor de sempre', fmtN(p.best)], ['Partidas', p.games], ['Mortes', p.deaths],
+      ['Melhor no Clássico', fmtN(p.best_geral)], ['Melhor de sempre', fmtN(p.best)], ['Partidas', p.games], ['Mortes', p.deaths],
       ['Tempo a jogar', fmtDur(p.play_secs)], ['Peixes comidos', p.eaten], ['Média de pontos', p.games ? fmtN(p.total_pts / p.games) : 0],
       ['Skins', p.skins + ' de ' + p.totalSkins], ['Amigos', p.amigos], ['Conta criada', new Date(+p.criado).toLocaleDateString(lingua === 'en' ? 'en-GB' : 'pt-PT')],
     ];

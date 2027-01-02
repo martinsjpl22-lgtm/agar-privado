@@ -126,7 +126,7 @@ message Dono { uint32 id = 1; string modo = 2; bool vivo = 3; uint32 x = 4; uint
 message Pong { uint32 n = 1; }
 // codigo vazio: já não estás num grupo
 message Grupo { string codigo = 1; uint32 eu = 2; string chave = 3; repeated Membro membros = 4; reserved 5; }
-message Membro { uint32 id = 1; string nome = 2; reserved 3; bool ausente = 4; string sala = 5; } // sala: GERAL, RAPIDA ou vazio (no menu)
+message Membro { uint32 id = 1; string nome = 2; reserved 3; bool ausente = 4; string sala = 5; uint32 bots = 6; } // sala: GERAL, RAPIDA ou vazio (no menu)
 message FimPartida { repeated Lugar lugares = 1; uint32 posicao = 2; uint32 jogadores = 3; uint32 massa = 4; uint32 pico = 5; uint32 comidos = 6; uint32 intervalo = 7; }
 
 // ---------- estado da partida: só o que está perto de cada jogador ----------

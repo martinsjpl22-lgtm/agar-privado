@@ -16,8 +16,10 @@ const entrar = (codigo, chave) => quandoLigado(() => enviar('grupoEntrar', { cod
 // repete o pedido sem mal: quem já está no grupo fica como estava
 export function voltarAoGrupo() { const g = guardado(); if (g) enviar('grupoEntrar', { codigo: g.codigo, chave: g.chave, nome: nick() }); }
 
+const MAX = 100; // pessoas e bots (o servidor volta a confirmar)
+const total = () => G.membros.reduce((n, m) => n + 1 + (m.bots || 0), 0);
 function crachá() {
-  const n = G.membros.length, b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n);
+  const n = total(), b = $('gbadge'); b.textContent = n || ''; b.classList.toggle('hidden', !n);
 }
 
 // chamada por mensagens.js
@@ -67,11 +69,12 @@ function semGrupo() {
 }
 function comGrupo() {
   return [
-    h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Grupo'), h('b', { id: 'gcodigo', translate: 'no', 'aria-label': 'Código do grupo' }, G.codigo)),
-    h('ul', { class: 'cardume' }, G.membros.map(m => h('li', { class: (m.id === G.eu ? 'eu' : '') + (m.ausente ? ' fora' : '') }, peixe(m.id * 67 % 360, m.id === G.eu && A.user ? A.user.skin : ''),
-      h('b', { translate: 'no' }, m.nome), h('small', null, m.ausente ? 'sem ligação…' : m.sala ? nomeDaSala(m.sala) : 'No menu'))),
-    G.membros.length < 10 && h('li', null, h('button', { class: 'gmais', id: 'gconvidar', type: 'button', onclick: convidar }, h('i', { 'aria-hidden': 'true' }, '+'), h('b', null, 'Convidar')))),
-    h('div', { class: 'addrow' }, h('button', { class: 'btn green', id: 'gjogar', type: 'button', onclick: () => joinRoom() }, 'Jogar'), h('button', { class: 'btn', id: 'grapida', type: 'button', onclick: () => joinRoom('RAPIDA') }, 'Relâmpago')),
+    h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Grupo'), h('b', { id: 'gcodigo', translate: 'no', 'aria-label': 'Código do grupo' }, G.codigo), h('small', { id: 'gtotal' }, total() + ' de ' + MAX)),
+    h('ul', { class: 'cardume' }, G.membros.map(m => [h('li', { class: (m.id === G.eu ? 'eu' : '') + (m.ausente ? ' fora' : '') }, peixe(m.id * 67 % 360, m.id === G.eu && A.user ? A.user.skin : ''),
+      h('b', { translate: 'no' }, m.nome), h('small', null, m.ausente ? 'sem ligação…' : m.sala ? nomeDaSala(m.sala) : 'No menu')),
+      m.bots ? h('li', null, h('span', { class: 'trio' }, [0, 1, 2].map(() => peixe(m.id * 67 % 360))), h('b', null, m.bots + ' bots'), h('small', { translate: 'no' }, m.nome)) : null]).flat(),
+    total() < MAX && h('li', null, h('button', { class: 'gmais', id: 'gconvidar', type: 'button', onclick: convidar }, h('i', { 'aria-hidden': 'true' }, '+'), h('b', null, 'Convidar')))),
+    h('div', { class: 'addrow' }, h('button', { class: 'btn green', id: 'gjogar', type: 'button', onclick: () => joinRoom() }, 'Clássico'), h('button', { class: 'btn', id: 'goutros', type: 'button', onclick: () => openModal('modos') }, 'Não clássico')),
     h('div', { class: 'gfim' }, h('small', null, 'Quem escolher o mesmo modo fica na mesma sala.'), h('button', { class: 'btn sm red', type: 'button', onclick: () => enviar('grupoSair') }, 'Sair do grupo')),
   ];
 }

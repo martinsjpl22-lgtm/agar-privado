@@ -24,8 +24,8 @@ export function showMenu(msg) {
   pararVer(); if (!S.inRoom) SFX.game(false);
   setLb(false); closeModal(); fecharNav(); showMsg(msg); if (!msg || msg.indexOf('comido') < 0) showStats(null);
   $('menu').classList.remove('hidden');
-  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Jogar';
-  $('rapida').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
+  $('play').textContent = S.inRoom ? (S.alive ? 'Continuar' : 'Jogar de novo') : 'Clássico';
+  $('outros').classList.toggle('hidden', S.inRoom); $('menu').classList.toggle('pausemode', S.inRoom && S.alive); $('menu').classList.toggle('deadmode', S.inRoom && !S.alive); pauseWatch();
   $('leave').classList.toggle('hidden', !S.inRoom); for (const b of ['ver', 'rever']) $(b).classList.toggle('hidden', !(S.inRoom && !S.alive));
 }
 // a pausa fecha sozinha ao fim de 5 s
@@ -46,7 +46,7 @@ export function iniciarMenu() {
     if (S.inRoom) { if (!S.alive) { novaVida(); enviar('reaparecer', { nome: nick() }); S.alive = true; } $('menu').classList.add('hidden'); }
     else joinRoom();
   };
-  $('rapida').onclick = () => joinRoom('RAPIDA');
+  $('outros').onclick = () => openModal('modos');
   $('leave').onclick = leaveRoom;
   $('clearNick').onclick = () => { $('nick').value = ''; store.set('agar_nick', ''); $('nick').focus(); };
   for (const b of document.querySelectorAll('[data-plus]')) b.onclick = () => openModal('auth');

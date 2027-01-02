@@ -184,6 +184,17 @@ let n = 0; const ok = m => { n++; console.log('  ✔', m); };
     { // sem grupo não há bots; com grupo entram em qualquer sala
       const so = /só funcionam em grupo/, erros = () => de(b.w, 'erro').filter(e => e.codigo === 'bots' && so.test(e.mensagem)).length, nenhum = () => !app.frotas.de(uAdm.id) && ![...rooms.values()].some(s => [...s.players.values()].some(p => p.owner));
       b.w.enviar({ sair: {} }); b.w.enviar({ entrar: { sala: 'GERAL' } }); await wait(300); const g = rooms.get('GERAL'), idG = de(b.w, 'entrou').at(-1).id; assert.strictEqual([...g.players.values()].filter(p => p.owner === idG).length, N); assert.strictEqual(erros(), 0); ok('em grupo, os bots vão com o dono para a Sala Geral');
+      { // os bots ocupam lugares na sala e no grupo
+        const meus = () => [...g.players.values()].filter(p => p.owner === idG).length, grupoDele = () => de(b.w, 'grupo').at(-1); await wait(1100);
+        assert.strictEqual(grupoDele().membros.find(m => m.id === grupoDele().eu).bots, N); const ids = []; while (g.ocupados() < 60) ids.push(g.addHuman(() => true, 'x', '').id); assert(app.matchmaking.cheia(g));
+        const so1 = await wsOpen(), amigo = await wsOpen(); so1.enviar({ entrar: { sala: 'GERAL', nome: 's' } }); await wait(150); assert.strictEqual(de(so1, 'entrou')[0].sala, 'GERAL2');
+        amigo.enviar({ grupoEntrar: { codigo: grupoDele().codigo, nome: 'Amigo' } }); amigo.enviar({ entrar: { sala: 'GERAL', nome: 'a' } }); await wait(1200);
+        assert.strictEqual(de(amigo, 'entrou')[0].sala, 'GERAL'); assert(g.ocupados() === 60 && meus() === N - 1, [g.ocupados(), meus()].join()); assert.deepStrictEqual(de(b.w, 'estadoServos').pop().n, N - 1);
+        ok('os bots ocupam lugares: a sala cheia manda os outros para a Geral 2, e um bot dá o lugar a quem é do grupo');
+        for (const i of ids) g.removePlayer(i); await wait(1200); assert.strictEqual(meus(), N); amigo.close(); so1.close(); await wait(100);
+        const gr = [...app.grupos.mapa.values()].find(x => x.codigo === grupoDele().codigo), meu = gr.membros.length; while (!app.grupos.cheio(gr)) gr.membros.push({ id: 9e5 + gr.membros.length, nome: 'f', chave: '', sessao: null, ausenteDesde: Date.now() });
+        assert(gr.membros.length + N === 100); const tarde = await wsOpen(); tarde.enviar({ grupoEntrar: { codigo: gr.codigo, nome: 't' } }); await wait(100); assert(/cheio/.test(de(tarde, 'erro')[0].mensagem)); tarde.close(); gr.membros.length = meu;
+        ok('há lugar livre: o bot volta a entrar; o grupo leva 100, a contar com os bots'); }
       b.w.enviar({ grupoSair: {} }); await wait(200); assert(nenhum() && erros() === 1 && !(await ver(tcAdm)).ligado); assert.strictEqual(de(b.w, 'estadoServos').pop().ligado, false);
       x = await servos({ ligado: true }, tcAdm); assert(x.s === 403 && so.test(x.d.error)); b.w.enviar({ servos: { ligado: true } }); await wait(150); assert(nenhum() && erros() === 2);
       b.w.enviar({ sair: {} }); b.id = (await juntar(b.w, initR)).id; assert(!bots(b.id).length); x = await servos({ ligado: true }, tcAdm); assert.strictEqual(x.s, 200); await wait(1300); assert.strictEqual(bots(b.id).length, N); ok('sair do grupo pára os bots e sem grupo não se ligam, com aviso; de volta a um grupo já dá'); }
