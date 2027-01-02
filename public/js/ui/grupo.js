@@ -1,8 +1,9 @@
 // Grupo (party): criar ou entrar com código e ver quem está. Ao jogar, o servidor põe todos na mesma sala.
 import { $, params, nomeDaSala } from '../util.js';
-import { S, G } from '../estado.js';
+import { A, S, G } from '../estado.js';
 import { enviar, quandoLigado } from '../rede.js';
 import { nick, joinRoom } from '../jogar.js';
+import { drawCr, stOf } from '../desenho/criaturas.js';
 import { h, toast } from './dom.js';
 import { openModal, registarJanela } from './janelas.js';
 
@@ -40,42 +41,44 @@ export function aoLigar() {
   else if (g) entrar(g.codigo, g.chave);
 }
 
-function copiar(botao) {
+function convidar() {
   const link = location.origin + '/?grupo=' + G.codigo;
-  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => (botao.textContent = 'Copiado!'), () => prompt('Link de convite:', link));
-  setTimeout(() => (botao.textContent = 'Copiar convite'), 1500);
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('Convite copiado. Envia-o aos teus amigos.'), () => prompt('Link de convite:', link));
 }
+
+// o cardume: cada membro é um peixe a nadar, com o nome e onde está
+function peixe(cor, skin) {
+  const c = h('canvas', { width: 132, height: 88, 'aria-hidden': 'true' }), g = c.getContext('2d');
+  g.translate(66, 44); g.scale(36, 36); drawCr(g, 1, stOf(skin, cor), 1.2); return c;
+}
+const cardume = (...filhos) => h('ul', { class: 'cardume' }, ...filhos);
 
 function semGrupo() {
   const codigo = h('input', { id: 'gcode', type: 'text', maxlength: 6, placeholder: 'ABC234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Código do grupo' });
   const ir = () => { if (codigo.value.trim().length !== 6) { erro = 'O código tem 6 letras ou números.'; return desenhar(); } entrar(codigo.value.trim().toUpperCase()); };
   codigo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ir(); } };
   return [
+    h('div', { class: 'cardume junto', 'aria-hidden': 'true' }, [18, 150, 48, 285, 200].map(c => peixe(c))),
     h('p', { class: 'phint' }, 'Com um grupo, tu e os teus amigos jogam sempre na mesma sala.'),
     h('button', { class: 'btn green full', type: 'button', onclick: () => quandoLigado(() => enviar('grupoCriar', { nome: nick() })) }, 'Criar grupo'),
-    h('h3', { class: 'shsec' }, 'Entrar num grupo'),
     h('div', { class: 'addrow' }, codigo, h('button', { class: 'btn', type: 'button', 'data-en': 'Join', onclick: ir }, 'Entrar')),
   ];
 }
 function comGrupo() {
-  const lista = h('ul', { class: 'flist glist' }, G.membros.map(m => h('li', { class: 'frow' },
-    h('span', { class: 'nm' }, m.nome + (m.id === G.eu ? ' (tu)' : ''), h('small', null, m.ausente ? 'sem ligação…' : m.sala ? 'Na sala ' + nomeDaSala(m.sala) : 'No menu')))));
-  const copia = h('button', { class: 'btn sm', type: 'button', onclick: () => copiar(copia) }, 'Copiar convite');
   return [
-    h('div', { class: 'gtop' }, h('b', { id: 'gcodigo' }, G.codigo), copia, h('button', { class: 'btn sm gray', type: 'button', onclick: () => enviar('grupoSair') }, 'Sair do grupo')),
-    h('div', { class: 'xgrid' },
-      h('div', { class: 'xcol' }, h('h3', { class: 'shsec' }, 'Membros (' + G.membros.length + ')'), lista),
-      h('div', { class: 'xcol' }, h('h3', { class: 'shsec' }, 'Jogar em grupo'), h('p', { class: 'phint' }, 'Cada um entra quando quiser. Quem escolher o mesmo modo fica na mesma sala.'),
-        h('button', { class: 'btn green full', id: 'gjogar', type: 'button', onclick: () => joinRoom() }, 'Jogar'),
-        h('button', { class: 'btn full', id: 'grapida', type: 'button', onclick: () => joinRoom('RAPIDA') }, 'Relâmpago'))),
+    cardume(G.membros.map(m => h('li', { class: (m.id === G.eu ? 'eu' : '') + (m.ausente ? ' fora' : '') }, peixe(m.id * 67 % 360, m.id === G.eu && A.user ? A.user.skin : ''),
+      h('b', { translate: 'no' }, m.nome), h('small', null, m.ausente ? 'sem ligação…' : m.sala ? nomeDaSala(m.sala) : 'No menu'))),
+    G.membros.length < 10 && h('li', null, h('button', { class: 'gmais', id: 'gconvidar', type: 'button', onclick: convidar }, h('i', { 'aria-hidden': 'true' }, '+'), h('b', null, 'Convidar')))),
+    h('div', { class: 'addrow' }, h('button', { class: 'btn green', id: 'gjogar', type: 'button', onclick: () => joinRoom() }, 'Jogar'), h('button', { class: 'btn', id: 'grapida', type: 'button', onclick: () => joinRoom('RAPIDA') }, 'Relâmpago')),
+    h('div', { class: 'gfim' }, h('small', null, 'Quem escolher o mesmo modo fica na mesma sala.'), h('button', { class: 'btn sm red', type: 'button', onclick: () => enviar('grupoSair') }, 'Sair do grupo')),
   ];
 }
 function desenhar() {
-  const corpo = $('gbody'); if (!corpo) return; corpo.textContent = '';
+  const corpo = $('gbody'); if (!corpo) return; corpo.textContent = ''; $('gcodigo').textContent = G.codigo;
   corpo.append(...(G.codigo ? comGrupo() : semGrupo()));
   if (erro) corpo.append(h('p', { class: 'err', role: 'alert' }, erro));
 }
 export function iniciarGrupo() {
-  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('div', { class: 'shead janela' }, h('h2', { id: 'mtitle' }, 'Grupo')), h('div', { id: 'gbody' })); desenhar(); });
+  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Grupo'), h('b', { id: 'gcodigo', translate: 'no', 'aria-label': 'Código do grupo' })), h('div', { id: 'gbody' })); desenhar(); });
   $('bGrupo').onclick = () => openModal('grupo');
 }
