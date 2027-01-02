@@ -51,22 +51,24 @@ function peixe(cor, skin) {
   const c = h('canvas', { width: 132, height: 88, 'aria-hidden': 'true' }), g = c.getContext('2d');
   g.translate(66, 44); g.scale(36, 36); drawCr(g, 1, stOf(skin, cor), 1.2); return c;
 }
-const cardume = (...filhos) => h('ul', { class: 'cardume' }, ...filhos);
+// peixes do desenho ao lado de Criar grupo: [cor, esquerda, cima]
+const MAR = [[200, 112, 84], [18, 56, 40], [48, 62, 84], [285, 56, 128], [150, 8, 84]];
 
 function semGrupo() {
   const codigo = h('input', { id: 'gcode', type: 'text', maxlength: 6, placeholder: 'ABC234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Código do grupo' });
   const ir = () => { if (codigo.value.trim().length !== 6) { erro = 'O código tem 6 letras ou números.'; return desenhar(); } entrar(codigo.value.trim().toUpperCase()); };
   codigo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ir(); } };
-  return [
-    h('div', { class: 'cardume junto', 'aria-hidden': 'true' }, [18, 150, 48, 285, 200].map(c => peixe(c))),
-    h('p', { class: 'phint' }, 'Com um grupo, tu e os teus amigos jogam sempre na mesma sala.'),
+  const mar = h('div', { class: 'mar', 'aria-hidden': 'true' }, MAR.map(([cor, x, y]) => { const c = peixe(cor); c.style.left = x + 'px'; c.style.top = y + 'px'; return c; }));
+  return [h('div', { class: 'gnovo' }, mar, h('div', { class: 'lado' },
+    h('h2', { id: 'mtitle' }, 'Jogar em grupo'), h('p', null, 'Tu e os teus amigos sempre na mesma sala.'),
     h('button', { class: 'btn green full', type: 'button', onclick: () => quandoLigado(() => enviar('grupoCriar', { nome: nick() })) }, 'Criar grupo'),
     h('div', { class: 'addrow' }, codigo, h('button', { class: 'btn', type: 'button', 'data-en': 'Join', onclick: ir }, 'Entrar')),
-  ];
+    erro && h('p', { class: 'err', role: 'alert' }, erro)))];
 }
 function comGrupo() {
   return [
-    cardume(G.membros.map(m => h('li', { class: (m.id === G.eu ? 'eu' : '') + (m.ausente ? ' fora' : '') }, peixe(m.id * 67 % 360, m.id === G.eu && A.user ? A.user.skin : ''),
+    h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Grupo'), h('b', { id: 'gcodigo', translate: 'no', 'aria-label': 'Código do grupo' }, G.codigo)),
+    h('ul', { class: 'cardume' }, G.membros.map(m => h('li', { class: (m.id === G.eu ? 'eu' : '') + (m.ausente ? ' fora' : '') }, peixe(m.id * 67 % 360, m.id === G.eu && A.user ? A.user.skin : ''),
       h('b', { translate: 'no' }, m.nome), h('small', null, m.ausente ? 'sem ligação…' : m.sala ? nomeDaSala(m.sala) : 'No menu'))),
     G.membros.length < 10 && h('li', null, h('button', { class: 'gmais', id: 'gconvidar', type: 'button', onclick: convidar }, h('i', { 'aria-hidden': 'true' }, '+'), h('b', null, 'Convidar')))),
     h('div', { class: 'addrow' }, h('button', { class: 'btn green', id: 'gjogar', type: 'button', onclick: () => joinRoom() }, 'Jogar'), h('button', { class: 'btn', id: 'grapida', type: 'button', onclick: () => joinRoom('RAPIDA') }, 'Relâmpago')),
@@ -74,11 +76,11 @@ function comGrupo() {
   ];
 }
 function desenhar() {
-  const corpo = $('gbody'); if (!corpo) return; corpo.textContent = ''; $('gcodigo').textContent = G.codigo;
+  const corpo = $('gbody'); if (!corpo) return; corpo.textContent = '';
   corpo.append(...(G.codigo ? comGrupo() : semGrupo()));
-  if (erro) corpo.append(h('p', { class: 'err', role: 'alert' }, erro));
+  if (erro && G.codigo) corpo.append(h('p', { class: 'err', role: 'alert' }, erro));
 }
 export function iniciarGrupo() {
-  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('div', { class: 'shead' }, h('h2', { id: 'mtitle' }, 'Grupo'), h('b', { id: 'gcodigo', translate: 'no', 'aria-label': 'Código do grupo' })), h('div', { id: 'gbody' })); desenhar(); });
+  registarJanela('grupo', () => { erro = S.inRoom ? '' : erro; $('mbody').append(h('div', { id: 'gbody' })); desenhar(); });
   $('bGrupo').onclick = () => openModal('grupo');
 }

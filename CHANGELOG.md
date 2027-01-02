@@ -3,6 +3,7 @@
 Qualquer etapa corre com `npm install`, `npm start` (http://localhost:3000) e `npm test`. Cada uma tem os seus commits: para ver o jogo como estava, `git log --oneline` e `git checkout <commit>`.
 
 ## Janela Grupo mais pequena
+- Criar ou entrar: desenho de um lado, botões do outro.
 - Os membros aparecem como um cardume (um peixe cada um, com o nome e onde está). O **+** copia o convite.
 
 ## NPC e bots
